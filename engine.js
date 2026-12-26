@@ -34,8 +34,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const finished=Symbol();
  function purge(x){remove(x);if(token(x))g.reserve[x.k]++;else if(!cmd(x))g.ban.push(x);log(name(x)+(token(x)?' returned to the reserve.':' purged.'));if(mode==='r'&&g.ban.filter(assassin).length>=3)win(side,'Three Historical Assassins purged.')}
  function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
- function* dest(x,i,to='discard',e,actor=i){
-   if(token(x)&&(yield* yes(actor,'Return '+name(x)+' to the reserve?','Purge token','Keep in '+to,x.k)))return purge(x)
+ function* dest(x,i,to='discard',e){
+   if(to!=='Queue'&&token(x)&&(yield* yes(i,'Return '+name(x)+' to the reserve?','Purge token','Keep in '+to,x.k)))return purge(x)
    remove(x);
    if(cmd(x)){if(to==='Queue'&&(yield* yes(x.o,'Rewind '+name(x)+' into '+era(e)+'?','Join Queue','Command Zone',x.k)))put(x,e,true);return}
    if(to==='Queue')put(x,e,true);else if(to==='hand')P[i].hand.push(x);else if(to==='deck')P[i].deck.unshift(x);else P[x.o??i].discard.push(x)
@@ -108,7 +108,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'd8':yield* shift(i,k,units,nums);yield* lose();break;
     case 'd10':for(let z of own)if(loc(z)===e)yield* erase(z,i);yield* lose();break;
     case 'd13':yield* shift(i,k,units,adj(e));break;
-    case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e,i);if(a&&q.includes(a))put(a,e);break;
+    case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e);if(a&&q.includes(a))put(a,e);break;
     case 'd16':case 'd17':yield* rearrange(i,e,k);break;
     case 'd18':a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')));if(a)yield* effect(a.k,x,e,i,false,[...echo,a]);break;
     case 'd19':g.init=i;purge(x);break;
@@ -189,7 +189,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    rm(P[i].rew,g.cur);g.cur--;log(who(i)+' rewinds to '+era(g.cur)+'.');
    for(let e=g.cur+1;e<5;e++){
      E[e].hold=null;
-     for(let x of [...row(e)].reverse().sort((a,b)=>b.row-a.row))yield* dest(x,x.i,'Queue',e,i)
+     for(let x of [...row(e)].reverse().sort((a,b)=>b.row-a.row))yield* dest(x,x.i,'Queue',e)
    }
  }
  function* turn(i){

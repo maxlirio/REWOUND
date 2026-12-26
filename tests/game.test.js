@@ -51,7 +51,9 @@ test('A Rewind restores oldest play first and protects the Battlefield',()=>{
    while(g.prompt.kind!=='turn')g.choose(g.prompt.i,0)
  }
  let before=g.view(0).E[1].rows.map(x=>x.id)
- step('rewind');while(g.prompt.kind!=='turn'){const n=g.prompt.opts.findIndex(o=>o.label.startsWith('Keep in'));assert.ok(n>=0,g.prompt.title);g.choose(g.prompt.i,n)}s=g.view(0);assert.equal(s.cur,0);assert.equal(s.P[1].rew.includes(1),false)
+ step('rewind')
+ assert.equal(g.prompt.kind,'turn')
+ s=g.view(0);assert.equal(s.cur,0);assert.equal(s.P[1].rew.includes(1),false)
  assert.deepEqual(s.E[1].q.slice(0,before.length).map(x=>x.id),before)
  assert.equal(s.E[1].q.at(-1).k,'w4')
 });
@@ -314,3 +316,37 @@ for(const [mode,seed] of [['r',0],['p',3]]){
    assert.ok(g.view(0).E[2].q.some(x=>x.k==='d2'))
  })
 }
+
+
+test('Rewind sends Infantry and Fighters straight into their Queues in both views',()=>{
+  const {g,step}=startTokenRound('w')
+  const before=g.view(0)
+  step(o=>o.op==='rewind')
+  assert.equal(g.prompt.kind,'turn')
+  for(const seat of [0,1]){
+    const s=g.view(seat)
+    assert.deepEqual(s.reserve,before.reserve)
+    for(const [e,k] of [[1,'infantry'],[2,'fighter']]){
+      const id=before.E[e].rows.find(x=>x.k===k).id
+      assert.equal(s.E[e].q[0].id,id)
+      assert.deepEqual(s.E[e].q.slice(1),before.E[e].q)
+      assert.ok(!s.E[e].rows.some(x=>x.id===id))
+    }
+  }
+})
+
+test('Time Lance automatically queues opposing Infantry just above the Battlefield',()=>{
+  const {g,step}=startTokenRound('w')
+  const before=g.view(0),id=before.E[1].rows.find(x=>x.k==='infantry').id
+  step(o=>o.op==='discard')
+  step(o=>o.op==='play'&&o.k==='d14')
+  step(o=>o.cardId===id)
+  assert.equal(g.prompt.kind,'turn')
+  for(const seat of [0,1]){
+    const s=g.view(seat)
+    assert.deepEqual(s.reserve,before.reserve)
+    assert.equal(s.E[1].q.at(-2).id,id)
+    assert.equal(s.E[1].q.at(-1).k,'w4')
+    assert.ok(!s.E[1].rows.some(x=>x.id===id))
+  }
+})
