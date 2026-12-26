@@ -159,3 +159,46 @@ dialog .alternatives>.face{width:min(48%,49svh);max-width:352px}
  dialog .handfocus{gap:.55rem}
  dialog .handfocus h4{margin:.6em 0}
 }
+
+/* Keep the active card, the ruling and the pacing controls together. */
+.battle .era.in-focus{border-color:#8cebe6;box-shadow:inset 0 0 28px #5fcfbd29,0 0 9px #65e8ef47}
+.battle .resolving-card img.face{outline:2px solid #fff0bb;outline-offset:2px;transform:none;box-shadow:0 0 20px #fdd56f88}
+.battle .resolving .hand:empty{display:none}
+.battle .resolving .hand{grid-row:2}
+.queue-step{
+ grid-column:3;grid-row:1;position:relative;overflow:hidden;min-width:0;
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+ gap:clamp(.75rem,1.6vw,2rem);margin:.6rem 0;padding:.85rem 1.25rem;
+ border:1px solid #d7b67a80;border-radius:10px;background:linear-gradient(115deg,#15333fef,#051621f5 65%);
+ box-shadow:inset 0 0 28px #01101d77,0 8px 25px #02121b66;scroll-margin:.7rem
+}
+.queue-art{width:clamp(80px,14svh,164px);border:0;box-shadow:0 3px 12px #0008}
+.queue-art:has(.wideface){width:clamp(120px,21svh,210px)}
+.queue-copy{overflow-wrap:anywhere;line-height:1.4;color:#dfedee;font-size:.94rem}
+.queue-copy h3{font:normal clamp(1.45rem,2.25vw,2.45rem)/1.03 SerifTitle,serif;color:#fff1d5;margin:.24em 0}
+.queue-copy b{color:var(--team)}
+.queue-copy p{font-size:.95em;color:#a5eee2;line-height:1.35;margin-top:.33rem}
+.queue-keys{display:grid;gap:.58rem}
+.queue-keys button{min-height:2.8rem;padding:.55em 1.05em}
+.queue-time{height:3px;position:absolute;bottom:0;left:0;right:0;background:#7beadf;transform-origin:left;animation:drain linear forwards}
+@keyframes drain{to{transform:scaleX(0)}}
+.stopped .queue-time{animation:none;background:#d7b67a;opacity:.45}
+@media(max-width:1080px){
+ .queue-step{grid-template-columns:auto minmax(0,1fr);gap:.65rem 1rem;padding:.85rem}
+ .queue-art{grid-row:1/3;width:clamp(74px,11vw,120px)}
+ .queue-art:has(.wideface){width:clamp(90px,14vw,140px)}
+ .queue-keys{grid-column:2;display:flex;align-self:start}
+ .queue-keys button{min-height:2.65rem;padding:.5rem .8rem}
+}
+@media(max-width:750px){
+ .battle .resolving .hand{grid-row:3}
+ .queue-step{grid-column:1/-1;grid-row:2;gap:.65rem .9rem}
+ .queue-copy .tag{font-size:.68rem;letter-spacing:.07em}
+ .queue-art{width:clamp(70px,23vw,115px)}
+ .queue-art:has(.wideface){width:clamp(80px,24vw,125px)}
+ .queue-keys button{min-height:3rem;font-size:.9rem;padding:.45rem .7rem}
+}
+@media(max-width:365px){
+ .queue-keys{grid-column:1/-1;justify-content:center}
+ .queue-art{grid-row:1}
+}

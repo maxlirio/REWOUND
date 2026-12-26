@@ -171,3 +171,84 @@ test('Reopening signaling cannot downgrade a connected game or reset the lobby',
  peer.emit('open')
  assert.deepEqual(messages,['Room open','Connected'])
 })
+
+test('Queue pacing isolates the reveal, effects and result of each physical card',()=>{
+ const g=game('f',players,0,0,25,{paced:true})
+ for(let n=0;n<10;n++){
+   const {i,opts}=g.prompt
+   assert.ok(g.choose(i,opts.findIndex(o=>o.op==='discard')))
+ }
+ for(const [n,k] of ['f1','f2'].entries()){
+   const a=g.view(0),r=a.resolution
+   assert.deepEqual(r,g.view(1).resolution)
+   assert.equal(r.k,k)
+   assert.equal(r.stage,'reveal')
+   assert.equal(a.E[0].q.length,2-n)
+   assert.equal(a.E[0].q[0].secured,undefined)
+   assert.equal(r.reason,'initiative')
+   assert.equal(g.choose(0,0),false)
+   assert.equal(g.advance(a.serial-1),false)
+   assert.ok(g.advance(a.serial))
+   assert.equal(g.advance(a.serial),false)
+   const b=g.view(0)
+   assert.equal(b.resolution.stage,'result')
+   assert.equal(b.resolution.k,k)
+   assert.match(b.resolution.outcome,n?/\+2 Power in Era I/:/\+1 Power in Era II/)
+   assert.equal(b.E[0].q.length,1-n)
+   assert.deepEqual(b.effects.filter(f=>f.kind==='secure').map(f=>f.k),[k])
+   assert.ok(g.advance(b.serial))
+ }
+ assert.equal(g.view(0).round,2)
+ assert.equal(g.view(0).resolution,undefined)
+ assert.equal(g.advance(g.view(0).serial),false)
+})
+
+test('Pacing preserves decisions and outcomes across scenarios, including Rewinds',()=>{
+ for(const mode of Object.keys(scenarios)){
+   const fast=game(mode,players,1,0,71)
+   const slow=game(mode,players,1,0,71,{paced:true})
+   let steps=0
+   for(let n=0;n<175;n++){
+     while(slow.prompt?.kind==='queue'){
+       assert.ok(++steps<500)
+       assert.ok(slow.advance(slow.view(0).serial))
+     }
+     assert.deepEqual(slow.prompt,fast.prompt)
+     const comparable=g=>{
+       const {serial,effects,resolution,...rest}=g.view(0)
+       return rest
+     }
+     assert.deepEqual(comparable(slow),comparable(fast))
+     if(!fast.prompt)break
+     const {i,opts}=fast.prompt
+     const index=Math.max(0,opts.findIndex(o=>o.op==='rewind'||o.op==='discard'))
+     assert.equal(slow.advance(slow.view(0).serial),false)
+     assert.ok(slow.choose(i,index));assert.ok(fast.choose(i,index))
+   }
+   assert.ok(steps>=4,mode)
+ }
+})
+
+for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
+ test(commander+' can erase an opponent and move to that Era',()=>{
+   const g=game('f',[{...players[0],chief},{...players[1],chief:'c3'}],0,0,77,{paced:true})
+   function doMove(op){
+     const {i,opts}=g.prompt
+     const n=opts.findIndex(o=>o.op===op)
+     assert.ok(n!==-1,op)
+     assert.ok(g.choose(i,n))
+   }
+   doMove('deploy');doMove('deploy')
+   doMove(chief==='c2'?'discard':'move')
+   doMove(chief==='c2'?'move':'discard')
+   const s=g.view(0),target=s.P[1].chief.id,eraBefore=s.P[1].deployed
+   assert.ok(g.prompt.opts.some(o=>o.op==='action'&&o.k===chief&&o.sub.includes('opposing')))
+   doMove('action')
+   assert.deepEqual(g.prompt.opts.map(o=>o.cardId),[target])
+   assert.ok(g.choose(0,0))
+   assert.equal(g.view(0).P[1].zone,true)
+   assert.equal(g.prompt.opts[0].label,'Move')
+   assert.ok(g.choose(0,0))
+   assert.equal(g.view(0).P[0].deployed,eraBefore)
+ })
+}

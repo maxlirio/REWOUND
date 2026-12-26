@@ -94,7 +94,7 @@ try{
  await host.waitForTimeout(250)
  assert.ok((await host.locator('.detail .inspect>.face').boundingBox()).width>=330)
  await shot(host,'inspect');await click(host,'close')
- let sawMenu=false
+ let sawMenu=false,stages=[]
  for(let t=0;t<30;t++){
   let a=await state(host),b=await state(guest)
   assert.equal(a.view.serial,b.view.serial);assert.deepEqual(a.view.E,b.view.E)
@@ -103,6 +103,29 @@ try{
   for(const page of [host,guest]){
     const ids=await page.locator('[data-queue]').evaluateAll(els=>els.map(el=>+el.dataset.queue))
     assert.deepEqual(ids,a.view.E.flatMap(b=>b.q.map(x=>x.id)))
+  }
+  if(a.view.prompt.kind==='queue'){
+    const r=a.view.resolution
+    assert.deepEqual(r,b.view.resolution)
+    stages.push([r.id,r.stage])
+    console.log('Queue',r.k,r.stage,r.outcome||r.reason)
+    const peers=[host,guest]
+    if(stages.length===1){
+      await click(guest,'pace:pause')
+      await Promise.all(peers.map(p=>p.waitForSelector('.queue-step.stopped')))
+      await host.waitForTimeout(1950)
+      assert.equal((await state(host)).view.serial,a.view.serial)
+      await shot(host,'reveal')
+      await click(host,'pace:next')
+    }else if(stages.length===2){
+      await guest.waitForTimeout(850)
+      await shot(guest,'mobile-result');await shot(host,'resolved')
+      await click(guest,'pace:resume')
+    }else if(r.stage==='result'){
+      await click(guest,'pace:next')
+    }
+    for(const page of peers)await page.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:7000})
+    continue
   }
   let p=a.view.prompt.i?guest:host, prompt=(await state(p)).view.prompt
   let index=prompt.opts.findIndex(o=>o.op==='play');if(index<0)index=0
@@ -133,6 +156,8 @@ try{
   await Promise.all([host,guest].map(p=>p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:6500})))
  }
  assert.ok((await state(host)).view.round>=2)
+ assert.ok(stages.length>=4)
+ for(let n=0;n<stages.length;n+=2)assert.deepEqual(stages.slice(n,n+2),[[stages[n][0],'reveal'],[stages[n][0],'result']])
  await host.waitForTimeout(1350);await shot(host,'round2');console.log('Remote room advanced to round two')
  await click(guest,'menu');await click(guest,'confirm');await click(guest,'end:resign')
  await host.waitForSelector('dialog[open]');assert.equal((await state(host)).view.win,0)

@@ -18,6 +18,10 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 - Each face-up Queue is numbered from the top. Select an Era heading to see all its cards. On small screens, swipe across the hand and timeline, or hold a dragged card near the timeline edge to scroll.
 - With reduced motion enabled the clock and card animations are still. Opponents see committed moves. They never receive a preview of a hand card being dragged.
 
+During resolution each card is highlighted for 1.8 seconds, followed by a 3.5-second result. Required choices wait for the player. Either player can **Pause** the Queue, use **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
+
+To erase an opposing unit with Idris Okoro or Silas Grey, select the Commander’s Action and discard a card. Idris can target either side in a future Era. Grey can target either side in an Era before his own. The ordinary discard to erase a friendly unit is a separate move.
+
 Keep the host tab open. Closing or refreshing it ends the room. **Practice against AI** works without a second player.
 
 ## How it works

@@ -10,7 +10,7 @@ export const pool=Array.from({length:20},(_,i)=>'d'+(i+1)), chiefs=pool.slice(0,
 export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k), rev=x=>cmd(x)||pool.includes(x.k)&&unit(x), historic=x=>!cmd(x)&&!pool.includes(x.k)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper'].includes(x.k);
 const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let i=a.indexOf(x);if(i>=0)a.splice(i,1)}, total=a=>a.reduce((s,v)=>s+v,0);
 export function validSet(c){return c&&chiefs.includes(c.chief)&&Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))}
-export function game(mode,players,side,init,seed){
+export function game(mode,players,side,init,seed,{paced=false}={}){
  if(!Object.hasOwn(scenarios,mode)||!players.every(validSet)||players[0].chief===players[1].chief)throw Error('Invalid setup');
  let uid=0,make=(k,o=null)=>({k,o,id:++uid}),rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -149,6 +149,11 @@ export function game(mode,players,side,init,seed){
    let e=yield* which(i,'Choose an Era for '+(i===side?'a Pamphlet':'a conversion'),es.filter(e=>i===side||E[e].flags[1-i]),k);
    if(e!=null)i===side?flag(e,i):flip(e,1-i)
  }
+ // Safe Passage looks beyond the current Era. Last Train looks behind
+ // Grey himself. Neither restricts the controller of the target.
+ function passageTargets(x,i){
+   return all().filter(y=>unit(y)&&okErase(y,i)&&(x.k==='c2'?loc(y)>g.cur:loc(y)<loc(x)))
+ }
  function* action(x,i){
    let e=loc(x),k=x.k,a,t,j=1-i;
    const own=us(e,i),foe=us(e,j).filter(y=>okErase(y,i)),select=(s,l,skip=false)=>pick(i,s,l,k,skip);
@@ -157,7 +162,12 @@ export function game(mode,players,side,init,seed){
     case 'c1':
       a=yield* select('Archive a friendly unit',all().filter(y=>unit(y)&&y.i===i&&loc(y)<g.cur),true);if(a){t=loc(a);yield* erase(a,i);yield* erase(yield* select('Archive a second unit',us(t,i),true),i)}break;
     case 'c2':case 'c6':
-      a=yield* select('Choose a unit to erase',all().filter(y=>unit(y)&&okErase(y,i)&&(k==='c2'?loc(y)>g.cur:loc(y)<e)));if(a){t=loc(a);yield* erase(a,i);if(loc(x)>=0&&fits(x,t)&&(yield* yes(i,'Move '+name(x)+' to '+era(t)+'?','Move','Stay',k)))move(x,t)}break;
+      a=yield* select(name(x)+' · Erase a friendly or opposing unit',passageTargets(x,i))
+      if(a){
+        t=loc(a);yield* erase(a,i)
+        if(loc(x)>=0&&fits(x,t)&&(yield* yes(i,'Move '+name(x)+' to '+era(t)+'?','Move','Stay',k)))move(x,t)
+      }
+      break;
     case 'c3':yield* erase(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))),i);break;
     case 'c4':if(yield* erase(yield* select('Erase a friendly unit',own),i))yield* erase(yield* select('Erase an opponent as well?',foe,true),i);break;
     case 'c5':yield* erase(yield* select('Erase a friendly card',all().filter(y=>y.i===i)),i);break;
@@ -199,7 +209,10 @@ export function game(mode,players,side,init,seed){
        if(zone(i)&&fits(cc,cur,i))push('Deploy '+name(cc),'deploy',7,cur,cc,era(cur)+' · +2 Power');
        if(ce>=0)for(let e of adj(ce).filter(e=>fits(cc,e)))push('Move Commander to '+era(e),'move',e===cur?6:1,e,cc);
        for(let a of all().filter(y=>y.i===i&&!muted(y)&&y.acted!==g.round&&C[y.k].r.some(r=>r.startsWith('ACTION')))){
-         push('Use '+name(a),'action',1,loc(a),a,C[a.k].r.find(r=>r.startsWith('ACTION')).split(' / ').at(-1))
+         const passage=a.k==='c2'||a.k==='c6'
+         if(passage&&!passageTargets(a,i).length)continue
+         const ability=C[a.k].r.find(r=>r.startsWith('ACTION')).split(' / ').at(-1)
+         push('Use '+name(a),'action',1,loc(a),a,passage?'Erase a friendly or opposing unit '+(a.k==='c2'?'after '+era(g.cur):'before '+era(loc(a))):ability)
        }
        if(us(cur,i).length)push('Erase a friendly unit','erase',0,cur);
        if(p.rew.includes(cur))push('Rewind to '+era(cur-1),'rewind',0.3,cur-1,{k:'x'+cur},'One use · rebuild later Queues');
@@ -242,8 +255,51 @@ export function game(mode,players,side,init,seed){
      if(y){purge(y);if(a.k!=='artillery')purge(a)}
    }
  }
+ // A paced room yields on both sides of the real card effect. No later
+ // Queue entry is chosen until any nested choices and this step finish.
+ const totals=()=>E.map((b,e)=>sides.map(i=>power(e,i)))
+ function outcome(x,e,i,before,hands,flags){
+   const changes=[]
+   for(let n of nums)for(let j of sides){
+     const delta=power(n,j)-before[n][j],tokens=E[n].flags[j]-flags[n][j]
+     if(delta)changes.push(who(j)+' '+(delta>0?'+':'')+delta+' Power in '+era(n))
+     if(tokens)changes.push(who(j)+' '+(tokens>0?'+':'')+tokens+' token'+(Math.abs(tokens)===1?'':'s')+' in '+era(n))
+   }
+   for(let j of sides){
+     const delta=P[j].hand.length-hands[j]
+     if(delta>0)changes.push(who(j)+' +'+delta+' in hand')
+   }
+   if(field(x))changes.unshift(who(i)+' holds '+era(e))
+   else if(g.ban.includes(x))changes.push(name(x)+' purged')
+   else if(loc(x)<0){
+     const owner=P.findIndex(p=>p.discard.includes(x)),q=E.findIndex(b=>b.q.includes(x))
+     if(owner>=0)changes.push('Sent to '+who(owner)+'’s discard')
+     else if(q>=0)changes.push('In the '+era(q)+' Queue')
+   }
+   return changes.length?changes.join(' · '):loc(x)>=0?'In play in '+era(loc(x)):'Effect resolved'
+ }
  function* secure(x,e){
-   let v=sides.map(i=>power(e,i)),tie=x.o==null&&v[0]===v[1],i=x.o??(tie?g.init:Number(v[1]>v[0]));
+   const v=sides.map(i=>power(e,i)),tie=x.o==null&&v[0]===v[1],i=x.o??(tie?g.init:Number(v[1]>v[0]))
+   if(!paced)return yield* applyCard(x,e,i,v,tie)
+   const before=totals(),hands=P.map(p=>p.hand.length),flags=E.map(b=>[...b.flags])
+   const r=g.resolution={id:x.id,k:x.k,o:x.o,e,i,power:v,reason:x.o!=null?'owner':tie?'initiative':'power',stage:'reveal'}
+   yield {kind:'queue'}
+   r.stage='effect'
+   let final=false
+   try{yield* applyCard(x,e,i,v,tie)}
+   catch(err){if(err!==finished)throw err;final=true}
+   r.stage='result'
+   r.outcome=final?g.reason:outcome(x,e,i,before,hands,flags)
+   if(final){
+     const winner=g.win
+     g.win=null
+     yield {kind:'queue'}
+     g.win=winner
+   }else yield {kind:'queue'}
+   delete g.resolution
+   if(final)throw finished
+ }
+ function* applyCard(x,e,i,v,tie){
    show('secure',x,i,e);x.secured=g.round;log(who(i)+' Secures '+name(x)+' · '+era(e)+(x.o!=null?' · owner':tie?' · Initiative':' · '+v[0]+'–'+v[1]));
    if(historic(x)){
      for(let y of here(e-1,i).filter(z=>z.k==='f1'))yield* dest(y,1-i);
@@ -312,9 +368,22 @@ export function game(mode,players,side,init,seed){
  }
  const it=run();let prompt=it.next().value;
  function view(i){
-   let data={...g,P:P.map((p,j)=>({...p,deck:p.deck.length,hand:i===j?p.hand:p.hand.length,deployed:loc(p.chief),zone:zone(j)})),E:E.map((b,e)=>({...b,power:sides.map(v=>power(e,v)),rows:b.rows.map(x=>({...x,power:val(x),muted:muted(x)}))})),prompt:prompt?.i===i?prompt:prompt?{i:prompt.i}:null};
+   let data={...g,P:P.map((p,j)=>({...p,deck:p.deck.length,hand:i===j?p.hand:p.hand.length,deployed:loc(p.chief),zone:zone(j)})),E:E.map((b,e)=>({...b,power:sides.map(v=>power(e,v)),rows:b.rows.map(x=>({...x,power:val(x),muted:muted(x)}))})),prompt:prompt?.kind==='queue'||prompt?.i===i?prompt:prompt?{i:prompt.i}:null};
    return structuredClone(data)
  }
- return {view,choose(i,index){if(!prompt||i!==prompt.i||!Number.isInteger(index)||!prompt.opts[index])return false;g.serial++;g.effects=[];prompt=it.next(index).value;return true},get prompt(){return prompt}}
+ function step(index){
+   g.serial++;g.effects=[];prompt=it.next(index).value;return true
+ }
+ return {view,
+   choose(i,index){
+     if(!prompt?.opts||i!==prompt.i||!Number.isInteger(index)||!prompt.opts[index])return false
+     return step(index)
+   },
+   advance(serial){
+     if(prompt?.kind!=='queue'||serial!==g.serial)return false
+     return step()
+   },
+   get prompt(){return prompt}
+ }
 }
 

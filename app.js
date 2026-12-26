@@ -1,6 +1,6 @@
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=3';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js'
@@ -63,7 +63,7 @@ function scenarios(ai){
  Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,pic(img)+'<div>'+tag('0'+(i+1)+' &nbsp; / &nbsp; '+date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''))).join('')+
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
 }
-function resetLobby(){chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
+function resetLobby(){clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 function startRoom(k,i){
  resetLobby();me=i;code=k;side=coin()%2;init=coin()%2;
  if(!i){names[1]=practice?'The Archivist':'';roundId=coin()}
@@ -71,7 +71,10 @@ function startRoom(k,i){
  screen=i?'connecting':'setup';status='Connecting…';setup();
  net=connect(code,i===0,s=>{
    status=s;
-   if(screen==='battle'){updateConnection();if(s==='Connected'&&engine)sync();else if(s!=='Connected')toast(s)}
+   if(screen==='battle'){
+     updateConnection();updatePace();scheduleQueue()
+     if(s!=='Connected')toast(s)
+   }
    else {
      updateConnection()
      const readyButton=$('.ready [data-a="ready"]')
@@ -90,6 +93,7 @@ function receive(m){
    if(!mine&&chief===m.chief)chief=chiefs.find(k=>k!==m.chief);
    checkStart()
   }
+  if(m.type==='pace'&&engine)pace(m.action,m.serial)
   if(m.type==='move'&&engine&&m.serial===view.serial)act(1,m.index);
   if(m.type==='end'&&engine)finish(1,m.what)
  }else{
@@ -101,12 +105,16 @@ function receive(m){
    if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
    mine=m.ready;screen='setup';setup()
   }
-  if(m.type==='state'&&m.v){roundId=m.id;offer=m.offer;mode=m.v.mode;side=m.v.side;names=m.v.P.map(p=>p.name);refresh(m.v)}
+  if(m.type==='state'&&m.v){
+    paused=!!m.paused
+    if(roundId===m.id&&view?.serial===m.v.serial&&view.win===m.v.win&&offer===m.offer){updatePace();return}
+    roundId=m.id;offer=m.offer;mode=m.v.mode;side=m.v.side;names=m.v.P.map(p=>p.name);refresh(m.v)
+  }
  }
 }
 function sync(){
  if(!net||me)return;
- net.send(engine?{type:'state',id:roundId,v:engine.view(1),offer}:{type:'lobby',id:roundId,side,init,mode,name:names[0],joined:!!names[1],ready:!!sets[1],chief:sets[0]?.chief})
+ net.send(engine?{type:'state',id:roundId,v:engine.view(1),offer,paused}:{type:'lobby',id:roundId,side,init,mode,name:names[0],joined:!!names[1],ready:!!sets[1],chief:sets[0]?.chief})
 }
 function updateConnection(){const el=$('#connection');if(el){el.textContent=status;el.classList.toggle('online',status==='Connected'||practice||status==='Room open')}}
 const indicator=()=>'<span id="connection" class="tag"></span>';
@@ -142,10 +150,58 @@ function ready(){
 }
 function checkStart(){
  if(!sets.every(Boolean)){setup();sync();return}
- engine=game(mode,sets,side,init,coin());publish()
+ engine=game(mode,sets,side,init,coin(),{paced:true});publish()
+}
+// Only the host advances the generator. Matching the round and serial keeps
+// late button presses from skipping another card or answering a decision.
+let queueTimer,paused=false
+const atStep=()=>view?.prompt?.kind==='queue'
+const delayFor=r=>r.stage==='reveal'?1800:3500
+function scheduleQueue(){
+ clearTimeout(queueTimer)
+ if(me||!atStep()||paused||!practice&&status!=='Connected')return
+ const serial=view.serial,id=roundId
+ queueTimer=setTimeout(()=>{
+   if(id===roundId&&!paused)pace('next',serial)
+ },delayFor(view.resolution))
+}
+function pace(action,serial){
+ if(!atStep()||view.serial!==serial)return
+ if(!practice&&status!=='Connected'){toast('Waiting for the room to reconnect.');return}
+ if(me){net.send({type:'pace',id:roundId,serial,action});return}
+ if(action==='next'){
+   if(engine.advance(serial))publish()
+ }else if(action==='pause'||action==='resume'){
+   paused=action==='pause'
+   updatePace()
+   scheduleQueue()
+   sync()
+ }
+}
+function updatePace(){
+ const el=$('.queue-step')
+ if(!el)return
+ const toggle=el.querySelector('.pace-toggle')
+ toggle.textContent=paused?'Resume':'Pause'
+ toggle.dataset.a=paused?'pace:resume':'pace:pause'
+ el.classList.toggle('stopped',paused||!practice&&status!=='Connected')
+}
+function queuePanel(r){
+ const reveal=r.stage==='reveal'
+ const why=r.reason==='owner'?'Owner · automatic':r.reason==='initiative'?'Tied '+r.power.join('–')+' · Initiative':r.power[r.i]+' to '+r.power[1-r.i]+' Power'
+ return '<section class="queue-step '+color(r.i)+'" aria-label="Queue resolution">'+
+   btn('examine:'+r.k,face(r.k,r.o),'queue-art',tip('Inspect '+C[r.k].n))+
+   '<div class="queue-copy" aria-live="polite">'+tag(era(r.e)+' · '+(r.e===view.cur?'Queue':'Commander')+' · '+(reveal?'Resolving':'Resolved'))+
+   '<h3>'+esc(C[r.k].n)+'</h3><div><b>'+label(r.i)+'</b> '+(reveal?'Secures':'Secured')+' · '+why+'</div>'+
+   (reveal?'':'<p>'+esc(r.outcome)+'</p>')+'</div>'+
+   '<div class="queue-keys">'+btn('pace:pause','Pause','outline pace-toggle')+
+   btn('pace:next',(reveal?'Resolve':'Continue')+icon('arrow'),'gold')+'</div>'+
+   '<i class="queue-time '+r.stage+'"></i></section>'
 }
 function publish(){
- refresh(engine.view(0));sync();
+ const next=engine.view(0)
+ if(next.phase!=='Resolve')paused=false
+ refresh(next);sync();scheduleQueue()
  if(practice&&view.prompt?.i===1){
    clearTimeout(botTimer);botTimer=setTimeout(()=>{
      let opts=engine.prompt.opts;
@@ -237,7 +293,7 @@ function refresh(v){
    if(v.prompt?.i===me)sound(true)
  }
  if(screen!=='battle')window.scrollTo(0,0)
- screen='battle';document.body.className='battle';board(old?.cur!==v.cur)
+ screen='battle';document.body.className='battle';board(old?.cur!==v.cur||!!old?.resolution&&!v.resolution)
  if(!motion())particles(0)
  if(animate){
    slideCards(before,new Set(effects.map(f=>f.id)))
@@ -277,7 +333,7 @@ function finish(i,what){
  if(what==='decline'){offer=null;publish();return}
  if(!['resign','draw'].includes(what))return;
  clearTimeout(botTimer);
- const end={win:what==='draw'?2:1-i,reason:what==='draw'?'The duel ended in a draw.':names[i]+' conceded the duel.',prompt:null};
+ const end={resolution:null,win:what==='draw'?2:1-i,reason:what==='draw'?'The duel ended in a draw.':names[i]+' conceded the duel.',prompt:null};
  const base=engine;engine={view:n=>({...base.view(n),...end})};publish()
 }
 function leave(){
@@ -386,7 +442,8 @@ function showPiece(id){
  const opts=view.prompt?.i===me?view.prompt.opts:[]
  const actions=opts.map((o,i)=>o.op==='action'&&o.actionId===id?btn('choose:'+i,face(view.P[me].hand.find(h=>h.id===o.hand).k,me)+'<span>Discard</span>','pickcard'):'').join('')
  if(!actions)return detail(x.k,x.o)
- dialog(preview(x.k,x.o)+'<h4>Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
+ const scope=['c2','c6'].includes(x.k)?'<p>'+esc(opts.find(o=>o.actionId===id).sub)+'.</p>':''
+ dialog(preview(x.k,x.o)+scope+'<h4>Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
 }
 function dropShelf(){
  const p=view.P[me],r=view.cur
@@ -410,18 +467,32 @@ function board(focusEra=false){
  const heads='<div class="matchhead">'+btn('objective',icon('flag')+S[mode][0],'bare')+(practice?'':btn('copy',code+icon('copy'),'bare'))+indicator()+'</div>'
  const pick=active&&p.kind!=='turn'
  const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand?choice(o,i,false):'').join(''):''
- const info=over?'Duel ended':active?(pick?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
- const hint=active&&!pick?'Drag a card to an Era or tap it for actions.':''
+ const r=v.resolution,stepping=atStep()
+ const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
+ const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):active&&!pick?'Drag a card to an Era or tap it for actions.':''
  root.innerHTML=header(heads)+'<div class="table"><div class="roundbar">'+player(other())+fan()+'<div class="phase">'+tag('Round '+String(v.round).padStart(2,'0')+'  /  '+v.phase)+'<b>'+era(current)+'</b></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
  (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
  '<aside class="'+(active?'active':'')+'" aria-live="polite">'+(p?.source?btn('detail:'+p.source,icon('info'),'bare source',tip(C[p.source].n)):'')+'<div><h3>'+info+'</h3><small>'+hint+'</small></div>'+opts+'</aside>'+
  btn('objective',icon('flag')+'<span>'+role(me)+'</span>','bare',tip('Objective'))+btn('menu','Menu','bare')+'</div>'+
- '<div class="lower">'+dropShelf()+'<div class="hand">'+(v.P[me].hand.map(handCard).join('')||'<p>Hand empty</p>')+'</div></div></div>'
- updateConnection()
+ '<div class="lower'+(stepping?' resolving':'')+'">'+dropShelf()+(stepping?queuePanel(r):'')+
+ '<div class="hand">'+(v.P[me].hand.map(handCard).join('')||(stepping?'':'<p>Hand empty</p>'))+'</div></div></div>'
+ updateConnection();updatePace()
  const tl=$('.timeline')
  tl.scrollLeft=left??(tl.children[current].offsetLeft-tl.offsetLeft)
+ if(r){
+   const col=tl.children[r.e]
+   col.classList.add('in-focus')
+   const marker=col.querySelector('[data-card="'+r.id+'"]')||document.querySelector('.table [data-piece="'+r.id+'"]')
+   marker?.classList.add('resolving-card')
+   if(stepping){
+     tl.scrollLeft=col.offsetLeft-(tl.clientWidth-col.offsetWidth)/2
+     const panel=$('.queue-step')
+     panel.querySelector('.queue-time').style.animationDuration=delayFor(r)+'ms'
+     if(panel.getBoundingClientRect().bottom>innerHeight)panel.scrollIntoView({block:'nearest'})
+   }
+ }
  $('.hand').scrollLeft=handScroll
  for(const el of document.querySelectorAll('.rival,.hand')){
    const nodes=Array.from(el.children)
@@ -478,7 +549,7 @@ const legalMoves=()=>view?.prompt?.i===me&&view?.prompt.kind==='turn'&&view.win=
 // Draw the enlarged face outside scrollable rows so it can extend past
 // the edge of the hand without changing any hit boxes or drag destinations.
 let magnified=null,lookTimer
-const readableCards='.handcard,.queued,.poolcard,.library button,.expanded,.pickcard,.stock'
+const readableCards='.queue-art,.handcard,.queued,.poolcard,.library button,.expanded,.pickcard,.stock'
 function clearLook(){
   clearTimeout(lookTimer)
   magnified?.remove()
@@ -696,6 +767,10 @@ installControls(root,dlg,b=>{
  case 'era':inspectEra(+k);break;
  case 'piece':showPiece(+k);break;
  case 'hand':handDetail(+k);break;
+ case 'pace':pace(k,view.serial);break;
+ case 'examine':
+   if(!paused)pace('pause',view.serial)
+   detail(k,view.resolution.o);break;
  case 'choose':choose(+k);break;
  case 'log':logbook();break;
  case 'menu':menu();break;
