@@ -26,3 +26,20 @@ dialog{color:inherit;background:linear-gradient(140deg,#193239,#0b191e 70%);bord
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* Keep core table controls within small screens, even with long scenario names. */
+.battle #app{min-height:100svh;background:linear-gradient(0deg,#050e13eb,#0b2026d9),url(assets/cover.webp) center/cover fixed}
+.battle .handcard{min-width:125px}
+.timeline,.hand{scrollbar-width:thin;scrollbar-color:#bd9e66aa transparent}
+.linecard span,.choice span{overflow-wrap:anywhere}
+@media(max-width:1000px){
+ .battle .brand{font-size:0}.matchhead{min-width:0;flex-wrap:nowrap}.matchhead button{white-space:nowrap}
+ .matchhead button:first-child{overflow:hidden;text-overflow:ellipsis;display:block;max-width:32vw}
+ .matchhead button:first-child svg{display:none}
+}
+@media(max-width:750px){
+ .battle header .brand,.battle header .tools [data-a=full]{display:none}
+ .battle header .tools{gap:0}.battle header .tools .bare{width:2.35rem;height:2.35rem}
+ .battle .handcard{min-width:119px}.battle .handcard b{font-size:1.13rem}
+ .battle .matchhead button:first-child{max-width:41vw}
+ .battle .profile small{max-width:32vw;line-height:1.3}
+}
