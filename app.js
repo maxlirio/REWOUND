@@ -24,7 +24,7 @@ const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'
 const faceURL=(k,owner=me)=>'faces/'+k+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp';
 const face=(k,owner=me)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner)+'" draggable="false">';
 const tag=t=>'<span class="tag">'+t+'</span>', disabled=v=>v?'disabled':'', tip=t=>'title="'+esc(t)+'" aria-label="'+esc(t)+'"';
-const dialog=(html,cl='')=>{dlg.className=cl;dlg.innerHTML=btn('close',icon('close'),'corner',tip('Close'))+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
+const dialog=(html,cl='')=>{clearLook();dlg.className=cl;dlg.innerHTML=btn('close',icon('close'),'corner',tip('Close'))+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
 const title=(t,k)=>tag(k)+'<h2>'+t+'</h2>';
 let msgTimer;
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#toast').classList.remove('on'),3300)}
@@ -204,6 +204,7 @@ function slideCards(before,processed){
 }
 
 function refresh(v){
+ clearLook()
  suspendDrag(false)
  const old=view,changed=!old||v.serial!==old.serial||v.win!==old.win
  const animate=changed&&motion()&&!document.hidden&&v.win===null
@@ -461,6 +462,56 @@ function lightTargets(p){
 }
 let drag=null,skipClick=0,dropOrigin=null
 const legalMoves=()=>view?.prompt?.i===me&&view?.prompt.kind==='turn'&&view.win===null?view.prompt.opts:[]
+// Draw the enlarged face outside scrollable rows so it can extend past
+// the edge of the hand without changing any hit boxes or drag destinations.
+let magnified=null,lookTimer
+const readableCards='.handcard,.queued,.poolcard,.library button,.expanded,.pickcard,.stock'
+function clearLook(){
+  clearTimeout(lookTimer)
+  magnified?.remove()
+  magnified=null
+}
+function lookAt(button){
+  clearLook()
+  const face=button.querySelector('img.face')
+  if(!face)return
+  lookTimer=setTimeout(()=>{
+    if(!face.isConnected||drag||dlg.open&&!dlg.contains(button))return
+    const r=face.getBoundingClientRect()
+    if(!r.width||!r.height)return
+    const scale=Math.min(1.5,(innerWidth-24)/face.offsetWidth,(innerHeight-24)/face.offsetHeight)
+    if(scale<=1)return
+    const w=face.offsetWidth*scale,h=face.offsetHeight*scale
+    const left=Math.max(12,Math.min(innerWidth-w-12,r.left+(r.width-w)/2))
+    const top=Math.max(12,Math.min(innerHeight-h-12,r.top+(r.height-h)/2))
+    magnified=face.cloneNode()
+    magnified.className='reading-card'
+    magnified.setAttribute('aria-hidden','true')
+    Object.assign(magnified.style,{left:left+'px',top:top+'px',width:w+'px',height:h+'px'})
+    ;(dlg.open?dlg:document.body).append(magnified)
+    if(motion())magnified.animate([
+      {transform:'translate('+(r.left+r.width/2-left-w/2)+'px,'+(r.top+r.height/2-top-h/2)+'px) scale('+(1/scale)+')'},
+      {transform:'none'}
+    ],{duration:145,easing:'ease-out'})
+  },140)
+}
+document.addEventListener('pointerover',e=>{
+  if(e.buttons||e.pointerType==='touch'||drag)return
+  const button=e.target.closest(readableCards)
+  if(button&&!button.contains(e.relatedTarget))lookAt(button)
+})
+document.addEventListener('pointerout',e=>{
+  const button=e.target.closest(readableCards)
+  if(button&&!button.contains(e.relatedTarget))clearLook()
+})
+document.addEventListener('focusin',e=>{
+  if(e.target.matches(readableCards)&&e.target.matches(':focus-visible'))lookAt(e.target)
+})
+for(const type of ['pointerdown','focusout','scroll','resize','blur','keydown','close']){
+  window.addEventListener(type,clearLook,true)
+}
+
+
 function beginDrag(event){
  // Ignore only the synthetic click of a drag, never a new physical press.
  skipClick=0

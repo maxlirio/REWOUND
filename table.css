@@ -31,7 +31,7 @@
 .queued:nth-child(odd) .face{transform:rotate(-1.8deg)}
 .queued .position{color:#d7e3de;font-size:.69rem;letter-spacing:.14em}
 .queued .wideface{width:100%;max-width:none}
-.queued:hover{z-index:3}.queued:hover .face,.queued:focus-visible .face{transform:scale(1.08)}
+.queued:hover{z-index:3}.queued:hover .face,.queued:focus-visible .face{transform:none}
 .queue.deep .queued .face{max-width:9svh}
 .queue.deep .position{font-size:.63rem;letter-spacing:.02em}
 .empty{opacity:.75;font-size:.87rem;grid-column:1/-1;color:#b8ced6;font-style:italic}
@@ -64,7 +64,7 @@
 .stock:hover{transform:translateY(-4px)}
 .battle .hand{grid-column:3;grid-row:1;min-width:0;padding:1.55rem .6rem 1.4rem;gap:clamp(6px,.65vw,14px);overflow:auto;overscroll-behavior:contain;min-height:19svh;align-items:start}
 .battle .handcard{flex:0 0 min(18.4%,17.9svh);min-width:100px;transform:translateY(var(--lift)) rotate(var(--tilt));touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab;transition:transform .16s}
-.battle .handcard:not(.lifted):hover,.battle .handcard:focus-visible{transform:translateY(-10px) scale(1.06);z-index:4}
+.battle .handcard:not(.lifted):hover,.battle .handcard:focus-visible{transform:translateY(-5px);z-index:4}
 .held,.holding,.holding *{cursor:grabbing!important;user-select:none}
 .holding .timeline{scroll-snap-type:none}
 .lifted{opacity:.18}
@@ -132,4 +132,30 @@
 @media(max-width:750px){
  .battle .stocks .deck small{margin-top:.48rem}
  .battle .hand{padding-top:.5rem}
+}
+
+/* Reading size is independent of the scale of the board. */
+.reading-card{
+ position:fixed;pointer-events:none;z-index:1350;object-fit:contain;
+ border-radius:4.5%;box-shadow:0 0 0 1px #ebcc8999,0 12px 40px #010810cf,0 0 20px #02080bb0
+}
+dialog.detail{width:51rem}
+dialog.move-picker{width:67rem}
+dialog.era-view{width:70rem}
+dialog .inspect>div{min-width:0;overflow-wrap:anywhere}
+dialog .inspect>img.face{width:min(27.4rem,54%,52svh)}
+dialog.detail .inspect>img.face{width:min(22.7rem,51%,51svh)}
+dialog .inspect>img.wideface{width:54%}
+dialog .handfocus>.face{width:min(33.5rem,54%,53svh);max-width:none}
+dialog .expanded{width:min(32%,334px)}
+dialog .alternatives>.face{width:min(48%,49svh);max-width:352px}
+@media(max-width:750px){
+ dialog .handfocus>.face,dialog .inspect>img.face,dialog.detail .inspect>img.face{
+   width:min(93%,37.5svh);max-width:none
+ }
+ dialog .inspect>img.wideface,dialog.detail .inspect>img.wideface{width:100%}
+ dialog .alternatives>.face{width:min(78%,37.5svh)}
+ dialog .expanded,dialog .expanded:only-child{width:min(75%,315px)}
+ dialog .handfocus{gap:.55rem}
+ dialog .handfocus h4{margin:.6em 0}
 }

@@ -25,6 +25,20 @@ async function drag(p,id,era,preview){
  if(preview)await shot(p,preview)
  await p.mouse.up()
 }
+async function checkReadingSize(page,selector,label){
+ const card=page.locator(selector).first()
+ await card.hover()
+ await page.waitForSelector('.reading-card',{timeout:2500})
+ await page.waitForTimeout(180)
+ const zoom=await page.locator('.reading-card').boundingBox()
+ const width=await card.locator('img.face').evaluate(img=>img.offsetWidth)
+ assert.ok(Math.abs(zoom.width/width-1.5)<.02,label)
+ const vp=page.viewportSize()
+ assert.ok(zoom.x>=0&&zoom.y>=0&&zoom.x+zoom.width<=vp.width&&zoom.y+zoom.height<=vp.height)
+ await shot(page,label)
+ await page.mouse.move(1,1)
+ await page.waitForSelector('.reading-card',{state:'detached',timeout:2000})
+}
 let host,guest
 try{
  host=await tab(1440,900);guest=await tab(390,844)
@@ -65,7 +79,21 @@ try{
  for(const p of [host,guest])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('header').scrollWidth<=innerWidth))
  await host.waitForTimeout(800)
  await shot(host,'match');await shot(guest,'mobile')
- await click(host,'era:0');await host.waitForTimeout(280);await shot(host,'queue');await click(host,'zoom:0:0');await click(host,'close')
+ await checkReadingSize(host,'.handcard','hover-hand')
+ await checkReadingSize(host,'.queued','hover-queue')
+ for(const p of [host,guest]){
+   const mobile=p===guest
+   await p.locator('.handcard').first().click()
+   await p.waitForTimeout(260)
+   const w=(await p.locator('.handfocus>.face').boundingBox()).width
+   assert.ok(w>=(mobile?285:460),'Hand inspection width '+w)
+   await shot(p,mobile?'mobile-read':'read')
+   await click(p,'close')
+ }
+ await click(host,'era:0');await host.waitForTimeout(280);await shot(host,'queue');await click(host,'zoom:0:0')
+ await host.waitForTimeout(250)
+ assert.ok((await host.locator('.detail .inspect>.face').boundingBox()).width>=330)
+ await shot(host,'inspect');await click(host,'close')
  let sawMenu=false
  for(let t=0;t<30;t++){
   let a=await state(host),b=await state(guest)
