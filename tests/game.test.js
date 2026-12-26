@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {game,starter,validSet,scenarios,era,unit,rev} from '../engine.js';
+import {cards} from '../cards.js';
+import {existsSync} from 'node:fs';
+const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starter}));
+test('All cards have local artwork and current rules',()=>{
+  for(let [id,c] of Object.entries(cards)){
+    assert.ok(existsSync('assets/'+id+'.webp'),id);
+    assert.doesNotMatch(c.r.join(' '),/stop resolving/i)
+  }
+  assert.equal(cards.p1.n,'John Huss')
+});
+test('Private hands, distinct commanders, legal deck size and initiative',()=>{
+  assert.equal(validSet({...players[0],picks:starter.slice(1)}),false)
+  assert.throws(()=>game('f',[players[0],players[0]],0,0,7))
+  for(const k in scenarios){
+    const g=game(k,players,1,1,52)
+    assert.equal(g.choose(0,0),false);assert.equal(g.choose(1,-1),false)
+    for(let i of [0,1]){
+      let s=g.view(i)
+      assert.equal(s.P[i].hand.length,5);assert.equal(s.P[1-i].hand,5)
+      assert.equal(s.P[i].deck,k==='p'?6:5)
+      assert.equal(s.E.length,5);assert.equal(s.prompt.i,1)
+      if(!i)assert.equal(s.prompt.opts,undefined)
+      assert.deepEqual(s.E.flatMap(e=>e.q.map(x=>x.k)),Array.from({length:10},(_,j)=>k+(j+1)))
+    }
+  }
+});
+test('Simultaneous empty hands resolve history and alternate initiative',()=>{
+ let g=game('f',players,0,0,25)
+ while(g.view(0).round===1){
+   let {i,opts}=g.prompt,n=opts.findIndex(o=>o.op==='discard'||o.label==='Keep on top')
+   g.choose(i,Math.max(n,0))
+ }
+ let s=g.view(0);assert.equal(s.cur,1);assert.equal(s.init,1);assert.equal(s.E[0].q.length,0)
+ assert.equal(s.E[0].rows.filter(unit).length,2)
+ assert.equal(s.E[1].power[0],1)
+});
+test('A Rewind restores oldest play first and protects the Battlefield',()=>{
+ const g=game('w',players,0,0,16)
+ const step=op=>{let {opts,i}=g.prompt,n=opts.findIndex(o=>o.op===op);assert.ok(n>=0,op);g.choose(i,n)}
+ for(let n=0;n<100&&g.view(0).round===1;n++){
+   if(g.prompt.kind==='turn')step('discard');else g.choose(g.prompt.i,0)
+ }
+ let s=g.view(0);assert.equal(s.cur,1)
+ for(let n=0;n<2;n++){
+   let {opts,i}=g.prompt;g.choose(i,opts.findIndex(o=>o.op==='play'&&['d2','d7','d9'].includes(o.k))>=0?opts.findIndex(o=>o.op==='play'&&['d2','d7','d9'].includes(o.k)):opts.findIndex(o=>o.op==='discard'))
+   while(g.prompt.kind!=='turn')g.choose(g.prompt.i,0)
+ }
+ let before=g.view(0).E[1].rows.map(x=>x.id)
+ step('rewind');while(g.prompt.kind!=='turn'){const n=g.prompt.opts.findIndex(o=>o.label.startsWith('Keep in'));assert.ok(n>=0,g.prompt.title);g.choose(g.prompt.i,n)}s=g.view(0);assert.equal(s.cur,0);assert.equal(s.P[1].rew.includes(1),false)
+ assert.deepEqual(s.E[1].q.slice(0,before.length).map(x=>x.id),before)
+ assert.equal(s.E[1].q.at(-1).k,'w4')
+});
+test('Each physical card can be Secured only once in a round',()=>{
+ let g=game('f',players,0,0,19);
+ for(let j=0;j<120&&g.prompt;j++){
+   let {opts,i}=g.prompt
+   let n=opts.findIndex(o=>o.op==='discard'||o.label==='Skip')
+   g.choose(i,n>=0?n:0)
+   let s=g.view(0);
+   for(let b of s.E)for(let i of [0,1])assert.ok(b.rows.filter(x=>rev(x)&&x.i===i).length<=3)
+   let round=s.log.slice(0,s.log.findIndex(l=>l.startsWith('Round ')))
+   assert.ok(round.filter(l=>l.includes('Secures Fall of Robespierre')).length<=1)
+ }
+ let s=g.view(0);assert.ok(s.round>5);assert.equal(s.E[4].q.at(-1).k,'f10')
+});
+

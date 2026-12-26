@@ -93,7 +93,7 @@ export function game(mode,players,side,init,seed){
       let options=adj(e).filter(n=>E[n].q.length&&!fixed(E[n].q[0])).map(n=>opt('Swap with '+era(n),n,E[n].q[0].k,name(E[n].q[0])));
       if(q.length>1&&!fixed(q.at(-1)))options.push(opt('Swap top and bottom',e,q.at(-1).k,name(q.at(-1))));
       t=yield* ask(i,'Swap '+name(q[0]),options,k);
-      if(t===e)q.reverse()&&q.splice(1,q.length-2,...q.slice(1,-1).reverse());else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
+      if(t===e)[q[0],q[q.length-1]]=[q.at(-1),q[0]];else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
     }break;
     case 'd6':if(e>0&&q.length&&!fixed(q[0])&&(yield* yes(i,'Send '+name(q[0])+' to '+era(e-1)+'?','Move card','Keep here',k)))put(q[0],e-1,true);break;
     case 'd7':yield* eraseOne(targets);break;

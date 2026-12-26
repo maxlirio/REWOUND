@@ -32,7 +32,7 @@ function sound(done=false){
  o.type='sine';o.frequency.setValueAtTime(done?950:410,t);o.frequency.exponentialRampToValueAtTime(done?480:170,t+.065);a.gain.setValueAtTime(.045,t);a.gain.exponentialRampToValueAtTime(.0001,t+(done?.36:.11));o.connect(a).connect(audio.destination);o.start();o.stop(t+.4)}catch{}
 }
 const coin=()=>crypto.getRandomValues(new Uint32Array(1))[0], rand=a=>a[coin()%a.length];
-let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0,init=0,chief='c1',picks=[...starter],names=['',''],sets=[null,null],mine=false,engine=null,view=null,hand=null,filter='Deck',offer=null,botTimer,config,steps=[],guestInfo=null,roundId=0;
+let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0,init=0,chief='c1',picks=[...starter],names=['',''],sets=[null,null],mine=false,engine=null,view=null,filter='Deck',offer=null,botTimer,guestInfo=null,roundId=0;
 const other=()=>1-me, label=i=>esc(names[i]||['Blue','Red'][i]), role=i=>mode==='f'?'Revisionist':C[mode+(side===i?'A':'B')].n;
 const settings=()=>btn('sound',icon(muted?'mute':'sound'),'bare',tip(muted?'Enable sounds':'Mute sounds'))+btn('full',icon('full'),'bare',tip('Fullscreen (F)'));
 const header=(extra='')=>'<header>'+btn('home','<img src="mark.svg" alt=""> Rewound','brand')+extra+'<div class="tools">'+btn('guide',icon('book')+'<span>How to play</span>','bare',tip('How to play'))+settings()+'</div></header>';
@@ -50,14 +50,14 @@ function joinForm(c=''){
  $('#joinform').onsubmit=e=>{e.preventDefault();const k=$('#room').value.trim().toUpperCase();if(!/^[A-Z2-9]{6}$/.test(k)){$('#room').setCustomValidity('Enter the six-character room code.');$('#room').reportValidity();return}rememberName(1);dlg.close();startRoom(k,1)};
  $('#room').oninput=()=>$('#room').setCustomValidity('');(c?$('#name'):$('#room')).focus()
 }
-function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','Red'][i];localStorage.rwName=names[i]}
+function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','Red'][i];if($('#name').value.trim())localStorage.rwName=names[i];else localStorage.removeItem('rwName')}
 function scenarios(ai){
  screen='scenarios';practice=ai;document.body.className='inner';
  root.innerHTML=header()+'<section class="shell"><div class="pagehead">'+title('Choose a scenario',ai?'Practice · Single player':'Create room · Online duel')+'</div><div class="scenarios">'+
  Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,pic(img)+'<div>'+tag('0'+(i+1)+' &nbsp; / &nbsp; '+date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''))).join('')+
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
 }
-function resetLobby(){chief='c1';picks=[...starter];mine=false;sets=[null,null];hand=null;offer=null;engine=null;view=null;guestInfo=null;steps=[]}
+function resetLobby(){chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 function startRoom(k,i){
  resetLobby();me=i;code=k;side=coin()%2;init=coin()%2;
  if(!i){names[1]=practice?'The Archivist':'';roundId=coin()}
@@ -73,7 +73,7 @@ function receive(m){
  if(!me){
   if(m.type==='sync'){sync();return}
   if(m.id!==roundId)return
-  if(m.type==='name'&&typeof m.n==='string'){names[1]=m.n.slice(0,18);if(!engine)setup();sync();return}
+  if(m.type==='name'&&!engine&&typeof m.n==='string'&&m.n.trim()){names[1]=m.n.slice(0,18);if(!engine)setup();sync();return}
   if(m.type==='ready'&&!engine&&validSet(m)&&names[1]){
    if(sets[0]?.chief===m.chief){net.send({type:'taken'});return}
    sets[1]={chief:m.chief,picks:m.picks,name:names[1]};
@@ -85,7 +85,7 @@ function receive(m){
  }else{
   if(m.type==='taken'){toast('That Commander was claimed. Choose another.');mine=false;setup()}
   if(m.type==='lobby'&&S[m.mode]){
-   if(roundId!==m.id){mine=false;dlg.close();view=null;hand=null;chief='c2';offer=null}
+   if(roundId!==m.id){mine=false;dlg.close();view=null;chief='c2';offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
    if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
@@ -108,6 +108,7 @@ function setup(){
  const lobby=practice?tag('Practice duel'):'<div class="roomstrip">'+btn('copy',tag('Room')+'<strong>'+code+'</strong>'+icon('copy'),'code',tip('Copy room code'))+btn('link',icon('link')+' Invite link','bare')+indicator()+'</div>';
  let objective=mode==='f'?S.f[2]:C[mode+(side===me?'A':'B')].r.at(-1);
  root.innerHTML=header()+'<section class="shell build"><div class="lobby">'+lobby+'<div>'+tag('Opponent')+' <b>'+esc(names[other()]||'Waiting for player…')+'</b> '+(taken?icon('check'):'')+'</div></div>'+
+ (!practice&&!me?'<p class="roomtip">Share the code or invite link with one friend. Keep this tab open until the duel ends.</p>':'')+
  '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
  '<div class="sectionhead"><h3>Choose a Commander</h3>'+tag('01 / 02')+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<strong>'+C[k].n+'</strong><span>'+(k===taken?'Chosen by opponent':C[k].r[0].split(' / ')[1])+'</span>','chief '+(k===chief?'picked':''),disabled(mine||k===taken))).join('')+'</div>'+
  '<p class="ability"><b>'+C[chief].n+' · </b>'+C[chief].r[1]+'</p>'+
@@ -125,7 +126,7 @@ function ready(){
 }
 function checkStart(){
  if(!sets.every(Boolean)){setup();sync();return}
- config=[mode,sets,side,init,coin()];engine=game(...config);publish()
+ engine=game(mode,sets,side,init,coin());publish()
 }
 function publish(){
  refresh(engine.view(0));sync();
@@ -139,11 +140,11 @@ function publish(){
 }
 function refresh(v){
  const old=view,changed=!old||v.serial!==old.serial||v.win!==old.win;
- view=v;if(changed){hand=null;if(dlg.open)dlg.close();if(v.prompt?.i===me)sound(true)}
+ view=v;if(changed){if(dlg.open)dlg.close();if(v.prompt?.i===me)sound(true)}
  if(screen!=='battle')window.scrollTo(0,0);
- screen='battle';board()
+ screen='battle';document.body.className='battle';board(old?.cur!==v.cur)
 }
-function act(i,index){if(view.win!==null||!engine)return;if(engine.choose(i,index)){steps.push(index);publish()}}
+function act(i,index){if(view.win!==null||!engine)return;if(engine.choose(i,index)){publish()}}
 function choose(index){
  if(!view||view.prompt?.i!==me||!view.prompt.opts[index]||view.win!==null)return;
  if(!practice&&status!=='Connected'){toast('Waiting for the room to reconnect.');return}
@@ -222,9 +223,9 @@ function handDetail(id){
  let plays=buttons(o=>o.op==='play'),discards=buttons(o=>o.op!=='play');
  dialog(preview(h.k)+(plays?'<h4>Play card</h4>'+plays:'')+(discards?'<h4>Discard this card to…</h4>'+discards:'')+(!plays&&!discards?'<p>'+(view.prompt?.i===me?'No available play for this card.':'Waiting for your turn.')+'</p>':''),'detail')
 }
-function board(){
+function board(focusEra=false){
  const v=view,p=v.prompt,active=p?.i===me,current=v.cur,over=v.win!==null;
- let left=$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0;
+ let left=focusEra?undefined:$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0;
  let heads='<div class="matchhead">'+btn('objective',icon('flag')+S[mode][0],'bare')+(practice?'':btn('copy',code+icon('copy'),'bare'))+indicator()+'</div>';
  let pick=active&&p.kind!=='turn',opts=active?p.opts.map((o,i)=>!o.hand?choice(o,i):'').join(''):'';
  let info=over?'Duel ended':active?(pick?p.title:'Your turn'):label(p.i)+' is deciding…';
@@ -234,7 +235,7 @@ function board(){
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare')+btn('objective',icon('flag')+' '+role(me),'bare')+btn('menu','Menu','bare')+'</div>'+
  (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
  '<div class="lower"><div class="hand">'+v.P[me].hand.map(x=>btn('hand:'+x.id,pic(x.k)+'<b>'+esc(C[x.k].n)+'</b><small>'+C[x.k].t+(unit(x)?' · '+C[x.k].p+' Power':'')+'</small>','handcard '+color(me),tip(C[x.k].n))).join('')+(v.P[me].hand.length?'':'<p>Hand empty</p>')+'</div>'+
- '<aside class="'+(active?'active':'')+'">'+(p?.source?btn('detail:'+p.source,icon('info')+C[p.source].n,'bare source'):'')+'<h3>'+esc(active||over?info:'').replaceAll('&amp;','&')+(!active&&!over?info:'')+'</h3><small>'+hint+'</small>'+opts+'</aside></div></div>';
+ '<aside class="'+(active?'active':'')+'">'+(p?.source?btn('detail:'+p.source,icon('info')+C[p.source].n,'bare source'):'')+'<h3>'+(active||over?esc(info):info)+'</h3><small>'+hint+'</small>'+opts+'</aside></div></div>';
  updateConnection();
  const timelineEl=$('.timeline');timelineEl.scrollLeft=left??(timelineEl.children[current].offsetLeft-timelineEl.offsetLeft);$('.hand').scrollLeft=handScroll;
  if(over)result()

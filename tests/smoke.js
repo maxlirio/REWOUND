@@ -18,7 +18,7 @@ const shot=(p,key)=>p.screenshot({path:'shots/'+key+'.jpg',quality:84})
 let host,guest
 try{
  host=await tab(1440,900);guest=await tab(390,844)
- await shot(host,'home');await shot(guest,'phone')
+ await host.waitForTimeout(850);await shot(host,'home');await shot(guest,'phone')
  await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await click(guest,'ready')
  await shot(guest,'solo');assert.equal((await state(guest)).view.P[0].deck,6)
  await click(guest,'menu');await click(guest,'leave')
@@ -29,6 +29,7 @@ try{
  await guest.waitForSelector('.chiefs',{timeout:28000})
  await click(host,'ready');await click(guest,'ready')
  await Promise.all([host,guest].map(p=>p.waitForSelector('.timeline',{timeout:13000})))
+ for(const p of [host,guest])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('header').scrollWidth<=innerWidth))
  await shot(host,'match');await shot(guest,'mobile')
  for(let t=0;t<30;t++){
   let a=await state(host),b=await state(guest)
