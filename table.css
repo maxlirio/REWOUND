@@ -5,7 +5,15 @@
 .battle .table{width:96%;max-width:1880px;padding:.3rem 0 .6rem;text-shadow:0 2px 4px #0008}
 .battle .roundbar{min-height:9.4svh;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);gap:2.7vw;padding:.32rem 0 .65rem}
 .rival,.rivalstock,.stocks{display:flex;align-items:center;justify-content:center}
-.rival{margin-left:1rem}
+.rival{margin-left:1rem;gap:0;padding:0;border:0}
+.rival:hover img,.rival:focus-visible img{filter:brightness(1.18)}
+.rival img:not(.historical-back)+.historical-back{margin-left:-.3rem}
+.historical-back{outline:1px solid var(--gold)}
+.profile .history-count{display:flex;align-items:center;gap:.4rem;padding:.15rem 0;color:var(--gold);font-size:.78rem;line-height:1.2;white-space:nowrap}
+.history-count img{width:13px;aspect-ratio:5/7;border-radius:1px}
+.history-count:hover{text-decoration:underline}
+.hand-backs{display:flex;flex-wrap:wrap;gap:.55rem;margin:.6rem 0 1.4rem}
+.hand-backs img{width:min(17%,95px);aspect-ratio:5/7;border-radius:5px;box-shadow:0 3px 6px #0006}
 .rival img{height:clamp(40px,6.9svh,76px);aspect-ratio:5/7;margin-left:clamp(-37px,-3.3svh,-15px);transform:rotate(var(--tilt)) translateY(calc(-.55 * var(--lift)));box-shadow:1px 4px 5px #0009;border-radius:4px}
 .rivalstock{gap:1.2rem}
 .rivalstock .cardstack{width:clamp(32px,4.7svh,55px)}

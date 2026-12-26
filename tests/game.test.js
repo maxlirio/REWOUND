@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {game,starter,validSet,scenarios,era,unit,rev} from '../engine.js';
+import {game,starter,validSet,scenarios,era,unit,rev,historic} from '../engine.js';
 import {cards} from '../cards.js';
 import {existsSync} from 'node:fs';
 const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starter}));
@@ -13,6 +13,21 @@ test('All cards have local artwork and current rules',()=>{
   }
   assert.equal(cards.p1.n,'John Huss')
 });
+test('Opponents see the number of Historical backs as hands change, without card identities',()=>{
+  for(const k in scenarios)assert.ok(existsSync('faces/back-'+k+'.webp'))
+  const g=game('p',players,0,0,2,{paced:true})
+  for(const seat of [0,1]){
+    const own=g.view(seat).P[seat],opposing=g.view(1-seat).P[seat]
+    assert.equal(opposing.hand,5)
+    assert.equal(opposing.historicalInHand,1)
+    assert.equal(opposing.historicalInHand,own.hand.filter(historic).length)
+    assert.doesNotMatch(JSON.stringify(opposing),/luther|pope/)
+  }
+  assert.ok(g.choose(0,g.prompt.opts.findIndex(o=>o.op==='play'&&o.k==='luther')))
+  assert.equal(g.view(1).P[0].hand,4)
+  assert.equal(g.view(1).P[0].historicalInHand,0)
+  assert.equal(g.view(0).P[1].historicalInHand,1)
+})
 test('Private hands, distinct commanders, legal deck size and initiative',()=>{
   assert.equal(validSet({...players[0],picks:starter.slice(1)}),false)
   assert.throws(()=>game('f',[players[0],players[0]],0,0,7))

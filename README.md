@@ -15,6 +15,7 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 
 - Drop a hand card on your discard pile to discard it, or on your Commander or Rewind to pay for that action. You can also drag a Commander or Rewind directly to a legal Era and choose your payment.
 - Select a highlighted unit, hand card, Queue card, token or Era to resolve an effect. **Choices** shows the alternatives together. Select a unit marked ✦ to use its Action.
+- Historical cards show their scenario backs in the opposing hand. Select the fan or hand count to see all backs, grouped by type. Card faces and hand order stay hidden.
 - Each face-up Queue is numbered from the top. Select an Era heading to see all its cards. On small screens, swipe across the hand and timeline, or hold a dragged card near the timeline edge to scroll.
 - With reduced motion enabled the clock and card animations are still. Opponents see committed moves. They never receive a preview of a hand card being dragged.
 

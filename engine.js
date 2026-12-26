@@ -381,7 +381,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  const it=run();let prompt=it.next().value;
  function view(i){
-   let data={...g,P:P.map((p,j)=>({...p,deck:p.deck.length,hand:i===j?p.hand:p.hand.length,deployed:loc(p.chief),zone:zone(j)})),E:E.map((b,e)=>({...b,power:sides.map(v=>power(e,v)),rows:b.rows.map(x=>({...x,power:val(x),muted:muted(x)}))})),prompt:prompt?.kind==='queue'||prompt?.i===i?prompt:prompt?{i:prompt.i}:null};
+   let data={...g,P:P.map((p,j)=>({...p,deck:p.deck.length,hand:i===j?p.hand:p.hand.length,historicalInHand:p.hand.filter(historic).length,deployed:loc(p.chief),zone:zone(j)})),E:E.map((b,e)=>({...b,power:sides.map(v=>power(e,v)),rows:b.rows.map(x=>({...x,power:val(x),muted:muted(x)}))})),prompt:prompt?.kind==='queue'||prompt?.i===i?prompt:prompt?{i:prompt.i}:null};
    return structuredClone(data)
  }
  function step(index){

@@ -1,7 +1,7 @@
 import {timeGate,shards} from './timefx.js'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=6';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=7';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -384,7 +384,7 @@ function detail(k,owner=me){
 }
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
- ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five.'],
+ ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
  ['Spend one card per turn','Drag a card to a highlighted Era, or tap it for actions. Choose highlighted cards on the table to resolve effects. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
  ['Change the past','Rewind one Era using its matching single-use card. Later rows return to their Queues in play order. Tokens sent to a Queue always enter it. You cannot purge them instead. Inspect an Era anytime to view its Queue and both sides.'],
@@ -435,11 +435,14 @@ function showOptions(){
 
 function player(i){
  let p=view.P[i],mine=i===me;
- return '<div class="profile '+color(i)+'">'+btn('detail:'+p.chief.k,pic(p.chief.k),'avatar',tip(C[p.chief.k].n))+'<div><b>'+label(i)+(mine?' · You':'')+(view.init===i?' <em title="Initiative">◆</em>':'')+'</b><small>'+C[p.chief.k].n+' · '+(p.zone?'Command Zone':p.deployed<0?'In Queue':era(p.deployed))+'</small></div>'+
+ const history=!mine&&p.historicalInHand?btn('piles:'+i,historicalBack()+p.historicalInHand+' Historical','history-count',tip(p.historicalInHand+' Historical in hand · View card backs')):''
+ return '<div class="profile '+color(i)+'">'+btn('detail:'+p.chief.k,pic(p.chief.k),'avatar',tip(C[p.chief.k].n))+'<div><b>'+label(i)+(mine?' · You':'')+(view.init===i?' <em title="Initiative">◆</em>':'')+'</b><small>'+C[p.chief.k].n+' · '+(p.zone?'Command Zone':p.deployed<0?'In Queue':era(p.deployed))+'</small>'+history+'</div>'+
  btn('piles:'+i,icon('cards')+(mine?p.hand.length:p.hand)+' · '+p.deck+' · '+p.discard.length,'bare piles',tip('Hand · Deck · Discard'))+'</div>'
 }
 function pile(i){
- let p=view.P[i];dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+'<h4>Rewinds remaining</h4>'+p.rew.map(n=>listCard({k:'x'+n},'From '+era(n))).join('')+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
+ const p=view.P[i]
+ const backs=i!==me&&p.hand?'<h4>Hand · '+p.hand+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+'</h4><div class="hand-backs">'+opposingBacks()+'</div>':''
+ dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+'<h4>Rewinds remaining</h4>'+p.rew.map(n=>listCard({k:'x'+n},'From '+era(n))).join('')+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
 }
 function timeline(b,n){
  function lane(i){
@@ -461,10 +464,18 @@ function cardStacks(i){
  const stack=(what,n,img)=>btn('piles:'+i,'<span class="cardstack '+(n>1?'thick':'')+'">'+(img||'<span>◇</span>')+'</span><small>'+what+' · '+n+'</small>','stock '+what.toLowerCase(),'data-stock="'+i+'-'+what+'"')
  return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+stack('Discard',p.discard.length,top?face(top.k,top.o):'')
 }
+function historicalBack(){
+ return '<img class="historical-back" alt="" draggable="false" src="faces/back-'+mode+'.webp">'
+}
+// Reconstruct groups from counts so the fan never exposes the actual hand order.
+function opposingBacks(limit=Infinity){
+ const p=view.P[other()],count=Math.min(limit,p.hand),historical=Math.min(count,p.historicalInHand??0)
+ return ('<img alt="" draggable="false" src="faces/back'+other()+'.webp">').repeat(count-historical)+historicalBack().repeat(historical)
+}
 function fan(){
- const player=view.P[other()]
- const count=Math.min(10,player.hand)
- return '<div class="rival" aria-label="'+player.hand+' opposing hand cards">'+Array.from({length:count},()=>'<img alt="" draggable="false" src="faces/back'+other()+'.webp">').join('')+'</div>'
+ const p=view.P[other()]
+ if(!p.hand)return '<div class="rival"></div>'
+ return btn('piles:'+other(),opposingBacks(10),'rival',tip(p.hand+' in opposing hand'+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+' · View card backs'))
 }
 function handCard(x){
  return btn('hand:'+x.id,face(x.k,x.o),'handcard '+color(me),tip(C[x.k].n)+' data-card="'+x.id+'" data-hand="'+x.id+'"')

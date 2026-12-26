@@ -1,6 +1,7 @@
 // Two fresh browser contexts. No saved profile data, no mock network.
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {historic} from '../engine.js'
 import {mkdirSync} from 'node:fs'
 mkdirSync('shots',{recursive:true})
 let browser=await chromium.launch(), errors=[]
@@ -46,9 +47,26 @@ try{
  await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await click(guest,'ready')
  await shot(guest,'solo');assert.equal((await state(guest)).view.P[0].deck,6)
  await click(guest,'menu');await click(guest,'leave')
- // Pin the shuffle only in a separate local practice tab so Borrowed Time is always available.
+ // Pin the shuffle only in a separate local practice tab to check the opening backs and then Borrowed Time.
  const solo=await tab(390,844)
  await solo.evaluate(()=>{crypto.getRandomValues=a=>a.fill(0)})
+ for(const action of ['practice','scenario:p','begin','ready'])await click(solo,action)
+ await solo.waitForSelector('.history-count')
+ assert.equal(await solo.locator('.history-count').innerText(),'1 Historical')
+ await solo.waitForTimeout(800);await shot(solo,'mobile-history')
+ await solo.locator('.history-count').click()
+ assert.equal(await solo.locator('.hand-backs img').count(),5)
+ await click(solo,'close')
+ await solo.setViewportSize({width:1440,height:900})
+ await solo.waitForSelector('.rival img[src="faces/back-p.webp"]')
+ for(const selector of ['.rival','.hand-backs']){
+   if(selector==='.hand-backs')await solo.locator('.rival').click()
+   assert.equal(await solo.locator(selector+' img[src="faces/back-p.webp"]').count(),1)
+   assert.equal(await solo.locator(selector+' img[src="faces/back1.webp"]').count(),4)
+   await solo.waitForTimeout(350);await shot(solo,selector==='.rival'?'history':'history-piles')
+ }
+ await click(solo,'close');await click(solo,'menu');await click(solo,'leave')
+ await solo.setViewportSize({width:390,height:844})
  for(const action of ['practice','scenario:f','begin','ready'])await click(solo,action)
  const opts=(await state(solo)).view.prompt.opts
  const idx=opts.findIndex(o=>o.k==='d3'&&o.op==='play')
@@ -99,6 +117,8 @@ try{
   let a=await state(host),b=await state(guest)
   assert.equal(a.view.serial,b.view.serial);assert.deepEqual(a.view.E,b.view.E)
   assert.equal(typeof b.view.P[0].hand,'number');assert.equal(typeof a.view.P[1].hand,'number')
+  assert.equal(a.view.P[1].historicalInHand,b.view.P[1].hand.filter(historic).length)
+  assert.equal(b.view.P[0].historicalInHand,a.view.P[0].hand.filter(historic).length)
   if(a.view.round>1)break
   for(const page of [host,guest]){
     const ids=await page.locator('[data-queue]').evaluateAll(els=>els.map(el=>+el.dataset.queue))
