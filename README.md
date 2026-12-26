@@ -20,6 +20,8 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 
 During resolution each card is highlighted for 1.8 seconds, followed by a 3.5-second result. Required choices wait for the player. Either player can **Pause** the Queue, use **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
 
+When advancing after cleanup, skip Eras with empty Queues. If Era II is empty, the game can go directly from Era I to Era III without an extra round or draw. Rewind still goes to the Era named on its card.
+
 To erase an opposing unit with Idris Okoro or Silas Grey, select the Commander’s Action and discard a card. Idris can target either side in a future Era. Grey can target either side in an Era before his own. The ordinary discard to erase a friendly unit is a separate move.
 
 Keep the host tab open. Closing or refreshing it ends the room. **Practice against AI** works without a second player.

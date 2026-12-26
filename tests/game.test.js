@@ -252,3 +252,55 @@ for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
    assert.equal(g.view(0).P[0].deployed,eraBefore)
  })
 }
+
+for(const [mode,seed] of [['r',0],['p',3]]){
+ test(scenarios[mode][0]+' skips empty Era II after both Informants empty its Queue',()=>{
+   const g=game(mode,players,0,0,seed,{paced:true})
+   const step=match=>{
+     const {i,opts,title}=g.prompt
+     const index=opts.findIndex(match)
+     assert.ok(index>=0,title)
+     assert.ok(g.choose(i,index))
+   }
+   for(const op of ['deploy','move'])for(const i of [0,1]){
+     const hand=g.view(i).P[i].hand
+     step(o=>o.op===op&&!['d2','d6'].includes(hand.find(x=>x.id===o.hand).k))
+   }
+   for(let n=0;n<2;n++){
+     step(o=>o.op==='play'&&o.k==='d6'&&o.e===1)
+     step(o=>o.label==='Move card')
+   }
+   for(let n=0;n<2;n++)step(o=>o.op==='play'&&o.k==='d2'&&o.e===0)
+   for(let n=0;n<2;n++)step(o=>o.op==='discard')
+   const resolved=[]
+   for(let n=0;n<40&&g.view(0).round===1;n++){
+     const v=g.view(0)
+     if(g.prompt.kind==='queue'){
+       if(v.resolution.stage==='result')resolved.push(v.resolution.k)
+       assert.ok(g.advance(v.serial))
+     }else{
+       const {i,opts}=g.prompt
+       const choice=opts.findIndex(o=>['Finish cleanup','Play unit','Skip'].includes(o.label))
+       assert.ok(g.choose(i,Math.max(0,choice)))
+     }
+   }
+   assert.deepEqual(resolved,[4,3,1,2].map(n=>mode+n))
+   for(const i of [0,1]){
+     const s=g.view(i)
+     assert.equal(s.round,2)
+     assert.equal(s.cur,2)
+     assert.equal(s.init,1)
+     assert.equal(s.P[i].hand.length,5)
+     assert.equal(s.E[1].q.length,0)
+     assert.deepEqual(s.E[2].q.map(x=>x.k),[mode+'5',mode+'6'])
+     assert.ok(s.E[2].rows.some(x=>x.k==='d2'))
+     if(mode==='p'){
+       assert.deepEqual(s.E[1].flags,[0,0])
+       assert.deepEqual(s.E[2].flags,[4,0])
+     }
+   }
+   step(o=>o.op==='rewind'&&o.e===1)
+   assert.equal(g.view(0).cur,1)
+   assert.ok(g.view(0).E[2].q.some(x=>x.k==='d2'))
+ })
+}

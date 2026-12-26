@@ -345,15 +345,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        if(!x)break;yield* erase(x,i)
      }
    }
-   if(!E[e].q.length||E[e].q.some(x=>field(x)&&x.secured===g.round)){
-     if(e<4){
-       if(mode==='p'){
-         for(let n=0;n<E[e].flags[side];n++)flag(e+1,side);
-         for(let n=0;n<E[e].flags[1-side];n++)flip(e+1,side)
-       }
-       for(let a of row(e).filter(x=>x.k==='d2'))move(a,e+1);
-       g.cur++
+   if(e<4&&(!E[e].q.length||E[e].q.some(x=>field(x)&&x.secured===g.round))){
+     // Only forward advancement skips empty Queues. A Rewind still names
+     // its destination, and a nonempty Queue may contain already Secured cards.
+     let next=e+1
+     while(next<4&&!E[next].q.length){
+       log(era(next)+' skipped · empty Queue.')
+       next++
      }
+     if(mode==='p'){
+       for(let n=0;n<E[e].flags[side];n++)flag(next,side);
+       for(let n=0;n<E[e].flags[1-side];n++)flip(next,side)
+     }
+     for(let a of row(e).filter(x=>x.k==='d2'))move(a,next);
+     g.cur=next
    }
    g.init=1-g.init;g.round++
  }
