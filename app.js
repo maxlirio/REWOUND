@@ -1,3 +1,4 @@
+import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js';
 import {roomCode,connect} from './room.js';
@@ -150,44 +151,82 @@ function point(el,x,y){
 function fly(effect,start,delay){
  const {k,o,i,e,id,kind}=effect
  if(!C[k])return
- const target=document.querySelector('[data-piece="'+Number(id)+'"]')||document.querySelector('[data-a="era:'+Number(e)+'"] .lane.'+color(i))
- const end=kind==='discard'?point($('.profile.'+color(i)+' .piles'),innerWidth/2,70):point(target,innerWidth/2,innerHeight*.38)
+ const target=document.querySelector('[data-piece="'+Number(id)+'"]')||document.querySelector('[data-era="'+Number(e)+'"] .lane.'+color(i))
+ const dest=kind==='discard'||kind==='erase'?$('[data-stock="'+i+'-Discard"]'):target
+ const end=point(dest,innerWidth/2,innerHeight*.38)
  const center={x:innerWidth/2,y:innerHeight*.46}
- const origin=start||point($('.profile.'+color(i)),center.x,60)
+ const origin=start||point(i===me?$('.stocks'):$('.rival'),center.x,60)
  const img=document.createElement('img')
  img.alt='';img.className='flight '+color(i);img.src=faceURL(k,o??i)
  document.body.append(img)
  const at=(p,scale,angle)=>'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) rotate('+angle+'deg) scale('+scale+')'
  const erase=kind==='erase',compact=kind==='secure'||erase
- const animation=img.animate(erase?[
+ const released=start?.released
+ const animation=img.animate(released?[
+   {transform:at(origin,.68,1),opacity:1},
+   {transform:at(end,.24,0),opacity:.85,offset:.88},
+   {transform:at(end,.24,0),opacity:0}
+ ]:erase?[
    {transform:at(origin,.5,0),opacity:1},{transform:at(origin,.72,-4),opacity:.9,offset:.45},{transform:at({x:origin.x,y:origin.y-60},.18,9),opacity:0}
  ]:[
    {transform:at(origin,.42,i===me?-9:9),opacity:.3},
    {transform:at(center,1,-2),opacity:1,offset:.34},
    {transform:at(center,1,0),opacity:1,offset:.62},
    {transform:at(end,.26,5),opacity:0}
- ],{duration:compact?480:670,delay,easing:'ease-in-out'})
+ ],{duration:released?280:compact?480:670,delay,easing:'ease-in-out'})
  animation.onfinish=animation.oncancel=()=>img.remove()
  if(target&&!erase)target.animate([{filter:'brightness(1)'},{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:360,delay:delay+(compact?340:485)})
 }
+function cardPlaces(){
+ const rects=new Map()
+ for(const el of document.querySelectorAll('.table [data-card]')){
+   const r=el.querySelector('img')?.getBoundingClientRect()
+   if(r?.width)rects.set(+el.dataset.card,{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,el})
+ }
+ return rects
+}
+// Keep physical cards continuous across reorders, Rewinds, shifts and transfers.
+function slideCards(before,processed){
+ for(const [id,to] of cardPlaces()){
+   const from=before.get(id)
+   if(!from||processed.has(id))continue
+   const dx=from.x-to.x,dy=from.y-to.y
+   if(Math.abs(dx)+Math.abs(dy)<5)continue
+   const duration=Math.min(620,230+Math.hypot(dx,dy)*.55)
+   const ghost=to.el.querySelector('img').cloneNode()
+   ghost.className='carried sliding';ghost.style.width=to.w+'px';document.body.append(ghost)
+   const midX=(from.x+to.x)/2,midY=(from.y+to.y)/2
+   const frame=(x,y,r,s)=>({transform:'translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+r+'deg) scale('+s+')'})
+   const anim=ghost.animate([frame(from.x,from.y,0,from.w/to.w),frame(midX,midY-20,4,Math.min(2,from.w/to.w+.32)),frame(to.x,to.y,0,1)],{duration,easing:'ease-in-out'})
+   to.el.animate([{opacity:0},{opacity:0,offset:.88},{opacity:1}],{duration})
+   anim.oncancel=anim.onfinish=()=>ghost.remove()
+ }
+}
+
 function refresh(v){
+ suspendDrag(false)
  const old=view,changed=!old||v.serial!==old.serial||v.win!==old.win
  const animate=changed&&motion()&&!document.hidden&&v.win===null
+ const before=animate&&old?cardPlaces():new Map()
  const effects=animate&&old?(v.effects||[]):[]
  const origins=effects.map(f=>{
    const query=f.kind==='secure'?'[data-queue="'+Number(f.id)+'"]':f.kind==='play'||f.kind==='discard'?'[data-a="hand:'+Number(f.id)+'"]':'[data-piece="'+Number(f.id)+'"]'
+   if(dropOrigin&&dropOrigin.serial===old.serial&&f.id===dropOrigin.id)return {...dropOrigin,released:true}
    const el=$(query)
    return el?point(el,innerWidth/2,innerHeight*.35):null
  })
  view=v;
  if(changed){
+   dropOrigin=null
    if(dlg.open)dlg.close()
-   document.querySelectorAll('.flight').forEach(el=>el.remove())
+   document.querySelectorAll('.flight,.sliding').forEach(el=>el.remove())
    if(v.prompt?.i===me)sound(true)
  }
  if(screen!=='battle')window.scrollTo(0,0)
  screen='battle';document.body.className='battle';board(old?.cur!==v.cur)
+ if(!motion())particles(0)
  if(animate){
+   slideCards(before,new Set(effects.map(f=>f.id)))
    const ids=new Set(old?.P[me].hand.map(x=>x.id)||[])
    let deal=0
    for(const x of v.P[me].hand)if(!ids.has(x.id)){
@@ -196,7 +235,7 @@ function refresh(v){
    }
    effects.forEach((f,i)=>fly(f,origins[i],Math.min(i*245,980)))
  }
- if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null){
+ if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&!$('.table .targetable')){
    setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects.length?520:0)
  }
 }
@@ -217,6 +256,7 @@ function finish(i,what){
  const base=engine;engine={view:n=>({...base.view(n),...end})};publish()
 }
 function leave(){
+ suspendDrag(false);dropOrigin=null;
  net?.close();net=null;clearTimeout(botTimer);dlg.close();names=['',''];resetLobby();practice=false;me=0;code='';roundId=0;history.replaceState(null,'',location.pathname);home()
 }
 
@@ -231,7 +271,7 @@ function detail(k,owner=me){
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five.'],
- ['Spend one card per turn','Play into the Current Era or your Commander’s Era. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
+ ['Spend one card per turn','Drag a card to a highlighted Era, or tap it for actions. Choose highlighted cards on the table to resolve effects. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round.'],
  ['Change the past','Rewind one Era using its matching single-use card. Later rows return to their Queues in play order. Inspect an Era anytime to view its Queue and both sides.'],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
@@ -289,12 +329,47 @@ function pile(i){
 }
 function timeline(b,n){
  function lane(i){
-   let row=b.rows.filter(x=>x.i===i),s=row.slice(-4).map(x=>'<span class="piece" data-piece="'+x.id+'">'+face(x.k,x.o)+(unit(x)?'<i>'+x.power+'</i>':'')+'</span>').join('');
-   return '<div class="lane '+color(i)+'"><strong>'+b.power[i]+'</strong>'+s+(row.length>4?'<small>+'+(row.length-4)+'</small>':'')+(b.flags[i]?'<small>◆ '+b.flags[i]+'</small>':'')+'</div>'
+   const row=b.rows.filter(x=>x.i===i)
+   const pieces=row.map(x=>{
+     const canUse=view.prompt?.i===me&&view.prompt.kind==='turn'&&view.prompt.opts.some(o=>o.op==='action'&&o.actionId===x.id)
+     return btn('piece:'+x.id,face(x.k,x.o)+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),'piece',tip(C[x.k].n+' · '+label(i)+(canUse?' · Activate':'') )+' data-piece="'+x.id+'" data-card="'+x.id+'"')
+   }).join('')
+   const flags=b.flags[i]?btn('detail:'+(i===side?'pam':'bull'),'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'"'):''
+   return '<div class="lane '+color(i)+'" data-seat="'+i+'"><strong>'+b.power[i]+'</strong><div class="units">'+pieces+'</div>'+flags+'</div>'
  }
- return btn('era:'+n,'<div class="erahead"><span>'+era(n)+'</span>'+(n===view.cur?tag('Current'):b.hold!=null?'<span class="'+color(b.hold)+'">'+icon('flag')+'</span>':icon('eye'))+'</div>'+lane(other())+
- '<div class="queue'+(b.q.length>2?' deep':'')+'">'+(b.q.length?b.q.map((x,j)=>'<div class="queued" data-queue="'+x.id+'">'+queueFace(x,j)+'</div>').join(''):'<small>Queue empty</small>')+'</div>'+lane(me),'era '+(n===view.cur?'current':''),tip('Inspect '+era(n)+' · '+b.q.length+' in Queue'))
+ const q=b.q.map((x,j)=>btn('era:'+n,queueFace(x,j),'queued','data-card="'+x.id+'" data-queue="'+x.id+'" '+tip((j+1)+' · '+C[x.k].n))).join('')
+ return '<section class="era '+(n===view.cur?'current':'')+'" data-era="'+n+'">'+
+ btn('era:'+n,'<span>'+era(n)+'</span>'+(n===view.cur?tag('Current'):b.hold!=null?'<span class="'+color(b.hold)+'">'+icon('flag')+'</span>':icon('eye')),'erahead',tip('Inspect '+era(n)+' · '+b.q.length+' in Queue'))+
+ lane(other())+'<div class="queue'+(b.q.length>2?' deep':'')+'">'+(q||btn('era:'+n,'Queue empty','empty'))+'</div>'+lane(me)+'</section>'
 }
+function cardStacks(i){
+ const p=view.P[i],top=p.discard.at(-1)
+ const stack=(what,n,img)=>btn('piles:'+i,'<span class="cardstack '+(n>1?'thick':'')+'">'+(img||'<span>◇</span>')+'</span><small>'+what+' · '+n+'</small>','stock '+what.toLowerCase(),'data-stock="'+i+'-'+what+'"')
+ return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+stack('Discard',p.discard.length,top?face(top.k,top.o):'')
+}
+function fan(){
+ const player=view.P[other()]
+ const count=Math.min(10,player.hand)
+ return '<div class="rival" aria-label="'+player.hand+' opposing hand cards">'+Array.from({length:count},()=>'<img alt="" draggable="false" src="faces/back'+other()+'.webp">').join('')+'</div>'
+}
+function handCard(x){
+ return btn('hand:'+x.id,face(x.k,x.o),'handcard '+color(me),tip(C[x.k].n)+' data-card="'+x.id+'" data-hand="'+x.id+'"')
+}
+function showPiece(id){
+ const x=view.E.flatMap(b=>b.rows).find(y=>y.id===id)
+ if(!x)return
+ const opts=view.prompt?.i===me?view.prompt.opts:[]
+ const actions=opts.map((o,i)=>o.op==='action'&&o.actionId===id?btn('choose:'+i,face(view.P[me].hand.find(h=>h.id===o.hand).k,me)+'<span>Discard</span>','pickcard'):'').join('')
+ if(!actions)return detail(x.k,x.o)
+ dialog(preview(x.k,x.o)+'<h4>Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
+}
+function dropShelf(){
+ const p=view.P[me],r=view.cur
+ const cmd=p.zone?btn('detail:'+p.chief.k,face(p.chief.k)+'<small>Deploy</small>','stock','data-special="deploy"'):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
+ const rewind=p.rew.includes(r)?btn('detail:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"'):''
+ return '<div class="stocks">'+cmd+rewind+cardStacks(me)+'</div>'
+}
+
 function choice(o,index,withFace=true){
  return btn('choose:'+index,(withFace&&o.k?face(o.k,o.owner??me):'')+'<span>'+esc(o.label)+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</span>'+icon('arrow'),'choice '+(o.op==='play'?'positive':''))
 }
@@ -305,22 +380,36 @@ function handDetail(id){
  dialog('<div class="handfocus">'+face(h.k,h.o)+'<div>'+tag(C[h.k].t+(unit(h)?' · '+C[h.k].p+' Power':''))+'<h2>'+esc(C[h.k].n)+'</h2>'+(plays?'<h4>Play card</h4>'+plays:'')+(discards?'<h4>Discard this card to…</h4>'+discards:'')+(!plays&&!discards?'<p>'+(view.prompt?.i===me?'No available play for this card.':'Waiting for your turn.')+'</p>':'')+'</div></div>','large move-picker')
 }
 function board(focusEra=false){
- const v=view,p=v.prompt,active=p?.i===me,current=v.cur,over=v.win!==null;
- let left=focusEra?undefined:$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0;
- let heads='<div class="matchhead">'+btn('objective',icon('flag')+S[mode][0],'bare')+(practice?'':btn('copy',code+icon('copy'),'bare'))+indicator()+'</div>';
- let pick=active&&p.kind!=='turn',opts=pick?btn('options',icon('cards')+' View choices','gold reopen'):active?p.opts.map((o,i)=>!o.hand?choice(o,i):'').join(''):'';
- let info=over?'Duel ended':active?(pick?p.title:'Your turn'):label(p.i)+' is deciding…';
- let hint=active&&!pick?'Select a hand card to play or discard.':!active?'You can inspect cards and Queues while you wait.':'';
- root.innerHTML=header(heads)+'<div class="table"><div class="roundbar">'+player(other())+'<div class="phase">'+tag('Round '+String(v.round).padStart(2,'0')+'  /  '+v.phase)+'<b>'+era(current)+'</b></div>'+player(me)+'</div>'+
+ const v=view,p=v.prompt,active=p?.i===me,current=v.cur,over=v.win!==null
+ const left=focusEra?undefined:$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0
+ const heads='<div class="matchhead">'+btn('objective',icon('flag')+S[mode][0],'bare')+(practice?'':btn('copy',code+icon('copy'),'bare'))+indicator()+'</div>'
+ const pick=active&&p.kind!=='turn'
+ const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand?choice(o,i,false):'').join(''):''
+ const info=over?'Duel ended':active?(pick?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
+ const hint=active&&!pick?'Drag a card to an Era or tap it for actions.':''
+ root.innerHTML=header(heads)+'<div class="table"><div class="roundbar">'+player(other())+fan()+'<div class="phase">'+tag('Round '+String(v.round).padStart(2,'0')+'  /  '+v.phase)+'<b>'+era(current)+'</b></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
- '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare')+btn('objective',icon('flag')+' '+role(me),'bare')+btn('menu','Menu','bare')+'</div>'+
  (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
- '<div class="lower"><div class="hand">'+v.P[me].hand.map(x=>btn('hand:'+x.id,face(x.k,x.o),'handcard '+color(me),tip(C[x.k].n))).join('')+(v.P[me].hand.length?'':'<p>Hand empty</p>')+'</div>'+
- '<aside class="'+(active?'active':'')+'">'+(p?.source?btn('detail:'+p.source,icon('info')+C[p.source].n,'bare source'):'')+'<h3>'+(active||over?esc(info):info)+'</h3><small>'+hint+'</small>'+opts+'</aside></div></div>';
- updateConnection();
- const timelineEl=$('.timeline');timelineEl.scrollLeft=left??(timelineEl.children[current].offsetLeft-timelineEl.offsetLeft);$('.hand').scrollLeft=handScroll;
+ '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
+ '<aside class="'+(active?'active':'')+'" aria-live="polite">'+(p?.source?btn('detail:'+p.source,icon('info'),'bare source',tip(C[p.source].n)):'')+'<div><h3>'+info+'</h3><small>'+hint+'</small></div>'+opts+'</aside>'+
+ btn('objective',icon('flag')+'<span>'+role(me)+'</span>','bare',tip('Objective'))+btn('menu','Menu','bare')+'</div>'+
+ '<div class="lower">'+dropShelf()+'<div class="hand">'+(v.P[me].hand.map(handCard).join('')||'<p>Hand empty</p>')+'</div></div></div>'
+ updateConnection()
+ const tl=$('.timeline')
+ tl.scrollLeft=left??(tl.children[current].offsetLeft-tl.offsetLeft)
+ $('.hand').scrollLeft=handScroll
+ for(const el of document.querySelectorAll('.rival,.hand')){
+   const nodes=Array.from(el.children)
+   nodes.forEach((card,index)=>{
+      const pos=index-(nodes.length-1)/2
+      card.style.setProperty('--tilt',pos*(el.matches('.rival')?-6:2)+'deg')
+      card.style.setProperty('--lift',Math.min(12,pos*pos*2)+'px')
+   })
+ }
+ if(pick)lightTargets(p)
  if(over)result()
 }
+
 function result(){
  const v=view;
  dialog(title(v.win===2?'Stalemate':v.win===me?'Victory':'Defeat','Round '+v.round+' · '+S[mode][0])+'<p>'+esc(v.reason)+'</p>'+(me?'<p>The host can start a rematch.</p>':btn('again','Play again','gold wide'))+btn('leave','Main menu','outline wide'))
@@ -331,6 +420,143 @@ function menu(){
 }
 function logbook(){dialog(title('Duel history','Newest first')+'<ol>'+view.log.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>')}
 async function copy(link){let text=link?location.origin+location.pathname+'?room='+code:code;try{await navigator.clipboard.writeText(text);toast(link?'Invite link copied':'Room code copied')}catch{dialog(title('Share room','Invite a friend')+'<input readonly value="'+esc(text)+'">');dlg.querySelector('input').select()}}
+// A highlight points to a specific engine choice, including when identical
+// copies of a card are in play. Only a committed legal choice crosses the wire.
+function lightTargets(p){
+ const bar=$('.eventbar aside')
+ let direct=0
+ p.opts.forEach((o,i)=>{
+   const target=o.cardId!=null?$('.table [data-card="'+Number(o.cardId)+'"]'):
+     o.flag&&/^\d-\d$/.test(o.flag)?$('.table [data-flag="'+o.flag+'"]'):
+     o.e!=null?$('.table [data-era="'+Number(o.e)+'"]'):null
+   if(!target)return
+   direct++
+   target.classList.add('targetable')
+   target.dataset.pick=i
+   target.title=o.label+(o.sub?' · '+o.sub:'')
+ })
+ if(!direct)return
+ bar.classList.add('targeting')
+ bar.querySelector('small').textContent='Select a highlighted card or Era.'
+ p.opts.forEach((o,i)=>{
+   if(!o.k&&o.e==null&&!o.cardId)bar.insertAdjacentHTML('beforeend',btn('choose:'+i,esc(o.label),'bare skip'))
+ })
+ const focus=$('.table .targetable')
+ if(focus){
+   const r=focus.getBoundingClientRect()
+   if(r.right>innerWidth||r.left<0)focus.scrollIntoView({block:'nearest',inline:'center'})
+ }
+}
+let drag=null,skipClick=0,dropOrigin=null
+const legalMoves=()=>view?.prompt?.i===me&&view?.prompt.kind==='turn'&&view.win===null?view.prompt.opts:[]
+function beginDrag(event){
+ if(drag||event.button!==0||!event.isPrimary||dlg.open||screen!=='battle')return
+ const hand=event.target.closest('[data-hand]')
+ if(!hand)return
+ const id=Number(hand.dataset.hand)
+ const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>o.hand===id&&['play','discard','deploy','rewind'].includes(o.op))
+ if(!moves.length)return
+ drag={hand,id,moves,serial:view.serial,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:$('.hand').scrollLeft,touch:event.pointerType==='touch'}
+ hand.setPointerCapture(event.pointerId)
+}
+function suspendDrag(returnCard=true){
+ const d=drag
+ if(!d)return
+ drag=null
+ if(d.raf)cancelAnimationFrame(d.raf)
+ if(d.hand.hasPointerCapture(d.pointer))d.hand.releasePointerCapture(d.pointer)
+ if(!d.ghost)return
+ skipClick=performance.now()+350
+ document.body.classList.remove('holding')
+ for(const el of document.querySelectorAll('.legal,.under,.lifted')){
+   el.classList.remove('legal','under','lifted')
+   delete el.dataset.drop
+   delete el.dataset.note
+ }
+ if(d.message?.isConnected)d.message.textContent=d.saved
+ if(!returnCard||!motion()){d.ghost.remove();return}
+ const a=d.ghost.getBoundingClientRect(),b=d.hand.getBoundingClientRect()
+ const animation=d.ghost.animate([{transform:d.ghost.style.transform},{transform:'translate('+(b.x+(b.width-a.width)/2)+'px,'+(b.y+(b.height-a.height)/2)+'px) scale(.8)',opacity:.4}],{duration:185,easing:'ease-out'})
+ animation.onfinish=animation.oncancel=()=>d.ghost.remove()
+}
+function liftCard(d){
+ d.ghost=d.hand.querySelector('img').cloneNode()
+ d.ghost.className='carried'
+ d.ghost.style.width=Math.min(164,d.hand.getBoundingClientRect().width*1.09)+'px'
+ document.body.append(d.ghost)
+ d.hand.classList.add('lifted')
+ document.body.classList.add('holding')
+ d.message=$('.eventbar h3');d.saved=d.message.textContent
+ for(const o of d.moves){
+   const el=o.op==='play'?$('.era[data-era="'+o.e+'"]'):o.op==='discard'?$('.stocks .discard'):$('[data-special="'+o.op+'"]')
+   if(!el)continue
+   el.classList.add('legal');el.dataset.drop=o.index
+   el.dataset.note=o.op==='play'?'Play here':o.op==='deploy'?'Deploy':o.op==='rewind'?'Rewind':'Discard'
+ }
+ d.w=d.ghost.offsetWidth
+ d.raf=requestAnimationFrame(scrollWhileDragging)
+}
+function scrollWhileDragging(){
+ const d=drag
+ if(!d?.ghost)return
+ const tl=$('.timeline'),rect=tl.getBoundingClientRect()
+ let moved=false
+ if(d.cy>rect.top-20&&d.cy<rect.bottom+30){
+   let speed=d.cx<40?-12:d.cx>innerWidth-40?12:0
+   if(speed){tl.scrollLeft+=speed;moved=true}
+ }
+ if(d.cy<44||d.cy>innerHeight-36){window.scrollBy(0,d.cy<44?-10:10);moved=true}
+ if(moved)aim(d)
+ d.raf=requestAnimationFrame(scrollWhileDragging)
+}
+function aim(d){
+ const el=document.elementFromPoint(d.cx,d.cy)?.closest('.legal')
+ if(d.target!==el){
+   d.target?.classList.remove('under');el?.classList.add('under');d.target=el
+ }
+ const move=el&&d.moves.find(o=>o.index===Number(el.dataset.drop))
+ d.message.textContent=move?move.label:'Drop on a highlighted space'
+}
+function dragMove(event){
+ const d=drag
+ if(!d||event.pointerId!==d.pointer)return
+ const dx=event.clientX-d.x,dy=event.clientY-d.y
+ if(!d.ghost&&Math.hypot(dx,dy)<7)return
+ if(d.touch&&!d.ghost&&(d.swiping||Math.abs(dx)>1.7*Math.abs(dy))&&$('.hand').scrollWidth>$('.hand').clientWidth){
+    d.swiping=true;$('.hand').scrollLeft=d.scroll-dx;skipClick=performance.now()+350;return
+ }
+ if(!d.ghost)liftCard(d)
+ d.cx=event.clientX;d.cy=event.clientY
+ d.ghost.style.transform='translate3d('+(d.cx-d.w*.5)+'px,'+(d.cy-d.w*(d.touch?1.03:.68))+'px,0) rotate('+Math.max(-7,Math.min(7,dx*.022))+'deg)'
+ aim(d)
+}
+function release(event){
+ const d=drag
+ if(!d||event.pointerId!==d.pointer)return
+ if(!d.ghost){if(d.swiping)skipClick=performance.now()+350;suspendDrag();return}
+ d.cx=event.clientX;d.cy=event.clientY;aim(d)
+ const move=d.target&&d.moves.find(o=>o.index===Number(d.target.dataset.drop))
+ const ok=move&&d.serial===view?.serial&&legalMoves()[move.index]?.hand===d.id&&(practice||status==='Connected')
+ if(ok)dropOrigin={id:d.id,x:d.cx,y:d.cy,serial:d.serial}
+ suspendDrag(!ok)
+ if(ok){sound();choose(move.index)}
+ else if(!practice&&status!=='Connected')toast('Waiting for the room to reconnect.')
+}
+document.addEventListener('pointerdown',beginDrag)
+document.addEventListener('pointermove',dragMove)
+document.addEventListener('pointerup',release)
+document.addEventListener('pointercancel',()=>suspendDrag())
+window.addEventListener('blur',()=>suspendDrag())
+document.addEventListener('keydown',e=>{if(e.key==='Escape')suspendDrag()})
+document.addEventListener('click',e=>{
+ if(e.detail&&performance.now()<skipClick&&e.target.closest('.hand,.timeline,.stock')){
+   e.preventDefault();e.stopImmediatePropagation();skipClick=0;return
+ }
+ const target=e.target.closest('.targetable')
+ if(!target||dlg.open||screen!=='battle')return
+ e.preventDefault();e.stopImmediatePropagation();sound();choose(Number(target.dataset.pick))
+},true)
+
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>toast('Fullscreen unavailable'))}
 document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input'))fullscreen()});
 document.addEventListener('click',e=>{
@@ -366,6 +592,7 @@ document.addEventListener('click',e=>{
    break
  }
  case 'era':inspectEra(+k);break;
+ case 'piece':showPiece(+k);break;
  case 'hand':handDetail(+k);break;
  case 'choose':choose(+k);break;
  case 'log':logbook();break;
@@ -379,13 +606,15 @@ window.addEventListener('beforeunload',e=>{if(!practice&&view&&view.win===null&&
 window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,view});
 let canvas=$('#dust'),ctx=canvas.getContext('2d'),clock=0;
 function particles(t){
- if(screen!=='home'||document.hidden)return;
+ if(!['home','battle'].includes(screen)||document.hidden)return;
  if(canvas.width!==innerWidth||canvas.height!==innerHeight){canvas.width=innerWidth;canvas.height=innerHeight}
  ctx.clearRect(0,0,innerWidth,innerHeight);
+ if(screen==='battle'){drawGlass(ctx,innerWidth,innerHeight,t,view?.cur,!motion());return}
  for(let j=0;j<68;j++){let y=(j*137+t*.009*(1+j%4))%innerHeight;ctx.fillStyle='rgba(255,206,122,'+(.23+.22*Math.sin(t*.001+j))+')';ctx.beginPath();ctx.arc((j*467+Math.sin(t*.00045+j)*22)%innerWidth,innerHeight-y,.5+j%4*.33,0,7);ctx.fill()}
 }
 window.advanceTime=ms=>particles(clock+=ms);
-function animate(t){if(t-clock>35){particles(t);clock=t}requestAnimationFrame(animate)}
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(animate);
+function animate(t){if(t-clock>45){particles(t);clock=t}requestAnimationFrame(animate)}
+if(motion())requestAnimationFrame(animate);
+window.addEventListener('resize',()=>{if(!motion())particles(0)})
 home();const linkCode=new URLSearchParams(location.search).get('room');if(linkCode&&/^[A-Z2-9]{6}$/.test(linkCode))joinForm(linkCode);
 

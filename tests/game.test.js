@@ -84,6 +84,7 @@ test('Double Agent transfers control, subtracts twice the unit’s Power, then e
   step('play','luther');step('play','pope')
   assert.deepEqual(g.view(0).E[0].power,[2,3])
   step('action','d15')
+  step(undefined,'luther')
   assert.deepEqual(g.view(1).E[0].power,[1,1])
   step('action','d15')
   step(undefined,'pope')
@@ -130,6 +131,8 @@ for(const friendly of [true,false]){
       step(o=>o.op==='discard')
       step(o=>o.op==='play'&&o.k==='d7')
     }
+    assert.equal(g.prompt.opts[0].cardId,id)
+    step(o=>o.cardId===id)
     assert.equal(g.prompt.kind,'turn')
     for(const seat of [0,1]){
       const s=g.view(seat)

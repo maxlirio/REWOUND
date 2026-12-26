@@ -61,14 +61,14 @@ export function game(mode,players,side,init,seed){
  const opt=(label,v,k,sub='',score=1)=>({label,v,k,sub,score});
  function* ask(i,title,opts,source=null,kind='choice'){
    if(!opts.length)return null;
-   let index=yield {i,title,source,kind,opts:opts.map(({v,...o})=>o)};
+   let index=yield {i,title,source,kind,opts:opts.map(({v,...o})=>v?.id!=null?{...o,cardId:v.id,owner:v.o}:o)};
    return opts[index].v
  }
  function* yes(i,title,y='Yes',n='Skip',k,score=2){return yield* ask(i,title,[opt(y,true,k,'',score),opt(n,false)],k)}
  function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3){
    if(!list.length)return null
    let opts=list.map(x=>({...opt(name(x),x,x.k,loc(x)<0?'':era(loc(x))+' · '+who(x.i)+(unit(x)?' · '+val(x)+' power':''),score(x)),owner:x.o,cardId:x.id}));
-   if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1){log(title+' · '+name(list[0]));return list[0]}
+   if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1&&['d16','d17'].includes(src)){log(title+' · '+name(list[0]));return list[0]}
    return yield* ask(i,title,opts,src)
  }
  function* which(i,title,list,k,skip=false){
@@ -98,8 +98,8 @@ export function game(mode,players,side,init,seed){
     case 'd3':case 'f6':draw(i,2);a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'));if(a)yield* dest(a,i,k==='d3'?'deck':'discard');if(k==='d3')yield* lose();break;
     case 'd4':a=yield* take('Set opposing Power to zero',foe);if(a)a.zero=g.round;yield* lose();break;
     case 'd5':if(q.length&&!fixed(q[0])){
-      let options=adj(e).filter(n=>E[n].q.length&&!fixed(E[n].q[0])).map(n=>opt('Swap with '+era(n),n,E[n].q[0].k,name(E[n].q[0])));
-      if(q.length>1&&!fixed(q.at(-1)))options.push(opt('Swap top and bottom',e,q.at(-1).k,name(q.at(-1))));
+      let options=adj(e).filter(n=>E[n].q.length&&!fixed(E[n].q[0])).map(n=>({...opt('Swap with '+era(n),n,E[n].q[0].k,name(E[n].q[0])),cardId:E[n].q[0].id,owner:E[n].q[0].o}));
+      if(q.length>1&&!fixed(q.at(-1)))options.push({...opt('Swap top and bottom',e,q.at(-1).k,name(q.at(-1))),cardId:q.at(-1).id,owner:q.at(-1).o});
       t=yield* ask(i,'Swap '+name(q[0]),options,k);
       if(t===e)[q[0],q[q.length-1]]=[q.at(-1),q[0]];else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
     }break;
@@ -114,7 +114,7 @@ export function game(mode,players,side,init,seed){
     case 'd19':g.init=i;purge(x);break;
     case 'd20':case 'r3':{
       let l=all().filter(y=>y.i===j&&C[y.k].t==='Legacy'&&(k==='r3'||loc(y)===e)).map(y=>opt(name(y),y,y.k,era(loc(y))));
-      if(b.flags[j])l.push(opt('Remove opposing token','token',j===side?'pam':'bull'));
+      if(b.flags[j])l.push({...opt('Remove opposing token','token',j===side?'pam':'bull'),flag:e+'-'+j});
       if(k==='r3')l.push(opt('+2 Power through next round','bonus',k,'',3));
       a=yield* ask(i,'Choose a Legacy or effect',l,k);if(a==='bonus')x.bonus=g.round+1;else if(a==='token'){
         b.flags[j]--;
@@ -138,7 +138,7 @@ export function game(mode,players,side,init,seed){
     case 'w7':yield* spawn('paratrooper',e,i);yield* spawn('engineer',e+1,i);break;
     case 'w9':yield* spawn('infantry',e,i);yield* spawn('artillery',e,i);yield* shift(i,k,army(all().filter(y=>y.i===i&&loc(y)<e)),[e],true);break;
     case 'engineer':yield* shift(i,k,army(adj(e).flatMap(n=>us(n,i))),[e],true);break;
-    case 'p3':a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'))).concat(opt('Skip',null)),k);if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}break;
+    case 'p3':a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>({...opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'),flag:n+'-'+v}))).concat(opt('Skip',null)),k);if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}break;
     case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets);if(a){t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
     case 'p7':{
       let count=v=>here(e,v).filter(y=>C[y.k].t==='Legacy').length+b.flags[v];if(count(i)>count(j))yield* spread(i,nums,k);else draw(i,1);break}
@@ -170,7 +170,7 @@ export function game(mode,players,side,init,seed){
     case 'paratrooper':yield* shift(i,k,[x],nums.filter(n=>!us(n,i).length));break;
     case 'p6':if(E[e].flags[i])yield* spread(i,adj(e),k);break;
     case 'p2':case 'pope':{
-     let opts=sides.filter(v=>E[e].flags[v]).map(v=>opt('Flip '+(v===side?'Pamphlet':'Bull'),v,v===side?'pam':'bull','',v===i?0:2));
+     let opts=sides.filter(v=>E[e].flags[v]).map(v=>({...opt('Flip '+(v===side?'Pamphlet':'Bull'),v,v===side?'pam':'bull','',v===i?0:2),flag:e+'-'+v}));
      if(k==='pope')for(let y of foe)opts.push(opt('Erase '+name(y),y,y.k));
      a=yield* ask(i,'Choose a target',opts,k);if(typeof a==='number'){flip(e,a);if(k==='p2')draw(i,1)}else if(a)yield* erase(a,i);break}
    }
@@ -191,7 +191,7 @@ export function game(mode,players,side,init,seed){
      for(let a of free())options.push({...opt(a.k==='fighter'?'Air support':'Move Commander to '+era(loc(a)),{a,op:'free'},a.k,'Free · '+name(a),0.3),free:true});
      if(spent)options.push(opt('End turn',{op:'end'},null,'',3));
      else for(let h of p.hand){
-       let push=(label,op,score,e,a,sub='')=>options.push({...opt(label,{h,op,e,a},a?.k||h.k,sub,score),hand:h.id,e,op});
+       let push=(label,op,score,e,a,sub='')=>options.push({...opt(label,{h,op,e,a},a?.k||h.k,sub,score),hand:h.id,e,op,actionId:a?.id});
        for(let e of nums.filter(e=>e===cur||e===ce||C[h.k].t==='Event'&&here(e,i).some(y=>y.k==='d12'))){
          if(fits(h,e,i))push('Play in '+era(e),'play',e===cur?(unit(h)?6:3):2,e,null,e===cur?'Current Era':'Remote play')
        }

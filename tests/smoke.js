@@ -15,6 +15,16 @@ async function tab(width,height){
 const state=p=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
 const click=(p,key)=>p.locator('[data-a="'+key+'"]').first().click({timeout:5000})
 const shot=(p,key)=>p.screenshot({path:'shots/'+key+'.jpg',quality:84})
+async function drag(p,id,era,preview){
+ const from=p.locator('[data-hand="'+id+'"]'),dest=p.locator('[data-era="'+era+'"] .lane').last()
+ await from.scrollIntoViewIfNeeded()
+ const a=await from.boundingBox(), b=await dest.boundingBox()
+ await p.mouse.move(a.x+a.width/2,a.y+a.height/2)
+ await p.mouse.down()
+ await p.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:14})
+ if(preview)await shot(p,preview)
+ await p.mouse.up()
+}
 let host,guest
 try{
  host=await tab(1440,900);guest=await tab(390,844)
@@ -28,15 +38,17 @@ try{
  for(const action of ['practice','scenario:f','begin','ready'])await click(solo,action)
  const opts=(await state(solo)).view.prompt.opts
  const idx=opts.findIndex(o=>o.k==='d3'&&o.op==='play')
- await click(solo,'hand:'+opts[idx].hand)
- await click(solo,'choose:'+idx)
+ await solo.waitForTimeout(800)
+ await drag(solo,opts[idx].hand,0,'mobile-drag')
  await solo.waitForSelector('.flight',{state:'attached'})
  await solo.waitForTimeout(270);await shot(solo,'animation')
- await solo.waitForSelector('dialog.decision[open]')
+ await solo.waitForSelector('.targetable')
+ await solo.waitForTimeout(400);await shot(solo,'direct')
+ await click(solo,'options')
  await solo.waitForTimeout(300);await shot(solo,'cards')
  assert.equal(await solo.locator('.pickcard img.face').count(),6)
- await click(solo,'close');await click(solo,'options')
- await click(solo,'choose:0')
+ await click(solo,'close')
+ await solo.locator('.hand .targetable').first().click()
  assert.equal((await state(solo)).view.P[0].hand.length,5)
  await solo.close()
  await click(host,'create');await shot(host,'scenarios');await click(host,'begin');await shot(host,'setup')
@@ -62,17 +74,29 @@ try{
   }
   let p=a.view.prompt.i?guest:host, prompt=(await state(p)).view.prompt
   let index=prompt.opts.findIndex(o=>o.op==='play');if(index<0)index=0
-  let opt=prompt.opts[index];if(opt.hand)await click(p,'hand:'+opt.hand)
-  if(t===0){await p.waitForTimeout(230);await shot(p,'decision')}
-  if(prompt.kind!=='turn'){
-    await p.waitForSelector('dialog.decision[open]')
-    if(!sawMenu){
-      await p.waitForTimeout(230);await shot(p,'choice')
-      await click(p,'close');await click(p,'options')
-      sawMenu=true
+  let opt=prompt.opts[index];
+  if(opt.op==='play'&&t<2){
+    if(p===host){
+      await drag(p,opt.hand,4)
+      assert.equal((await state(p)).view.serial,a.view.serial)
+      await p.waitForTimeout(220)
     }
+    await drag(p,opt.hand,opt.e,p===host?'drag':null)
+  }else if(prompt.kind!=='turn'&&await p.locator('[data-pick="'+index+'"]').count()){
+    await p.locator('[data-pick="'+index+'"]').first().click()
+  }else{
+    if(opt.hand)await click(p,'hand:'+opt.hand)
+    if(prompt.kind!=='turn'){
+      if(await p.locator('.targetable').count())await click(p,'options')
+      await p.waitForSelector('dialog.decision[open]')
+      if(!sawMenu){
+        await p.waitForTimeout(230);await shot(p,'choice')
+        await click(p,'close');await click(p,'options')
+        sawMenu=true
+      }
+    }
+    await p.locator((opt.hand||prompt.kind!=='turn'?'dialog ':'aside ')+'[data-a="choose:'+index+'"]').click({timeout:6000})
   }
-  await p.locator((opt.hand||prompt.kind!=='turn'?'dialog ':'aside ')+'[data-a="choose:'+index+'"]').click({timeout:6000})
   await Promise.all([host,guest].map(p=>p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:6500})))
  }
  assert.ok((await state(host)).view.round>=2)
