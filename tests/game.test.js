@@ -67,3 +67,38 @@ test('Each physical card can be Secured only once in a round',()=>{
  let s=g.view(0);assert.ok(s.round>5);assert.equal(s.E[4].q.at(-1).k,'f10')
 });
 
+
+test('Double Agent transfers control, subtracts twice the unit’s Power, then expires',()=>{
+  const decks=players.map(p=>({...p,picks:['d15',...starter.slice(1)]}))
+  // Both players draw Manipulator and their starting Historical unit.
+  const g=game('p',decks,0,0,32)
+  const step=(op,k)=>{
+    const {opts,i}=g.prompt
+    const n=opts.findIndex(o=>o.op===op&&(!k||o.k===k))
+    assert.ok(n>=0,op+' '+k)
+    assert.ok(g.choose(i,n))
+  }
+  step('play','d15');step('play','d15')
+  step('play','luther');step('play','pope')
+  assert.deepEqual(g.view(0).E[0].power,[2,3])
+  step('action','d15')
+  assert.deepEqual(g.view(1).E[0].power,[1,1])
+  step('action','d15')
+  step(undefined,'pope')
+  function checkTransfers(round,pope,luther){
+    for(const seat of [0,1]){
+      const s=g.view(seat), b=s.E[0]
+      assert.equal(s.round,round)
+      for(const [k,controller,power] of [['pope',0,pope],['luther',1,luther]]){
+        const x=b.rows.find(y=>y.k===k)
+        assert.equal(x.i,controller)
+        assert.equal(x.power,power)
+      }
+    }
+  }
+  checkTransfers(1,-4,-2)
+  assert.deepEqual(g.view(0).E[0].power,[-3,-1])
+  for(let n=0;n<4;n++)step('discard')
+  checkTransfers(2,2,1)
+  assert.ok(g.view(0).E[0].rows.some(x=>x.k==='p1'&&x.i===1))
+})

@@ -195,7 +195,7 @@ function listCard(x,sub=''){
 }
 function inspectEra(n){
  let b=view.E[n];
- const line=i=>'<h4 class="'+color(i)+'">'+label(i)+' · '+b.power[i]+' Power</h4>'+b.rows.filter(x=>x.i===i).map(x=>listCard(x,'Row '+x.row+(x.acted===view.round?' · Action used':'')+(x.muted?' · Silenced':'')+(x.spy===view.round?' · Double agent':''))).join('')+(b.flags[i]?listCard({k:i===side?'pam':'bull',i},'× '+b.flags[i]):'');
+ const line=i=>'<h4 class="'+color(i)+'">'+label(i)+' · '+b.power[i]+' Power</h4>'+b.rows.filter(x=>x.i===i).map(x=>listCard(x,'Row '+x.row+(x.acted===view.round?' · Action used':'')+(x.muted?' · Silenced':'')+(x.spy===view.round?' · Double Agent (−2× Power this round)':''))).join('')+(b.flags[i]?listCard({k:i===side?'pam':'bull',i},'× '+b.flags[i]):'');
  dialog(title(era(n)+(view.cur===n?' · Current':''),'Timeline')+'<h4>Face-up Queue · top first</h4>'+b.q.map((x,index)=>listCard(x,[index+1,x.o!=null?names[x.o]+'’s card':field(x)&&b.hold!=null?'Held by '+names[b.hold]:'Shared',fixed(x)?'Protected':'',x.secured===view.round?'Secured this round':''].filter(Boolean).join(' · '))).join('')+(b.q.length?'':'<p>Queue empty</p>')+line(0)+line(1))
 }
 function player(i){

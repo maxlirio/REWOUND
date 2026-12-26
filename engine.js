@@ -19,7 +19,7 @@ export function game(mode,players,side,init,seed){
  const g={mode,side,P,E,init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:5}:{},serial:0};
  const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
  const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
- const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))*(x.spy===g.round?-1:1)};
+ const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))*(x.spy===g.round?-2:1)};
  const power=(e,i)=>total(us(e,i).map(val))+here(e-1,i).filter(x=>['f1','r2'].includes(x.k)).length+2*here(e,i).filter(x=>x.bonus>=g.round).length;
  const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
  function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
@@ -151,7 +151,11 @@ export function game(mode,players,side,init,seed){
     case 'c4':if(yield* erase(yield* select('Erase a friendly unit',own),i))yield* erase(yield* select('Erase an opponent as well?',foe,true),i);break;
     case 'c5':yield* erase(yield* select('Erase a friendly card',all().filter(y=>y.i===i)),i);break;
     case 'd11':a=yield* select('Remove a non-Historical card',E[e].q.filter(y=>!historic(y)));if(a)yield* dest(a,i);break;
-    case 'd15':a=yield* select('Transfer a Historical unit',own.filter(historic));if(a){place(a,e,j);a.spy=g.round}break;
+    case 'd15':a=yield* select('Transfer a Historical unit · subtract twice its Power',own.filter(historic));
+      if(a){
+        place(a,e,j);a.spy=g.round;
+        log(who(j)+' gains control of '+name(a)+'. It counts as '+val(a)+' Power this round.')
+      }break;
     case 'paratrooper':yield* shift(i,k,[x],nums.filter(n=>!us(n,i).length));break;
     case 'p6':if(E[e].flags[i])yield* spread(i,adj(e),k);break;
     case 'p2':case 'pope':{

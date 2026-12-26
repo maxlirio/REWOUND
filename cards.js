@@ -609,7 +609,7 @@ export const cards = {
   "p": 1,
   "r": [
    "ACTION / DOUBLE AGENT",
-   "Your opponent gains control of one friendly Historical unit in this Era. Until the end of this round, subtract its Power from their total instead of adding it."
+   "Your opponent gains control of one friendly Historical unit in this Era. Until the end of this round, subtract twice its Power from their total instead of adding it."
   ]
  },
  "d16": {
