@@ -31,7 +31,16 @@ try{
    await p.evaluate(()=>window.dropNext=true)
    await tap(key)
    assert.equal(await p.evaluate(()=>window.dropNext),false)
-   await p.waitForTimeout(210)
+   // WebKit can defer timers after focusing the name field. Wait for the
+   // actual transition instead of sampling the page during that delay.
+   const started=Date.now()
+   if(key==='sound')await p.waitForSelector('[data-a="sound"][title="Enable sounds"]')
+   else if(key==='close')await p.waitForSelector('dialog[open]',{state:'detached'})
+   else if(key==='practice')await p.waitForSelector('.scenarios')
+   else if(key==='begin')await p.waitForSelector('.chiefs')
+   else if(key==='ready')await p.waitForSelector('.handcard')
+   else await p.waitForSelector('dialog.move-picker[open]')
+   console.log('Dropped tap recovered',key,Date.now()-started,'ms')
  }
  await drop('sound')
  assert.equal(await control('sound').getAttribute('title'),'Enable sounds')
