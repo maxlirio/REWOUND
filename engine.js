@@ -48,7 +48,11 @@ export function game(mode,players,side,init,seed){
      }
    }
    if(!muted(x)){if(x.k==='p1')draw(x.i,2);if(x.k==='luther'){flag(e,side);flag(e+1,side)}}
-   log(name(x)+' erased in '+era(e)+'.');yield* dest(x,i);return orig===x
+   log(name(x)+' erased in '+era(e)+'.');
+   // Only the unit actually erased after any protection effects is purged.
+   if(token(x))purge(x);
+   else yield* dest(x,i);
+   return orig===x
  }
  const opt=(label,v,k,sub='',score=1)=>({label,v,k,sub,score});
  function* ask(i,title,opts,source=null,kind='choice'){
@@ -108,7 +112,10 @@ export function game(mode,players,side,init,seed){
       let l=all().filter(y=>y.i===j&&C[y.k].t==='Legacy'&&(k==='r3'||loc(y)===e)).map(y=>opt(name(y),y,y.k,era(loc(y))));
       if(b.flags[j])l.push(opt('Remove opposing token','token',j===side?'pam':'bull'));
       if(k==='r3')l.push(opt('+2 Power through next round','bonus',k,'',3));
-      a=yield* ask(i,'Choose a Legacy or effect',l,k);if(a==='bonus')x.bonus=g.round+1;else if(a==='token')b.flags[j]--;else if(a)yield* erase(a,i);break}
+      a=yield* ask(i,'Choose a Legacy or effect',l,k);if(a==='bonus')x.bonus=g.round+1;else if(a==='token'){
+        b.flags[j]--;
+        log((j===side?'Protestant Pamphlet':'Papal Bull')+' erased and returned to the reserve.')
+      }else if(a)yield* erase(a,i);break}
     case 'f2':yield* spawn('revolutionary',e,i);yield* spawn('revolutionary',e,i);yield* dest(x,j);break;
     case 'revolutionary':if(q.length>1&&!fixed(q[0])&&(yield* yes(i,'Move '+name(q[0])+' to the bottom?','Move card','Keep on top',k)))put(q[0],e);break;
     case 'f4':yield* eraseOne(targets);if(e===4)purge(x);else put(x,e+1,true);break;

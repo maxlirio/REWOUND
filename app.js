@@ -174,7 +174,7 @@ function detail(k){
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five.'],
- ['Spend one card per turn','Play into the Current Era or your Commander’s Era. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Up to three Revisionists per side per Era.'],
+ ['Spend one card per turn','Play into the Current Era or your Commander’s Era. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round.'],
  ['Change the past','Rewind one Era using its matching single-use card. Later rows return to their Queues in play order. Inspect an Era anytime to view its Queue and both sides.'],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']

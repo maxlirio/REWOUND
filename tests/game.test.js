@@ -102,3 +102,48 @@ test('Double Agent transfers control, subtracts twice the unit’s Power, then e
   checkTransfers(2,2,1)
   assert.ok(g.view(0).E[0].rows.some(x=>x.k==='p1'&&x.i===1))
 })
+
+function startTokenRound(mode){
+  const g=game(mode,players,0,0,25)
+  function step(match){
+    const {i,opts,title}=g.prompt
+    const choice=opts.findIndex(match)
+    assert.ok(choice>=0,title)
+    assert.ok(g.choose(i,choice))
+  }
+  for(let n=0;n<20&&g.view(0).round===1;n++){
+    step(o=>o.op==='discard'||['Keep on top','Skip','Deploy Infantry'].includes(o.label))
+  }
+  assert.equal(g.view(0).round,2)
+  return {g,step}
+}
+
+for(const friendly of [true,false]){
+  test('Erasing '+(friendly?'friendly':'opposing')+' Infantry immediately replenishes the reserve',()=>{
+    const {g,step}=startTokenRound('w')
+    const before=g.view(0)
+    const id=before.E[1].rows.find(x=>x.k==='infantry').id
+    if(friendly)step(o=>o.op==='erase')
+    else{
+      step(o=>o.op==='discard')
+      step(o=>o.op==='play'&&o.k==='d7')
+    }
+    assert.equal(g.prompt.kind,'turn')
+    for(const seat of [0,1]){
+      const s=g.view(seat)
+      assert.equal(s.reserve.infantry,before.reserve.infantry+1)
+      assert.ok(![...s.E[1].rows,...s.ban,...s.P.flatMap(p=>p.discard)].some(x=>x.id===id))
+    }
+  })
+}
+
+test('Archive can erase two Revolutionaries without offering either to the discard pile',()=>{
+  const {g,step}=startTokenRound('f')
+  for(const action of ['discard','deploy','discard','action'])step(o=>o.op===action)
+  for(const count of [4,5]){
+    step(o=>o.k==='revolutionary')
+    assert.equal(g.view(0).reserve.revolutionary,count)
+  }
+  assert.equal(g.prompt.kind,'turn')
+  assert.ok(!g.view(0).E[0].rows.some(x=>x.k==='revolutionary'))
+})
