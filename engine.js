@@ -195,11 +195,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* turn(i){
    const p=P[i],cc=p.chief,cur=g.cur;
    let used=new Set(),spent=false;
-   const free=()=>all().filter(x=>x.i===i&&!used.has(x)&&((x.k==='d6'&&loc(cc)>=0&&loc(cc)!==loc(x)&&fits(cc,loc(x)))||(x.k==='fighter'&&!spent&&!muted(x)&&x.flew!==g.round)));
+   const free=()=>all().filter(x=>x.i===i&&!used.has(x)&&((x.k==='d6'&&!muted(x)&&loc(cc)>=0&&loc(cc)!==loc(x)&&fits(cc,loc(x)))||(x.k==='fighter'&&!spent&&!muted(x)&&x.flew!==g.round)));
    while(!spent||free().length){
      let options=[],ce=loc(cc);
-     for(let a of free())options.push({...opt(a.k==='fighter'?'Air support':'Move Commander to '+era(loc(a)),{a,op:'free'},a.k,'Free · '+name(a),0.3),free:true});
-     if(spent)options.push(opt('End turn',{op:'end'},null,'',3));
+     for(let a of free())options.push({...opt(a.k==='fighter'?'Air support':'Move Commander to '+era(loc(a)),{a,op:'free'},a.k,'Free · '+name(a),0.3),free:true,actionId:a.id});
+     if(spent)options.push({...opt('End turn',{op:'end'},null,'',3),op:'end'});
      else for(let h of p.hand){
        let push=(label,op,score,e,a,sub='')=>options.push({...opt(label,{h,op,e,a},a?.k||h.k,sub,score),hand:h.id,e,op,actionId:a?.id});
        for(let e of nums.filter(e=>e===cur||e===ce||C[h.k].t==='Event'&&here(e,i).some(y=>y.k==='d12'))){
@@ -219,9 +219,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        push('Discard only','discard',0)
      }
      if(!options.some(o=>o.hand)&&!spent)options.push(opt('Pass · no legal play',{op:'end'}));
-     let {h,op,e,a}=yield* ask(i,spent?'Optional ability or end turn':'Choose a card to play or discard',options,null,spent?'choice':'turn');
+     let {h,op,e,a}=yield* ask(i,spent?'Keeping Watch':'Choose a card to play or discard',options,null,'turn');
      if(op==='end')break;
-     if(op==='free'){used.add(a);if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}else move(cc,loc(a));continue}
+     if(op==='free'){used.add(a);if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}else{log(who(i)+' uses Keeping Watch.');move(cc,loc(a))}continue}
      spent=true;
      if(op==='play'){show('play',h,i,e);log(who(i)+' plays '+name(h)+' in '+era(e)+'.');yield* play(h,e,i)}
      else{

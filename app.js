@@ -1,7 +1,7 @@
 import {timeGate,shards} from './timefx.js'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=7';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=8';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -386,7 +386,7 @@ function detail(k,owner=me){
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
- ['Spend one card per turn','Drag a card to a highlighted Era, or tap it for actions. Choose highlighted cards on the table to resolve effects. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
+ ['Spend one card per turn','Drag a card to a highlighted Era, or tap it for actions. Choose highlighted cards on the table to resolve effects. Tap a glowing Informant once on your turn to move your Commander to his Era for free, before or after your play. Or discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
  ['Change the past','Rewind one Era using its matching single-use card. Later rows return to their Queues in play order. Tokens sent to a Queue always enter it. You cannot purge them instead. Inspect an Era anytime to view its Queue and both sides.'],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
@@ -432,7 +432,7 @@ function showOptions(){
    return btn('choose:'+i,face(x.k,x.o??me)+'<span>'+esc(o.label)+'</span>'+(o.sub?'<small>'+esc(o.sub)+'</small>':''),'pickcard',tip(o.label+' '+(o.sub||'')))
  }).join('')
  const rest=p.opts.map((o,i)=>shared||!sources[i]?choice(o,i,false):'').join('')
- const ref=shared?sources[0].k:!full?p.source:null;
+ const ref=passage(p.source)?null:shared?sources[0].k:!full?p.source:null;
  dialog(title(picking?'Choose a unit to erase':esc(p.title),esc(caption))+(full?'<div class="spread options">'+full+'</div>':'')+
  '<div class="alternatives">'+(ref?face(ref):'')+'<div>'+rest+btn('close',icon('eye')+' View board','bare')+'</div></div>','large decision')
 }
@@ -448,12 +448,16 @@ function pile(i){
  const backs=i!==me&&p.hand?'<h4>Hand · '+p.hand+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+'</h4><div class="hand-backs">'+opposingBacks()+'</div>':''
  dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+'<h4>Rewinds remaining</h4>'+p.rew.map(n=>listCard({k:'x'+n},'From '+era(n))).join('')+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
 }
+const keepingWatch=o=>o.free&&o.k==='d6'
 function timeline(b,n){
+ const moves=legalMoves()
  function lane(i){
    const row=b.rows.filter(x=>x.i===i)
    const pieces=row.map(x=>{
-     const canUse=view.prompt?.i===me&&view.prompt.kind==='turn'&&view.prompt.opts.some(o=>o.op==='action'&&o.actionId===x.id)
-     return btn('piece:'+x.id,face(x.k,x.o)+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),'piece',tip(C[x.k].n+' · '+label(i)+(canUse?' · Activate':'') )+' data-piece="'+x.id+'" data-card="'+x.id+'"')
+     const watch=moves.findIndex(o=>keepingWatch(o)&&o.actionId===x.id)
+     const canUse=moves.some(o=>o.op==='action'&&o.actionId===x.id)
+     const hint=watch>=0?' · Keeping Watch · '+moves[watch].label+' for free':canUse?' · Activate':''
+     return btn(watch>=0?'choose:'+watch:'piece:'+x.id,face(x.k,x.o)+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),watch>=0?'piece watching':'piece',tip(C[x.k].n+' · '+label(i)+hint)+' data-piece="'+x.id+'" data-card="'+x.id+'"')
    }).join('')
    const flags=b.flags[i]?btn('detail:'+(i===side?'pam':'bull'),'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'"'):''
    return '<div class="lane '+color(i)+'" data-seat="'+i+'"><strong>'+b.power[i]+'</strong><div class="units">'+pieces+'</div>'+flags+'</div>'
@@ -521,10 +525,12 @@ function board(focusEra=false){
  const left=focusEra?undefined:$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0
  const heads='<div class="matchhead">'+btn('objective',icon('flag')+S[mode][0],'bare')+(practice?'':btn('copy',code+icon('copy'),'bare'))+indicator()+'</div>'
  const pick=active&&p.kind!=='turn'
- const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand?choice(o,i,false):'').join(''):''
+ const watch=active&&!pick&&p.opts.some(keepingWatch)
+ const spent=watch&&p.opts.some(o=>o.op==='end')
+ const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&!keepingWatch(o)?choice(o,i,false):'').join(''):''
  const r=v.resolution,stepping=atStep()
- const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
- const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):active&&!pick?'Drag a card to an Era or tap it for actions.':''
+ const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
+ const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):watch?'Tap the glowing Informant to move your Commander for free.':active&&!pick?'Drag a card to an Era or tap it for actions.':''
  root.innerHTML=header(heads)+'<div class="table"><div class="roundbar">'+player(other())+fan()+'<div class="phase">'+tag('Round '+String(v.round).padStart(2,'0')+'  /  '+v.phase)+'<b>'+era(current)+'</b></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
  (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
@@ -536,6 +542,7 @@ function board(focusEra=false){
  updateConnection();updatePace()
  const tl=$('.timeline')
  tl.scrollLeft=left??(tl.children[current].offsetLeft-tl.offsetLeft)
+ if(spent)tl.querySelector('.watching')?.scrollIntoView({block:'nearest',inline:'nearest'})
  if(r){
    const col=tl.children[r.e]
    col.classList.add('in-focus')

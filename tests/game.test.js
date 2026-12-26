@@ -256,6 +256,44 @@ test('Pacing preserves decisions and outcomes across scenarios, including Rewind
  }
 })
 
+for(const timing of ['before','after']){
+ test('Keeping Watch is free and optional '+timing+' a normal play',()=>{
+   const g=game('f',players,0,0,0,{paced:true})
+   const step=match=>{
+     const {i,opts,title}=g.prompt
+     const index=opts.findIndex(match)
+     assert.ok(index>=0,title)
+     assert.ok(g.choose(i,index))
+   }
+   const watch=o=>o.free&&o.k==='d6'
+   const discard=()=>step(o=>o.op==='discard')
+   step(o=>o.op==='deploy');discard()
+   step(o=>o.op==='play'&&o.k==='d6');discard()
+   assert.ok(!g.prompt.opts.some(watch))
+   step(o=>o.op==='move')
+   assert.equal(g.prompt.kind,'turn')
+   assert.equal(g.prompt.opts.find(watch).actionId,g.view(0).E[0].rows.find(x=>x.k==='d6').id)
+   if(timing==='before'){
+     step(o=>o.op==='end')
+     assert.ok(!g.prompt.opts.some(watch))
+     discard()
+     assert.ok(g.prompt.opts.some(o=>o.op==='play'))
+   }
+   const prev=g.view(0).P[0]
+   step(watch)
+   const next=g.view(0).P[0]
+   assert.deepEqual(next.hand,prev.hand)
+   assert.deepEqual(next.discard,prev.discard)
+   assert.equal(next.deployed,0)
+   assert.ok(!g.prompt.opts.some(watch))
+   if(timing==='before'){
+     assert.equal(g.prompt.i,0)
+     step(o=>o.op==='move')
+   }
+   assert.equal(g.prompt.i,1)
+ })
+}
+
 test('Safe Passage requires a future target and erases the chosen unit even when Idris stays',()=>{
  const g=game('f',players,0,1,77,{paced:true})
  const step=match=>{

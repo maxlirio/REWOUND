@@ -230,6 +230,7 @@ try{
  await advanceBoth(before.serial+1)
  await guest.waitForSelector('dialog.decision[open] .choice',{timeout:3500})
  await guest.waitForTimeout(350);await shot(guest,'idris-move')
+ assert.equal(await guest.locator('dialog .alternatives>.face').count(),0)
  assert.deepEqual((await state(guest)).view.prompt.opts.map(o=>o.label),['Move','Stay'])
  await click(guest,'choose:0')
  await advanceBoth(before.serial+2)

@@ -83,6 +83,42 @@ try{
  await drop(await card.getAttribute('data-a'))
  await p.waitForSelector('dialog.move-picker[open]')
  await tap('close')
+ // Activate the actual Informant in a seeded practice duel on a touch screen.
+ const turn=()=>p.waitForFunction(()=>{
+   const q=JSON.parse(window.render_game_to_text()).view.prompt
+   return q.i===0&&q.kind==='turn'
+ },null,{timeout:8000})
+ async function spend(op,k){
+   await turn()
+   const {view}=await state()
+   const n=view.prompt.opts.findIndex(o=>o.op===op&&(!k||o.k===k))
+   assert.ok(n>=0,op)
+   await tap('hand:'+view.prompt.opts[n].hand)
+   await tap('choose:'+n)
+   await p.waitForFunction(v=>JSON.parse(window.render_game_to_text()).view.serial>v,view.serial)
+ }
+ await spend('deploy')
+ await spend('play','d6')
+ await spend('move')
+ const watch=p.locator('.piece.watching')
+ await watch.waitFor()
+ await p.waitForTimeout(750)
+ assert.equal(await p.locator('dialog[open]').count(),0)
+ await shot('watch-after')
+ await p.locator('aside button.choice').filter({hasText:'End turn'}).tap()
+ await turn()
+ await watch.waitFor()
+ await p.waitForTimeout(500)
+ await shot('watch-before')
+ const prior=(await state()).view
+ await watch.tap()
+ await p.waitForFunction(()=>JSON.parse(window.render_game_to_text()).view.P[0].deployed===0)
+ const revisited=(await state()).view
+ assert.deepEqual(revisited.P[0].hand,prior.P[0].hand)
+ assert.equal(revisited.prompt.i,0)
+ assert.ok(revisited.prompt.opts.some(o=>o.op==='play'))
+ assert.equal(await watch.count(),0)
+ assert.equal(await p.locator('dialog[open]').count(),0)
  await tap('menu')
  await p.waitForTimeout(240);await shot('menu')
  await tap('leave')

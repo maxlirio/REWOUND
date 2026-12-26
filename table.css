@@ -29,6 +29,11 @@
 .battle .lane strong{font-size:1.2rem;background:#051620b8;border:1px solid color-mix(in srgb,var(--team) 46%,transparent);border-radius:50%;padding:.28em;min-width:1.9em;flex:none}
 .units{display:flex;align-items:center;flex:1;min-width:0;gap:.14rem;flex-wrap:wrap}
 .units .piece{flex:1 1 30px;min-width:28px;max-width:min(25%,5.5svh);position:relative;border:0;aspect-ratio:5/7;transition:transform .17s}
+.units .piece.watching{
+ outline:2px solid #8cfff2;outline-offset:1px;border-radius:4px;
+ box-shadow:0 0 7px #69ffe6,0 0 18px #45d9cebb;
+}
+.units .piece.watching:hover,.units .piece.watching:focus-visible{outline-color:#fff;box-shadow:0 0 12px #91fff3,0 0 22px #49ecdb}
 .piece i{font-size:.77rem;box-shadow:1px 1px 3px #0008}
 .abilitymark{position:absolute;right:-4px;top:-6px;color:#ffda8d;background:#0c2029;line-height:1.2em;border-radius:50%;width:1.1em}
 .flagcount{font-size:.78rem;color:var(--gold);min-width:1.8rem}
