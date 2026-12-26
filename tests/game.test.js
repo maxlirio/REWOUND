@@ -7,6 +7,8 @@ const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starte
 test('All cards have local artwork and current rules',()=>{
   for(let [id,c] of Object.entries(cards)){
     assert.ok(existsSync('assets/'+id+'.webp'),id);
+    assert.ok(existsSync('faces/'+id+'.webp'),id);
+    if(/^[dx]\d+$/.test(id))assert.ok(existsSync('faces/'+id+'-red.webp'),id);
     assert.doesNotMatch(c.r.join(' '),/stop resolving/i)
   }
   assert.equal(cards.p1.n,'John Huss')

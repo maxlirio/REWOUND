@@ -9,7 +9,7 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 1. Select **Create room**, pick a scenario and share the six-character code or invite link with one friend.
 2. Your friend can open the link or select **Join room** and type the code.
 3. Choose different Commanders. Keep the starter deck or swap cards, then both select **Ready up**.
-4. Select a card in hand for its available actions. Inspect an Era to see its full face-up Queue. On small screens, swipe across the timeline and hand.
+4. Select a card in hand for its available actions. Each face-up Queue is numbered from the top. Select an Era to expand it, then choose any card to read it. When a choice opens, use **View board** to inspect the timeline and **View choices** to resume. On small screens, swipe across the timeline and hand.
 
 Keep the host tab open. Closing or refreshing it ends the room. **Practice against AI** works without a second player.
 

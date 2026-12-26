@@ -30,21 +30,36 @@ try{
  await click(host,'ready');await click(guest,'ready')
  await Promise.all([host,guest].map(p=>p.waitForSelector('.timeline',{timeout:13000})))
  for(const p of [host,guest])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('header').scrollWidth<=innerWidth))
+ await host.waitForTimeout(800)
  await shot(host,'match');await shot(guest,'mobile')
+ await click(host,'era:0');await shot(host,'queue');await click(host,'zoom:0:0');await click(host,'close')
+ let sawMenu=false
  for(let t=0;t<30;t++){
   let a=await state(host),b=await state(guest)
   assert.equal(a.view.serial,b.view.serial);assert.deepEqual(a.view.E,b.view.E)
   assert.equal(typeof b.view.P[0].hand,'number');assert.equal(typeof a.view.P[1].hand,'number')
   if(a.view.round>1)break
+  for(const page of [host,guest]){
+    const ids=await page.locator('[data-queue]').evaluateAll(els=>els.map(el=>+el.dataset.queue))
+    assert.deepEqual(ids,a.view.E.flatMap(b=>b.q.map(x=>x.id)))
+  }
   let p=a.view.prompt.i?guest:host, prompt=(await state(p)).view.prompt
   let index=prompt.opts.findIndex(o=>o.op==='play');if(index<0)index=0
   let opt=prompt.opts[index];if(opt.hand)await click(p,'hand:'+opt.hand)
-  if(t===0)await shot(p,'decision')
-  await p.locator((opt.hand?'dialog ':'aside ')+'[data-a="choose:'+index+'"]').click({timeout:6000})
+  if(t===0){await p.waitForTimeout(230);await shot(p,'decision')}
+  if(prompt.kind!=='turn'){
+    await p.waitForSelector('dialog.decision[open]')
+    if(!sawMenu){
+      await p.waitForTimeout(230);await shot(p,'choice')
+      await click(p,'close');await click(p,'options')
+      sawMenu=true
+    }
+  }
+  await p.locator((opt.hand||prompt.kind!=='turn'?'dialog ':'aside ')+'[data-a="choose:'+index+'"]').click({timeout:6000})
   await Promise.all([host,guest].map(p=>p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:6500})))
  }
  assert.ok((await state(host)).view.round>=2)
- await shot(host,'round2');console.log('Remote room advanced to round two')
+ await host.waitForTimeout(1350);await shot(host,'round2');console.log('Remote room advanced to round two')
  await click(guest,'menu');await click(guest,'confirm');await click(guest,'end:resign')
  await host.waitForSelector('dialog[open]');assert.equal((await state(host)).view.win,0)
  assert.deepEqual(errors,[])

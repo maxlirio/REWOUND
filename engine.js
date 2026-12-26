@@ -16,12 +16,16 @@ export function game(mode,players,side,init,seed){
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const P=players.map(({name,chief,picks},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:[1,2,3,4]}));
  const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
- const g={mode,side,P,E,init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:5}:{},serial:0};
+ const g={mode,side,P,E,init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:5}:{},serial:0};
  const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
  const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
  const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))*(x.spy===g.round?-2:1)};
  const power=(e,i)=>total(us(e,i).map(val))+here(e-1,i).filter(x=>['f1','r2'].includes(x.k)).length+2*here(e,i).filter(x=>x.bonus>=g.round).length;
  const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
+ // Only public plays and revealed cards are sent to the other browser.
+ function show(kind,x,i,e){
+   g.effects.push({kind,k:x.k,id:x.id,o:x.o,i,e})
+ }
  function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
  function remove(x){for(let b of E){rm(b.q,x);rm(b.rows,x);if(b.rows.length){let min=Math.min(...b.rows.map(a=>a.row));if(min>1)for(let a of b.rows)a.row-=min-1}}for(let p of P){rm(p.hand,x);rm(p.deck,x);rm(p.discard,x)}}
  function place(x,e,i){remove(x);x.i=i;x.row=Math.max(0,...here(e,1-i).map(a=>a.row))+1;row(e).push(x)}
@@ -48,7 +52,7 @@ export function game(mode,players,side,init,seed){
      }
    }
    if(!muted(x)){if(x.k==='p1')draw(x.i,2);if(x.k==='luther'){flag(e,side);flag(e+1,side)}}
-   log(name(x)+' erased in '+era(e)+'.');
+   show('erase',x,x.i,e);log(name(x)+' erased in '+era(e)+'.');
    // Only the unit actually erased after any protection effects is purged.
    if(token(x))purge(x);
    else yield* dest(x,i);
@@ -63,7 +67,7 @@ export function game(mode,players,side,init,seed){
  function* yes(i,title,y='Yes',n='Skip',k,score=2){return yield* ask(i,title,[opt(y,true,k,'',score),opt(n,false)],k)}
  function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3){
    if(!list.length)return null
-   let opts=list.map(x=>opt(name(x),x,x.k,loc(x)<0?'':era(loc(x))+' · '+who(x.i)+(unit(x)?' · '+val(x)+' power':''),score(x)));
+   let opts=list.map(x=>({...opt(name(x),x,x.k,loc(x)<0?'':era(loc(x))+' · '+who(x.i)+(unit(x)?' · '+val(x)+' power':''),score(x)),owner:x.o,cardId:x.id}));
    if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1){log(title+' · '+name(list[0]));return list[0]}
    return yield* ask(i,title,opts,src)
  }
@@ -206,12 +210,14 @@ export function game(mode,players,side,init,seed){
      if(op==='end')break;
      if(op==='free'){used.add(a);if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}else move(cc,loc(a));continue}
      spent=true;
-     if(op==='play'){log(who(i)+' plays '+name(h)+' in '+era(e)+'.');yield* play(h,e,i)}
+     if(op==='play'){show('play',h,i,e);log(who(i)+' plays '+name(h)+' in '+era(e)+'.');yield* play(h,e,i)}
      else{
        log(who(i)+' discards '+name(h)+'.');yield* dest(h,i);
-       if(op==='deploy'){place(cc,e,i);log(name(cc)+' deploys in '+era(e)+'.')}
-       if(op==='move')move(cc,e);
-       if(op==='action')yield* action(a,i);
+       if(op==='rewind')show('rewind',{k:'x'+cur,o:i},i,e);
+       if(op==='discard')show('discard',h,i,cur);
+       if(op==='deploy'){show('deploy',cc,i,e);place(cc,e,i);log(name(cc)+' deploys in '+era(e)+'.')}
+       if(op==='move'){show('move',cc,i,e);move(cc,e)}
+       if(op==='action'){show('action',a,i,loc(a));yield* action(a,i)}
        if(op==='erase')yield* erase(yield* pick(i,'Erase a friendly unit',us(cur,i),null),i);
        if(op==='rewind')yield* rewind(i)
      }
@@ -238,7 +244,7 @@ export function game(mode,players,side,init,seed){
  }
  function* secure(x,e){
    let v=sides.map(i=>power(e,i)),tie=x.o==null&&v[0]===v[1],i=x.o??(tie?g.init:Number(v[1]>v[0]));
-   x.secured=g.round;log(who(i)+' Secures '+name(x)+' · '+era(e)+(x.o!=null?' · owner':tie?' · Initiative':' · '+v[0]+'–'+v[1]));
+   show('secure',x,i,e);x.secured=g.round;log(who(i)+' Secures '+name(x)+' · '+era(e)+(x.o!=null?' · owner':tie?' · Initiative':' · '+v[0]+'–'+v[1]));
    if(historic(x)){
      for(let y of here(e-1,i).filter(z=>z.k==='f1'))yield* dest(y,1-i);
      if(mode==='p')flag(e,i)
@@ -309,6 +315,6 @@ export function game(mode,players,side,init,seed){
    let data={...g,P:P.map((p,j)=>({...p,deck:p.deck.length,hand:i===j?p.hand:p.hand.length,deployed:loc(p.chief),zone:zone(j)})),E:E.map((b,e)=>({...b,power:sides.map(v=>power(e,v)),rows:b.rows.map(x=>({...x,power:val(x),muted:muted(x)}))})),prompt:prompt?.i===i?prompt:prompt?{i:prompt.i}:null};
    return structuredClone(data)
  }
- return {view,choose(i,index){if(!prompt||i!==prompt.i||!Number.isInteger(index)||!prompt.opts[index])return false;g.serial++;prompt=it.next(index).value;return true},get prompt(){return prompt}}
+ return {view,choose(i,index){if(!prompt||i!==prompt.i||!Number.isInteger(index)||!prompt.opts[index])return false;g.serial++;g.effects=[];prompt=it.next(index).value;return true},get prompt(){return prompt}}
 }
 
