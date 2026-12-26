@@ -424,7 +424,10 @@ function showOptions(){
  if(!p||p.i!==me||p.kind==='turn'||view.win!==null)return;
  const picking=passageChoice(p)
  const caption=picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):p.source?C[p.source].n:era(view.cur)+' · '+view.phase;
- const sources=p.opts.map(o=>o.k?{k:o.k,o:o.owner}:o.e!=null?view.E[o.e].q[0]:null)
+ // Binary Commander decisions need two buttons. A large hoverable card
+ // for only the first option can cover the second under a stationary pointer.
+ const buttonsOnly=passage(p.source)&&!picking
+ const sources=p.opts.map(o=>buttonsOnly?null:o.k?{k:o.k,o:o.owner}:o.e!=null?view.E[o.e].q[0]:null)
  const shared=sources[0]&&sources.every(x=>x?.k===sources[0].k)&&!p.opts.some(o=>o.cardId!=null||o.e!=null)
  const full=p.opts.map((o,i)=>{
    let x=sources[i];
@@ -432,7 +435,7 @@ function showOptions(){
    return btn('choose:'+i,face(x.k,x.o??me)+'<span>'+esc(o.label)+'</span>'+(o.sub?'<small>'+esc(o.sub)+'</small>':''),'pickcard',tip(o.label+' '+(o.sub||'')))
  }).join('')
  const rest=p.opts.map((o,i)=>shared||!sources[i]?choice(o,i,false):'').join('')
- const ref=passage(p.source)?null:shared?sources[0].k:!full?p.source:null;
+ const ref=buttonsOnly?null:shared?sources[0].k:!full?p.source:null;
  dialog(title(picking?'Choose a unit to erase':esc(p.title),esc(caption))+(full?'<div class="spread options">'+full+'</div>':'')+
  '<div class="alternatives">'+(ref?face(ref):'')+'<div>'+rest+btn('close',icon('eye')+' View board','bare')+'</div></div>','large decision')
 }
