@@ -202,3 +202,14 @@ dialog .alternatives>.face{width:min(48%,49svh);max-width:352px}
  .queue-keys{grid-column:1/-1;justify-content:center}
  .queue-art{grid-row:1}
 }
+
+/* The brass dial and the refracted edge turn in opposite directions. */
+.time-fx{position:fixed;pointer-events:none;z-index:965}
+.time-gate{color:#ffda88;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#071620f2 35%,#063543ee 48%,#0b2027eb 62%,#52eaff45 65%,transparent 69%);box-shadow:0 0 80px #010b13ab}
+.time-gate svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 3px #fdc46180)}
+.time-gate svg+svg{filter:drop-shadow(0 0 5px #3eeaff)}
+.crystals{z-index:1010;perspective:680px}
+.crystals i{position:absolute;top:-8px;left:-3px;width:6px;height:19px;opacity:0;background:linear-gradient(110deg,#00bfff4a,#d7ffff 53%,#54ddf899 56%);clip-path:polygon(37% 0,100% 60%,58% 100%,0 39%)}
+.crystals i:nth-child(3n){height:11px;background:#ffe2a5}
+.crystals i:nth-child(4n){height:26px;width:4px}
+.flight.secure,.flight.rewind{max-width:44vw;box-shadow:0 10px 36px #000d,0 0 0 1px #ffecca,0 0 28px var(--team)}

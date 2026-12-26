@@ -118,7 +118,11 @@ try{
       await shot(host,'reveal')
       await click(host,'pace:next')
     }else if(stages.length===2){
-      await guest.waitForTimeout(850)
+      await host.waitForSelector('.time-gate',{state:'attached',timeout:2000})
+      await host.waitForTimeout(495)
+      await Promise.all([shot(host,'time-gate'),shot(guest,'mobile-gate')])
+      await host.waitForSelector('.time-fx',{state:'detached'})
+      await guest.waitForTimeout(120)
       await shot(guest,'mobile-result');await shot(host,'resolved')
       await click(guest,'pace:resume')
     }else if(r.stage==='result'){

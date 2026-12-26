@@ -1,3 +1,4 @@
+import {timeGate,shards} from './timefx.js'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=3';
@@ -221,16 +222,41 @@ function fly(effect,start,delay){
  const {k,o,i,e,id,kind}=effect
  if(!C[k])return
  const target=document.querySelector('[data-piece="'+Number(id)+'"]')||document.querySelector('[data-era="'+Number(e)+'"] .lane.'+color(i))
- const dest=kind==='discard'||kind==='erase'?$('[data-stock="'+i+'-Discard"]'):target
+ let dest=kind==='discard'||kind==='erase'?$('[data-stock="'+i+'-Discard"]'):target
+ if(kind==='secure'){
+   const discard=view.P.findIndex(p=>p.discard.some(x=>x.id===id))
+   dest=discard>=0?$('[data-stock="'+discard+'-Discard"]'):$('[data-card="'+id+'"]')||target
+ }
  const end=point(dest,innerWidth/2,innerHeight*.38)
  const center={x:innerWidth/2,y:innerHeight*.46}
  const origin=start||point(i===me?$('.stocks'):$('.rival'),center.x,60)
  const img=document.createElement('img')
- img.alt='';img.className='flight '+color(i);img.src=faceURL(k,o??i)
+ img.alt='';img.className='flight '+kind+' '+color(i);img.src=faceURL(k,o??i)
  document.body.append(img)
  const at=(p,scale,angle)=>'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) rotate('+angle+'deg) scale('+scale+')'
  const erase=kind==='erase',compact=kind==='secure'||erase
  const released=start?.released
+ if(kind==='secure'||kind==='rewind'){
+   const rewind=kind==='rewind',duration=rewind?990:1250
+   const width=img.getBoundingClientRect().width
+   const lift={x:(origin.x+center.x)*.5,y:Math.max(70,Math.min(origin.y,center.y)-55)}
+   const frame=(p,s,angle,tilt,opacity,offset)=>({
+     transform:at(p,s,angle)+' perspective(750px) rotateY('+tilt+'deg)',opacity,offset
+   })
+   timeGate(center,width*2.12,delay,duration,rewind)
+   const card=img.animate([
+     frame(origin,.4,-7,-22,.9,0),frame(lift,.76,-8,rewind?-70:22,1,.16),
+     frame(center,1.035,1,0,1,.34),frame(center,1,0,0,1,.63),
+     frame(end,.26,0,-15,.9,.93),frame(end,.2,0,0,0,1)
+   ],{duration,delay,easing:'ease-in-out'})
+   card.onfinish=card.oncancel=()=>img.remove()
+   if(dest?.dataset.card)dest.animate([{opacity:0},{opacity:0,offset:.84},{opacity:1}],{duration,delay,fill:'backwards'})
+   dest?.animate([{filter:'brightness(1)'},{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:420,delay:delay+duration*.84})
+   shards(end,delay+duration*.84,false,65)
+   return
+ }
+ if(erase)shards(origin,delay+145)
+ else if(released||kind==='play'||kind==='deploy')shards(end,delay+(released?175:470),false,56)
  const animation=img.animate(released?[
    {transform:at(origin,.68,1),opacity:1},
    {transform:at(end,.24,0),opacity:.85,offset:.88},
@@ -289,7 +315,7 @@ function refresh(v){
  if(changed){
    dropOrigin=null
    if(dlg.open)dlg.close()
-   document.querySelectorAll('.flight,.sliding').forEach(el=>el.remove())
+   document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
    if(v.prompt?.i===me)sound(true)
  }
  if(screen!=='battle')window.scrollTo(0,0)
@@ -314,10 +340,16 @@ function refresh(v){
      el.animate([{opacity:0},{opacity:0,offset:.9},{opacity:1}],timing)
      flight.onfinish=flight.oncancel=()=>ghost.remove()
    }
-   effects.forEach((f,i)=>fly(f,origins[i],Math.min(i*245,980)))
+   const securing=effects[0]?.kind==='secure'
+   effects.forEach((f,i)=>fly(f,origins[i],Math.min(i*245,980)+(securing&&i?790:0)))
+   if(securing){
+     for(const [id,to] of cardPlaces())if(!before.has(id)&&to.el.dataset.piece){
+       to.el.animate([{opacity:0,transform:'translateY(16px) scale(.45)'},{opacity:1,transform:'translateY(-4px) scale(1.15)'},{transform:'none'}],{duration:390,delay:950,fill:'backwards'})
+     }
+   }
  }
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&!$('.table .targetable')){
-   setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects.length?520:0)
+   setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects[0]?.kind==='secure'?1190:effects.length?520:0)
  }
 }
 
@@ -337,6 +369,7 @@ function finish(i,what){
  const base=engine;engine={view:n=>({...base.view(n),...end})};publish()
 }
 function leave(){
+ document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
  suspendDrag(false);dropOrigin=null;
  net?.close();net=null;clearTimeout(botTimer);dlg.close();names=['',''];resetLobby();practice=false;me=0;code='';roundId=0;history.replaceState(null,'',location.pathname);home()
 }
