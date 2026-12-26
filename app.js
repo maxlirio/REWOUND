@@ -3,7 +3,7 @@ import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=3';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
-import {installControls} from './controls.js'
+import {installControls} from './controls.js?v=3'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
  add:'M12 4v16M4 12h16',door:'M13 3h7v18h-7M3 12h13m-6-6 6 6-6 6',
@@ -192,7 +192,7 @@ function queuePanel(r){
  return '<section class="queue-step '+color(r.i)+'" aria-label="Queue resolution">'+
    btn('examine:'+r.k,face(r.k,r.o),'queue-art',tip('Inspect '+C[r.k].n))+
    '<div class="queue-copy" aria-live="polite">'+tag(era(r.e)+' · '+(r.e===view.cur?'Queue':'Commander')+' · '+(reveal?'Resolving':'Resolved'))+
-   '<h3>'+esc(C[r.k].n)+'</h3><div><b>'+label(r.i)+'</b> '+(reveal?'Secures':'Secured')+' · '+why+'</div>'+
+   '<h3>'+esc(C[r.k].n)+'</h3><div><b>'+label(r.i)+'</b> '+(reveal?'will Secure it':'Secured it')+' · '+why+'</div>'+
    (reveal?'':'<p>'+esc(r.outcome)+'</p>')+'</div>'+
    '<div class="queue-keys">'+btn('pace:pause','Pause','outline pace-toggle')+
    btn('pace:next',(reveal?'Resolve':'Continue')+icon('arrow'),'gold')+'</div>'+
@@ -328,7 +328,7 @@ function choose(index){
  dlg.close();if(me)net.send({type:'move',index,serial:view.serial,id:roundId});else act(0,index)
 }
 function finish(i,what){
- if(view.win!==null)return;
+ if(view.win!==null||view.resolution?.winner!=null)return;
  if(what==='draw'&&!practice&&offer!==1-i){offer=i;publish();return}
  if(what==='decline'){offer=null;publish();return}
  if(!['resign','draw'].includes(what))return;

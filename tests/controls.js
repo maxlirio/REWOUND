@@ -20,6 +20,8 @@ try{
    window.addEventListener('click',e=>{
      if(window.dropNext&&e.isTrusted&&e.detail){
        window.dropNext=false;e.stopImmediatePropagation();e.preventDefault()
+       // WebKit can deliver the name field's final scroll after release.
+       if(e.target.closest('[data-a="begin"]'))window.dispatchEvent(new Event('scroll'))
      }
    },true)
  })
@@ -73,7 +75,7 @@ try{
  await p.waitForSelector('dialog.move-picker[open]')
  await tap('close')
  await tap('menu')
- await shot('menu')
+ await p.waitForTimeout(240);await shot('menu')
  await tap('leave')
  assert.equal((await state()).screen,'home')
  assert.deepEqual(errors,[])

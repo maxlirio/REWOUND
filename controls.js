@@ -22,11 +22,12 @@ export function installControls(root,dialog,activate){
    const p=press
    if(!p||p.id!==e.pointerId||p.handled)return
    if(!valid(p.b)||button(document.elementFromPoint(e.clientX,e.clientY))!==p.b)return clear()
-   // Give the normal click priority. Recheck the target in case the board
-   // changed, an overlay opened or a touch began scrolling in the meantime.
+   // The release already landed on this button. A delayed viewport scroll
+   // (e.g. the keyboard closing) can move it before the click arrives.
+   // Keep the original button, but reject replacements or newly opened dialogs.
    p.timer=setTimeout(()=>{
      if(p!==press)return
-     if(!valid(p.b)||button(document.elementFromPoint(e.clientX,e.clientY))!==p.b)return clear()
+     if(!valid(p.b))return clear()
      p.handled=true
      p.b.click()
    },100)
@@ -35,7 +36,7 @@ export function installControls(root,dialog,activate){
    if(press&&e.pointerId===press.id&&e.buttons&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>=7)cancel()
  },true)
  window.addEventListener('blur',cancel)
- for(const type of ['pagehide','pointercancel','scroll','keydown','contextmenu']){
+ for(const type of ['pagehide','pointercancel','keydown','contextmenu']){
    window.addEventListener(type,cancel,true)
  }
  // A delayed compatibility click must not activate the next screen.

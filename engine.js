@@ -258,8 +258,18 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  // A paced room yields on both sides of the real card effect. No later
  // Queue entry is chosen until any nested choices and this step finish.
  const totals=()=>E.map((b,e)=>sides.map(i=>power(e,i)))
- function outcome(x,e,i,before,hands,flags){
-   const changes=[]
+ function outcome(x,e,i,before,hands,flags,rows){
+   const changes=[],arrivals=new Map()
+   for(const y of all()){
+     if(y===x||!unit(y)||rows.has(y))continue
+     const label=who(y.i)+' gains '+name(y)+' in '+era(loc(y))
+     arrivals.set(label,(arrivals.get(label)||0)+1)
+   }
+   for(const [label,count] of arrivals)changes.push(label+(count>1?' × '+count:''))
+   for(const [y,from] of rows){
+     if(!unit(y)||from===loc(y))continue
+     changes.push(name(y)+(loc(y)<0?' left '+era(from):' moved to '+era(loc(y))))
+   }
    for(let n of nums)for(let j of sides){
      const delta=power(n,j)-before[n][j],tokens=E[n].flags[j]-flags[n][j]
      if(delta)changes.push(who(j)+' '+(delta>0?'+':'')+delta+' Power in '+era(n))
@@ -281,6 +291,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* secure(x,e){
    const v=sides.map(i=>power(e,i)),tie=x.o==null&&v[0]===v[1],i=x.o??(tie?g.init:Number(v[1]>v[0]))
    if(!paced)return yield* applyCard(x,e,i,v,tie)
+   const rows=new Map(all().map(y=>[y,loc(y)]))
    const before=totals(),hands=P.map(p=>p.hand.length),flags=E.map(b=>[...b.flags])
    const r=g.resolution={id:x.id,k:x.k,o:x.o,e,i,power:v,reason:x.o!=null?'owner':tie?'initiative':'power',stage:'reveal'}
    yield {kind:'queue'}
@@ -289,13 +300,10 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    try{yield* applyCard(x,e,i,v,tie)}
    catch(err){if(err!==finished)throw err;final=true}
    r.stage='result'
-   r.outcome=final?g.reason:outcome(x,e,i,before,hands,flags)
-   if(final){
-     const winner=g.win
-     g.win=null
-     yield {kind:'queue'}
-     g.win=winner
-   }else yield {kind:'queue'}
+   r.outcome=final?g.reason:outcome(x,e,i,before,hands,flags,rows)
+   if(final){r.winner=g.win;g.win=null}
+   yield {kind:'queue'}
+   if(final)g.win=r.winner
    delete g.resolution
    if(final)throw finished
  }
