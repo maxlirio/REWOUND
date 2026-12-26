@@ -1,7 +1,9 @@
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js';
-import {roomCode,connect} from './room.js';
+import {roomCode,connect} from './room.js?v=2';
+import {storage} from './storage.js'
+import {installControls} from './controls.js'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
  add:'M12 4v16M4 12h16',door:'M13 3h7v18h-7M3 12h13m-6-6 6 6-6 6',
@@ -28,7 +30,8 @@ const dialog=(html,cl='')=>{clearLook();dlg.className=cl;dlg.innerHTML=btn('clos
 const title=(t,k)=>tag(k)+'<h2>'+t+'</h2>';
 let msgTimer;
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#toast').classList.remove('on'),3300)}
-let audio,muted=localStorage.rwMute==='1';
+const prefs=storage('localStorage')
+let audio,muted=prefs.get('rwMute')==='1';
 function sound(done=false){
  if(muted)return;
  try{audio??=new AudioContext();let o=audio.createOscillator(),a=audio.createGain(),t=audio.currentTime;
@@ -47,13 +50,13 @@ function home(){
  btn('practice',icon('bot')+'Practice against AI','bare practice','id="practice"')+
  '</div></section><footer><span>Two players</span><b>◆</b><span>Four scenarios</span><b>◆</b><span>Five eras</span></footer>';
 }
-function nameField(){return '<label>Display name<input id="name" maxlength="18" placeholder="Revisionist" autocomplete="nickname" value="'+esc(localStorage.rwName||'')+'"></label>'}
+function nameField(){return '<label>Display name<input id="name" maxlength="18" placeholder="Revisionist" autocomplete="nickname" value="'+esc(prefs.get('rwName')||'')+'"></label>'}
 function joinForm(c=''){
  dialog(title('Join a room','Online duel')+'<form id="joinform">'+nameField()+'<label>Room code<input id="room" autocomplete="off" placeholder="ABC123" maxlength="8" value="'+esc(c)+'" required></label><button class="gold wide">Join room '+icon('arrow')+'</button></form>');
  $('#joinform').onsubmit=e=>{e.preventDefault();const k=$('#room').value.trim().toUpperCase();if(!/^[A-Z2-9]{6}$/.test(k)){$('#room').setCustomValidity('Enter the six-character room code.');$('#room').reportValidity();return}rememberName(1);dlg.close();startRoom(k,1)};
  $('#room').oninput=()=>$('#room').setCustomValidity('');(c?$('#name'):$('#room')).focus()
 }
-function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','Red'][i];if($('#name').value.trim())localStorage.rwName=names[i];else localStorage.removeItem('rwName')}
+function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','Red'][i];prefs.set('rwName',$('#name').value.trim()?names[i]:null)}
 function scenarios(ai){
  screen='scenarios';practice=ai;document.body.className='inner';
  root.innerHTML=header()+'<section class="shell"><div class="pagehead">'+title('Choose a scenario',ai?'Practice · Single player':'Create room · Online duel')+'</div><div class="scenarios">'+
@@ -69,7 +72,11 @@ function startRoom(k,i){
  net=connect(code,i===0,s=>{
    status=s;
    if(screen==='battle'){updateConnection();if(s==='Connected'&&engine)sync();else if(s!=='Connected')toast(s)}
-   else setup()
+   else {
+     updateConnection()
+     const readyButton=$('.ready [data-a="ready"]')
+     if(readyButton&&me)readyButton.disabled=mine||picks.length!==10||s!=='Connected'
+   }
  },receive)
 }
 function receive(m){
@@ -104,6 +111,7 @@ function sync(){
 function updateConnection(){const el=$('#connection');if(el){el.textContent=status;el.classList.toggle('online',status==='Connected'||practice||status==='Room open')}}
 const indicator=()=>'<span id="connection" class="tag"></span>';
 function setup(){
+ clearLook()
  document.body.className='inner';
  if(screen==='connecting'){root.innerHTML=header()+'<div class="waiting">'+title(code,'Joining room')+indicator()+btn('leave','Back to menu','outline')+'</div>';updateConnection();return}
  let scroll=window.scrollY;
@@ -123,7 +131,12 @@ function setup(){
 function ready(){
  if(mine||picks.length!==10)return;
  const set={name:names[me],chief,picks:[...picks]};mine=true;
- if(me){net.send({type:'ready',id:roundId,...set});setup();return}
+ if(me){
+   if(!net.send({type:'ready',id:roundId,...set})){
+     mine=false;toast('Waiting for the room to reconnect.');return
+   }
+   setup();return
+ }
  sets[0]=set;if(practice)sets[1]={name:names[1],chief:rand(chiefs.filter(k=>k!==chief)),picks:[...starter]};
  checkStart()
 }
@@ -515,6 +528,7 @@ for(const type of ['pointerdown','focusout','scroll','resize','blur','keydown','
 function beginDrag(event){
  // Ignore only the synthetic click of a drag, never a new physical press.
  skipClick=0
+ if(drag&&event.isPrimary)suspendDrag(false)
  if(drag||event.button!==0||!event.isPrimary||dlg.open||screen!=='battle')return
  const hand=event.target.closest('[data-hand],[data-special],[data-piece]')
  if(!hand)return
@@ -524,7 +538,7 @@ function beginDrag(event){
  const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>cost?o.op===cost:o.hand===id&&['play','discard','deploy','rewind'].includes(o.op))
  if(!moves.length)return
  drag={hand,id,moves,cost,serial:view.serial,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:$('.hand').scrollLeft,touch:event.pointerType==='touch'}
- hand.setPointerCapture(event.pointerId)
+ // Leave ordinary taps to the browser. Capture only after a drag starts.
 }
 function suspendDrag(returnCard=true){
  const d=drag
@@ -588,7 +602,11 @@ function dragMove(event){
  const d=drag
  if(!d||event.pointerId!==d.pointer)return
  const dx=event.clientX-d.x,dy=event.clientY-d.y
+ if(!event.buttons){suspendDrag(false);return}
  if(!d.ghost&&Math.hypot(dx,dy)<7)return
+ if(!d.hand.hasPointerCapture(d.pointer)){
+   try{d.hand.setPointerCapture(d.pointer)}catch{suspendDrag(false);return}
+ }
  if(!d.cost&&d.touch&&!d.ghost&&(d.swiping||Math.abs(dx)>1.7*Math.abs(dy))&&$('.hand').scrollWidth>$('.hand').clientWidth){
     d.swiping=true;$('.hand').scrollLeft=d.scroll-dx;skipClick=performance.now()+350;return
  }
@@ -621,7 +639,10 @@ function release(event){
 document.addEventListener('pointerdown',beginDrag)
 document.addEventListener('pointermove',dragMove)
 document.addEventListener('pointerup',release)
-document.addEventListener('pointercancel',()=>suspendDrag())
+for(const type of ['pointercancel','lostpointercapture']){
+ document.addEventListener(type,e=>{if(drag?.pointer===e.pointerId)suspendDrag()})
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){suspendDrag(false);clearLook()}})
 window.addEventListener('blur',()=>suspendDrag())
 document.addEventListener('keydown',e=>{if(e.key==='Escape')suspendDrag()})
 document.addEventListener('click',e=>{
@@ -635,14 +656,19 @@ document.addEventListener('click',e=>{
 
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>toast('Fullscreen unavailable'))}
 document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input'))fullscreen()});
-document.addEventListener('click',e=>{
- if(e.target===dlg&&e.clientX<dlg.getBoundingClientRect().left){dlg.close();return}
- let b=e.target.closest('[data-a]');if(!b||b.disabled)return;
- let [a,k,arg]=b.dataset.a.split(':');if(a!=='sound')sound();
+dlg.addEventListener('click',e=>{
+ if(e.target!==dlg)return
+ const r=dlg.getBoundingClientRect()
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()
+})
+installControls(root,dlg,b=>{
+ if(!b.dataset.a)return
+ let [a,k,arg]=b.dataset.a.split(':')
+ if(a!=='sound')requestAnimationFrame(()=>sound())
  switch(a){
  case 'home':if(screen==='battle')menu();else if(['setup','connecting'].includes(screen))dialog(title('Leave this room?','Return to menu')+btn('leave','Leave room','gold wide'));else leave();break;
  case 'leave':leave();break;
- case 'sound':muted=!muted;localStorage.rwMute=+muted;b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sounds':'Mute sounds';b.setAttribute('aria-label',b.title);sound();break;
+ case 'sound':muted=!muted;prefs.set('rwMute',String(+muted));b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sounds':'Mute sounds';b.setAttribute('aria-label',b.title);sound();break;
  case 'full':fullscreen();break;
  case 'create':case 'practice':scenarios(a==='practice');break;
  case 'scenario':mode=k;document.querySelectorAll('.scenario').forEach(x=>x.classList.toggle('picked',x===b));break;

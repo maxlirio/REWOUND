@@ -1,0 +1,83 @@
+import {chromium,webkit} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+mkdirSync('shots',{recursive:true})
+const target=process.env.TARGET||'http://127.0.0.1:4371/'
+const browser=await (process.env.WEBKIT?webkit:chromium).launch()
+const p=await browser.newPage({hasTouch:true,viewport:{width:390,height:844}})
+p.setDefaultTimeout(6000)
+let errors=[]
+p.on('pageerror',error=>{console.error(error);errors.push(error.message)})
+const control=key=>p.locator('[data-a="'+key+'"]:visible').first()
+const tap=key=>control(key).tap()
+const state=()=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
+const shot=name=>p.screenshot({path:'shots/controls-'+browser.browserType().name()+'-'+name+'.jpg'})
+try{
+ await p.addInitScript(()=>{
+   for(const name of ['localStorage','sessionStorage'])Object.defineProperty(window,name,{get(){throw new Error('Storage denied')}})
+   crypto.getRandomValues=a=>a.fill(0)
+   // Simulate an embed swallowing one native click after pointerup.
+   window.addEventListener('click',e=>{
+     if(window.dropNext&&e.isTrusted&&e.detail){
+       window.dropNext=false;e.stopImmediatePropagation();e.preventDefault()
+     }
+   },true)
+ })
+ await p.goto(target)
+ await p.waitForSelector('#create')
+ async function drop(key){
+   await p.evaluate(()=>window.dropNext=true)
+   await tap(key)
+   assert.equal(await p.evaluate(()=>window.dropNext),false)
+   await p.waitForTimeout(210)
+ }
+ await drop('sound')
+ assert.equal(await control('sound').getAttribute('title'),'Enable sounds')
+ await control('sound').dispatchEvent('click',{detail:1})
+ assert.equal(await control('sound').getAttribute('title'),'Enable sounds')
+ await tap('sound')
+ await p.waitForTimeout(200)
+ assert.equal(await control('sound').getAttribute('title'),'Mute sounds')
+ for(const key of ['guide','archive','join']){
+   await tap(key);await p.waitForSelector('dialog[open]');await drop('close')
+   assert.equal(await p.locator('dialog[open]').count(),0)
+ }
+ await control('create').press('Enter')
+ await tap('home')
+ await drop('practice')
+ await tap('scenario:f')
+ await p.fill('#name','Tester')
+ await drop('begin')
+ assert.equal((await state()).screen,'setup')
+ await tap('chief:c2')
+ await tap('detail:d2')
+ await tap('toggle:d2')
+ assert.equal(await control('ready').isDisabled(),true)
+ await tap('preset')
+ await drop('ready')
+ await p.waitForSelector('.handcard')
+ await p.waitForTimeout(820)
+ const card=p.locator('.handcard').first()
+ const serial=(await state()).view.serial
+ const b=await card.boundingBox()
+ await p.mouse.move(b.x+b.width/2,b.y+b.height/2)
+ await p.mouse.down()
+ await p.mouse.move(b.x,b.y-35,{steps:4})
+ await p.waitForSelector('.holding')
+ await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+ await p.mouse.up()
+ await p.waitForTimeout(250)
+ assert.equal(await p.locator('.holding, .lifted, .legal, dialog[open]').count(),0)
+ assert.equal((await state()).view.serial,serial)
+ await drop(await card.getAttribute('data-a'))
+ await p.waitForSelector('dialog.move-picker[open]')
+ await tap('close')
+ await tap('menu')
+ await shot('menu')
+ await tap('leave')
+ assert.equal((await state()).screen,'home')
+ assert.deepEqual(errors,[])
+ console.log('Touch, keyboard, lost clicks, duplicate prevention, blocked storage and drag interruption passed')
+} catch(e){
+ await shot('error');throw e
+} finally{await browser.close()}

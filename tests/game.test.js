@@ -152,3 +152,22 @@ test('Archive can erase two Revolutionaries without offering either to the disca
   assert.equal(g.prompt.kind,'turn')
   assert.ok(!g.view(0).E[0].rows.some(x=>x.k==='revolutionary'))
 })
+
+test('Reopening signaling cannot downgrade a connected game or reset the lobby',async t=>{
+ const {EventEmitter}=await import('node:events')
+ const {connect}=await import('../room.js')
+ let peer
+ globalThis.Peer=class extends EventEmitter{
+   constructor(){super();peer=this}
+   destroy(){}
+ }
+ const messages=[]
+ const net=connect('ABCD23',true,s=>messages.push(s),()=>{})
+ t.after(()=>{net.close();delete globalThis.Peer})
+ const channel=Object.assign(new EventEmitter(),{metadata:{ticket:'guest'},open:true,send(){},close(){this.open=false}})
+ peer.emit('open')
+ peer.emit('connection',channel)
+ channel.emit('open')
+ peer.emit('open')
+ assert.deepEqual(messages,['Room open','Connected'])
+})
