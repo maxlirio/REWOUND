@@ -1,0 +1,54 @@
+// Two fresh browser contexts. No saved profile data, no mock network.
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+mkdirSync('shots',{recursive:true})
+let browser=await chromium.launch(), errors=[]
+const target=process.env.TARGET||'http://127.0.0.1:4371/'
+async function tab(width,height){
+ let p=await browser.newPage({viewport:{width,height}})
+ p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)})
+ p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,240))})
+ await p.goto(target);await p.waitForSelector('#create');await p.evaluate(()=>document.fonts.ready)
+ return p
+}
+const state=p=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
+const click=(p,key)=>p.locator('[data-a="'+key+'"]').first().click({timeout:5000})
+const shot=(p,key)=>p.screenshot({path:'shots/'+key+'.jpg',quality:84})
+let host,guest
+try{
+ host=await tab(1440,900);guest=await tab(390,844)
+ await shot(host,'home');await shot(guest,'phone')
+ await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await click(guest,'ready')
+ await shot(guest,'solo');assert.equal((await state(guest)).view.P[0].deck,6)
+ await click(guest,'menu');await click(guest,'leave')
+ await click(host,'create');await shot(host,'scenarios');await click(host,'begin');await shot(host,'setup')
+ await host.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Room open',null,{timeout:20000})
+ let code=(await state(host)).code
+ await click(guest,'join');await guest.fill('#room',code);await guest.click('#joinform button')
+ await guest.waitForSelector('.chiefs',{timeout:28000})
+ await click(host,'ready');await click(guest,'ready')
+ await Promise.all([host,guest].map(p=>p.waitForSelector('.timeline',{timeout:13000})))
+ await shot(host,'match');await shot(guest,'mobile')
+ for(let t=0;t<30;t++){
+  let a=await state(host),b=await state(guest)
+  assert.equal(a.view.serial,b.view.serial);assert.deepEqual(a.view.E,b.view.E)
+  assert.equal(typeof b.view.P[0].hand,'number');assert.equal(typeof a.view.P[1].hand,'number')
+  if(a.view.round>1)break
+  let p=a.view.prompt.i?guest:host, prompt=(await state(p)).view.prompt
+  let index=prompt.opts.findIndex(o=>o.op==='play');if(index<0)index=0
+  let opt=prompt.opts[index];if(opt.hand)await click(p,'hand:'+opt.hand)
+  if(t===0)await shot(p,'decision')
+  await p.locator((opt.hand?'dialog ':'aside ')+'[data-a="choose:'+index+'"]').click({timeout:6000})
+  await Promise.all([host,guest].map(p=>p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:6500})))
+ }
+ assert.ok((await state(host)).view.round>=2)
+ await shot(host,'round2');console.log('Remote room advanced to round two')
+ await click(guest,'menu');await click(guest,'confirm');await click(guest,'end:resign')
+ await host.waitForSelector('dialog[open]');assert.equal((await state(host)).view.win,0)
+ assert.deepEqual(errors,[])
+} catch(err){
+ for(let [i,p] of [host,guest].entries())if(p){console.log((await state(p))?.status);await shot(p,'error'+i)}
+ throw err
+}finally{await browser.close()}
+
