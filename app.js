@@ -348,7 +348,8 @@ function refresh(v){
      }
    }
  }
- if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&!$('.table .targetable')){
+ // Passage still needs a target after payment, even with just one legal card.
+ if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
    setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects[0]?.kind==='secure'?1190:effects.length?520:0)
  }
 }
@@ -416,10 +417,13 @@ function inspectEra(n){
  }).join('');
  dialog(tag('Face-up Queue · '+b.q.length+' cards')+'<h2>'+era(n)+(view.cur===n?' · Current':'')+'</h2><div class="spread">'+(cards||'<p>Queue empty</p>')+'</div><div class="rowdetail">'+line(other())+line(me)+'</div>','large era-view')
 }
+const passage=k=>k==='c2'||k==='c6'
+const passageChoice=p=>passage(p.source)&&p.opts.some(o=>o.cardId!=null)
 function showOptions(){
  const p=view?.prompt;
  if(!p||p.i!==me||p.kind==='turn'||view.win!==null)return;
- const caption=p.source?C[p.source].n:era(view.cur)+' · '+view.phase;
+ const picking=passageChoice(p)
+ const caption=picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):p.source?C[p.source].n:era(view.cur)+' · '+view.phase;
  const sources=p.opts.map(o=>o.k?{k:o.k,o:o.owner}:o.e!=null?view.E[o.e].q[0]:null)
  const shared=sources[0]&&sources.every(x=>x?.k===sources[0].k)&&!p.opts.some(o=>o.cardId!=null||o.e!=null)
  const full=p.opts.map((o,i)=>{
@@ -429,7 +433,7 @@ function showOptions(){
  }).join('')
  const rest=p.opts.map((o,i)=>shared||!sources[i]?choice(o,i,false):'').join('')
  const ref=shared?sources[0].k:!full?p.source:null;
- dialog(title(esc(p.title),esc(caption))+(full?'<div class="spread options">'+full+'</div>':'')+
+ dialog(title(picking?'Choose a unit to erase':esc(p.title),esc(caption))+(full?'<div class="spread options">'+full+'</div>':'')+
  '<div class="alternatives">'+(ref?face(ref):'')+'<div>'+rest+btn('close',icon('eye')+' View board','bare')+'</div></div>','large decision')
 }
 
@@ -485,8 +489,15 @@ function showPiece(id){
  if(!x)return
  const opts=view.prompt?.i===me?view.prompt.opts:[]
  const actions=opts.map((o,i)=>o.op==='action'&&o.actionId===id?btn('choose:'+i,face(view.P[me].hand.find(h=>h.id===o.hand).k,me)+'<span>Discard</span>','pickcard'):'').join('')
- if(!actions)return detail(x.k,x.o)
- const scope=['c2','c6'].includes(x.k)?'<p>'+esc(opts.find(o=>o.actionId===id).sub)+'.</p>':''
+ if(!actions){
+   if(!passage(x.k)||x.i!==me||view.prompt?.i!==me||view.prompt.kind!=='turn')return detail(x.k,x.o)
+   const reason=x.acted===view.round?'Action already used this round.':x.muted?'Silenced this round.':
+     !opts.some(o=>o.op==='discard')?'No cards available to discard.':
+     'No eligible units '+(x.k==='c2'?'after '+era(view.cur):'before '+era(view.P[me].deployed))+'.'
+   return dialog(preview(x.k,x.o)+'<p class="unavailable">'+reason+'</p>','detail')
+ }
+ const ability=opts.find(o=>o.op==='action'&&o.actionId===id)
+ const scope=passage(x.k)?'<p>'+esc(ability.sub)+'.</p>':''
  dialog(preview(x.k,x.o)+scope+'<h4>Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
 }
 function dropShelf(){

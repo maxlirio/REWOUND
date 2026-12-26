@@ -185,6 +185,62 @@ try{
  await host.waitForTimeout(1350);await shot(host,'round2');console.log('Remote room advanced to round two')
  await click(guest,'menu');await click(guest,'confirm');await click(guest,'end:resign')
  await host.waitForSelector('dialog[open]');assert.equal((await state(host)).view.win,0)
+ // Rematch with Idris as the remote, phone-sized player. Both seats must
+ // observe the same payment, erased Commander and optional movement.
+ await click(host,'again')
+ await guest.waitForSelector('.chiefs')
+ await click(guest,'chief:c2')
+ await click(host,'ready');await click(guest,'ready')
+ const peers=[host,guest]
+ await Promise.all(peers.map(p=>p.waitForSelector('.timeline',{timeout:13000})))
+ const advanceBoth=async serial=>Promise.all(peers.map(p=>p.waitForFunction(
+   n=>JSON.parse(window.render_game_to_text()).view.serial===n+1,serial,{timeout:6000})))
+ const start=(await state(guest)).view
+ const idris=start.P[1].chief.id,enemy=start.P[0].chief.id
+ for(let step=0;step<4+Number(start.init===0);step++){
+   const {serial,prompt}= (await state(host)).view
+   const page=peers[prompt.i]
+   const op=step<2?'deploy':step===2+start.init?'move':'discard'
+   const {opts}=(await state(page)).view.prompt
+   if(step===2&&prompt.i===1){
+     await click(guest,'piece:'+idris)
+     await guest.waitForSelector('dialog .unavailable',{timeout:3000})
+     await click(guest,'close')
+   }
+   const idx=opts.findIndex(o=>o.op===op)
+   assert.ok(idx>=0,op)
+   await click(page,'hand:'+opts[idx].hand)
+   await click(page,'choose:'+idx)
+   await advanceBoth(serial)
+ }
+ const before=(await state(guest)).view
+ assert.equal(before.prompt.i,1)
+ await click(guest,'piece:'+idris)
+ assert.match(await guest.locator('dialog').innerText(),/opposing unit after Era I/)
+ await guest.locator('dialog .pickcard').first().click()
+ await advanceBoth(before.serial)
+ await guest.waitForSelector('dialog.decision[open] .pickcard',{timeout:3500})
+ assert.equal(await guest.locator('dialog .pickcard').count(),1)
+ assert.deepEqual((await state(guest)).view.prompt.opts.map(o=>o.cardId),[enemy])
+ await guest.waitForTimeout(350);await shot(guest,'idris-target')
+ await click(guest,'close')
+ assert.equal(await guest.locator('.targetable[data-piece="'+enemy+'"]').count(),1)
+ await click(guest,'options')
+ await guest.locator('dialog .pickcard').click()
+ await advanceBoth(before.serial+1)
+ await guest.waitForSelector('dialog.decision[open] .choice',{timeout:3500})
+ await guest.waitForTimeout(350);await shot(guest,'idris-move')
+ assert.deepEqual((await state(guest)).view.prompt.opts.map(o=>o.label),['Move','Stay'])
+ await click(guest,'choose:0')
+ await advanceBoth(before.serial+2)
+ for(const page of peers){
+   const {view}=await state(page)
+   assert.ok(view.P[0].zone)
+   assert.equal(view.P[1].deployed,1)
+   assert.equal(view.P[1].discard.length,before.P[1].discard.length+1)
+   assert.deepEqual(view.E[1].rows.map(x=>x.id),[idris])
+ }
+ await guest.waitForTimeout(650);await shot(guest,'idris-result')
  assert.deepEqual(errors,[])
 } catch(err){
  for(let [i,p] of [host,guest].entries())if(p){console.log((await state(p))?.status);await shot(p,'error'+i)}

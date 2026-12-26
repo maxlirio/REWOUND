@@ -256,6 +256,36 @@ test('Pacing preserves decisions and outcomes across scenarios, including Rewind
  }
 })
 
+test('Safe Passage requires a future target and erases the chosen unit even when Idris stays',()=>{
+ const g=game('f',players,0,1,77,{paced:true})
+ const step=match=>{
+   const {opts,i,title}=g.prompt
+   const index=opts.findIndex(match)
+   assert.ok(index>=0,title)
+   assert.ok(g.choose(i,index))
+ }
+ for(let n=0;n<2;n++)step(o=>o.op==='deploy')
+ assert.ok(!g.prompt.opts.some(o=>o.op==='action'&&o.k==='c2'))
+ step(o=>o.op==='discard')
+ step(o=>o.op==='move')
+ step(o=>o.op==='discard')
+ step(o=>o.op==='play'&&o.k==='d2'&&o.e===1)
+ step(o=>o.op==='action'&&o.k==='c2')
+ const {rows}=g.view(1).E[1]
+ assert.equal(g.prompt.source,'c2')
+ assert.deepEqual(g.prompt.opts.map(o=>o.cardId),rows.map(x=>x.id))
+ const target=rows.find(x=>x.k==='d2')
+ step(o=>o.cardId===target.id)
+ step(o=>o.label==='Stay')
+ for(const seat of [0,1]){
+   const s=g.view(seat)
+   assert.equal(s.P[1].deployed,0)
+   assert.ok(s.P[0].discard.some(x=>x.id===target.id))
+   assert.deepEqual(s.E[1].rows.map(x=>x.k),['c1'])
+   assert.equal(s.E[1].power[0],2)
+ }
+})
+
 for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
  test(commander+' can erase an opponent and move to that Era',()=>{
    const g=game('f',[{...players[0],chief},{...players[1],chief:'c3'}],0,0,77,{paced:true})
