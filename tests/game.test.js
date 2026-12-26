@@ -142,12 +142,22 @@ for(const friendly of [true,false]){
   })
 }
 
+test('The French Revolution starts with four shared Revolutionaries',()=>{
+  const g=game('f',players,0,0,25,{paced:true})
+  for(const seat of [0,1])assert.equal(g.view(seat).reserve.revolutionary,4)
+})
+
 test('Archive can erase two Revolutionaries without offering either to the discard pile',()=>{
   const {g,step}=startTokenRound('f')
   for(const action of ['discard','deploy','discard','action'])step(o=>o.op===action)
-  for(const count of [4,5]){
+  assert.equal(g.view(0).reserve.revolutionary,2)
+  for(const count of [3,4]){
     step(o=>o.k==='revolutionary')
-    assert.equal(g.view(0).reserve.revolutionary,count)
+    for(const seat of [0,1]){
+      const s=g.view(seat)
+      assert.equal(s.reserve.revolutionary,count)
+      assert.equal(s.reserve.revolutionary+s.E.flatMap(b=>b.rows).filter(x=>x.k==='revolutionary').length,4)
+    }
   }
   assert.equal(g.prompt.kind,'turn')
   assert.ok(!g.view(0).E[0].rows.some(x=>x.k==='revolutionary'))
