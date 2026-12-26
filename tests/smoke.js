@@ -22,6 +22,23 @@ try{
  await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await click(guest,'ready')
  await shot(guest,'solo');assert.equal((await state(guest)).view.P[0].deck,6)
  await click(guest,'menu');await click(guest,'leave')
+ // Pin the shuffle only in a separate local practice tab so Borrowed Time is always available.
+ const solo=await tab(390,844)
+ await solo.evaluate(()=>{crypto.getRandomValues=a=>a.fill(0)})
+ for(const action of ['practice','scenario:f','begin','ready'])await click(solo,action)
+ const opts=(await state(solo)).view.prompt.opts
+ const idx=opts.findIndex(o=>o.k==='d3'&&o.op==='play')
+ await click(solo,'hand:'+opts[idx].hand)
+ await click(solo,'choose:'+idx)
+ await solo.waitForSelector('.flight',{state:'attached'})
+ await solo.waitForTimeout(270);await shot(solo,'animation')
+ await solo.waitForSelector('dialog.decision[open]')
+ await solo.waitForTimeout(300);await shot(solo,'cards')
+ assert.equal(await solo.locator('.pickcard img.face').count(),6)
+ await click(solo,'close');await click(solo,'options')
+ await click(solo,'choose:0')
+ assert.equal((await state(solo)).view.P[0].hand.length,5)
+ await solo.close()
  await click(host,'create');await shot(host,'scenarios');await click(host,'begin');await shot(host,'setup')
  await host.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Room open',null,{timeout:20000})
  let code=(await state(host)).code
@@ -32,7 +49,7 @@ try{
  for(const p of [host,guest])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('header').scrollWidth<=innerWidth))
  await host.waitForTimeout(800)
  await shot(host,'match');await shot(guest,'mobile')
- await click(host,'era:0');await shot(host,'queue');await click(host,'zoom:0:0');await click(host,'close')
+ await click(host,'era:0');await host.waitForTimeout(280);await shot(host,'queue');await click(host,'zoom:0:0');await click(host,'close')
  let sawMenu=false
  for(let t=0;t<30;t++){
   let a=await state(host),b=await state(guest)
