@@ -1,0 +1,303 @@
+import {cards as C} from './cards.js';
+export const eras=['I','II','III','IV','V'], nums=[0,1,2,3,4], sides=[0,1];
+export const scenarios={
+ f:['The French Revolution','1789 – 1794','Control Robespierre and erase him with Fall of Robespierre in the same Era.','f2'],
+ r:['The Ides of March','44 BC','Protectors must purge three Historical Assassins. The Republic needs two in Era V when it Secures The Ides of March.','r5'],
+ w:['World War II','1940 – 1945','Capture and hold four of the five Battlefields at once. Send your Commander to retake lost ground.','w9'],
+ p:['The Protestant Reformation','1415 – 1555','Hold a token majority in at least three Eras when Peace of Augsburg resolves.','p1']
+};
+export const pool=Array.from({length:20},(_,i)=>'d'+(i+1)), chiefs=pool.slice(0,6).map(k=>k.replace('d','c')), starter=[2,3,4,6,7,8,9,13,14,19].map(i=>'d'+i);
+export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k), rev=x=>cmd(x)||pool.includes(x.k)&&unit(x), historic=x=>!cmd(x)&&!pool.includes(x.k)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper'].includes(x.k);
+const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let i=a.indexOf(x);if(i>=0)a.splice(i,1)}, total=a=>a.reduce((s,v)=>s+v,0);
+export function validSet(c){return c&&chiefs.includes(c.chief)&&Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))}
+export function game(mode,players,side,init,seed){
+ if(!Object.hasOwn(scenarios,mode)||!players.every(validSet)||players[0].chief===players[1].chief)throw Error('Invalid setup');
+ let uid=0,make=(k,o=null)=>({k,o,id:++uid}),rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ const P=players.map(({name,chief,picks},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:[1,2,3,4]}));
+ const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
+ const g={mode,side,P,E,init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:5}:{},serial:0};
+ const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
+ const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
+ const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))*(x.spy===g.round?-1:1)};
+ const power=(e,i)=>total(us(e,i).map(val))+here(e-1,i).filter(x=>['f1','r2'].includes(x.k)).length+2*here(e,i).filter(x=>x.bonus>=g.round).length;
+ const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
+ function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
+ function remove(x){for(let b of E){rm(b.q,x);rm(b.rows,x);if(b.rows.length){let min=Math.min(...b.rows.map(a=>a.row));if(min>1)for(let a of b.rows)a.row-=min-1}}for(let p of P){rm(p.hand,x);rm(p.deck,x);rm(p.discard,x)}}
+ function place(x,e,i){remove(x);x.i=i;x.row=Math.max(0,...here(e,1-i).map(a=>a.row))+1;row(e).push(x)}
+ function move(x,e){if(x&&fits(x,e)){place(x,e,x.i);log(name(x)+' moves to '+era(e)+'.')}}
+ function win(i,reason){g.win=i;g.reason=reason;log(reason);throw finished}
+ const finished=Symbol();
+ function purge(x){remove(x);if(token(x))g.reserve[x.k]++;else if(!cmd(x))g.ban.push(x);log(name(x)+(token(x)?' returned to the reserve.':' purged.'));if(mode==='r'&&g.ban.filter(assassin).length>=3)win(side,'Three Historical Assassins purged.')}
+ function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
+ function* dest(x,i,to='discard',e,actor=i){
+   if(token(x)&&(yield* yes(actor,'Return '+name(x)+' to the reserve?','Purge token','Keep in '+to,x.k)))return purge(x)
+   remove(x);
+   if(cmd(x)){if(to==='Queue'&&(yield* yes(x.o,'Rewind '+name(x)+' into '+era(e)+'?','Join Queue','Command Zone',x.k)))put(x,e,true);return}
+   if(to==='Queue')put(x,e,true);else if(to==='hand')P[i].hand.push(x);else if(to==='deck')P[i].deck.unshift(x);else P[x.o??i].discard.push(x)
+ }
+ function flag(e,i){if(E[e]&&total(E.map(b=>total(b.flags)))<15)E[e].flags[i]++}
+ function flip(e,i){if(E[e]?.flags[i]){E[e].flags[i]--;E[e].flags[1-i]++}}
+ const okErase=(x,i)=>!(x.k==='r5'&&x.i!==i&&!muted(x));
+ function* erase(x,i,force=false){
+   if(!x||(!force&&!okErase(x,i)))return false;
+   let e=loc(x),orig=x;if(e<0)return false;
+   if(unit(x)&&!force)for(let a of row(e).filter(a=>a!==x&&!muted(a)&&(a.k==='f3'||a.i===x.i&&(a.k==='r1'||a.k==='p5'&&fits(x,e-1))))){
+     if(yield* yes(a.i,'Protect '+name(x)+' with '+name(a)+'?',a.k==='p5'?'Move back':'Erase '+name(a),'Decline',a.k)){
+       if(a.k==='p5'){move(x,e-1);return false}x=a;break
+     }
+   }
+   if(!muted(x)){if(x.k==='p1')draw(x.i,2);if(x.k==='luther'){flag(e,side);flag(e+1,side)}}
+   log(name(x)+' erased in '+era(e)+'.');yield* dest(x,i);return orig===x
+ }
+ const opt=(label,v,k,sub='',score=1)=>({label,v,k,sub,score});
+ function* ask(i,title,opts,source=null,kind='choice'){
+   if(!opts.length)return null;
+   let index=yield {i,title,source,kind,opts:opts.map(({v,...o})=>o)};
+   return opts[index].v
+ }
+ function* yes(i,title,y='Yes',n='Skip',k,score=2){return yield* ask(i,title,[opt(y,true,k,'',score),opt(n,false)],k)}
+ function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3){
+   if(!list.length)return null
+   let opts=list.map(x=>opt(name(x),x,x.k,loc(x)<0?'':era(loc(x))+' · '+who(x.i)+(unit(x)?' · '+val(x)+' power':''),score(x)));
+   if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1){log(title+' · '+name(list[0]));return list[0]}
+   return yield* ask(i,title,opts,src)
+ }
+ function* which(i,title,list,k,skip=false){
+   if(!list.length)return null;if(list.length===1&&!skip)return list[0];
+   let opts=list.map(e=>({...opt(era(e),e,null,E[e].q[0]?name(E[e].q[0]):'Empty Queue',e===g.cur?3:2),e}));if(skip)opts.push(opt('Skip',null));return yield* ask(i,title,opts,k)
+ }
+ function* shift(i,k,list,targets,skip=false){
+   let targetsOf=x=>targets.filter(e=>e!==loc(x)&&fits(x,e)),x=yield* pick(i,'Move a unit',list.filter(x=>targetsOf(x).length),k,skip);
+   if(x){let to=yield* which(i,'Move '+name(x)+' to',targetsOf(x),k);move(x,to)}
+ }
+ function* spawn(k,e,i){if(!E[e]||!g.reserve[k])return;g.reserve[k]--;yield* play(make(k),e,i)}
+ function* rearrange(i,e,k){
+   let es=k==='d16'?[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])):null;
+   let list=es?es.map(a=>E[a].q[0]):E[e].q.filter(x=>!fixed(x)),ordered=[];
+   while(list.length){let x=yield* pick(i,es?'Choose the top card for '+era(es[ordered.length]):'Choose position '+(ordered.length+1)+' from the top',list,k);rm(list,x);ordered.push(x)}
+   if(es)es.forEach((a,j)=>E[a].q[0]=ordered[j]);else E[e].q.splice(0,ordered.length,...ordered)
+ }
+ function* play(x,e,i,tie=false){
+   if(!fits(x,e,i)){yield* dest(x,i);log('Revisionist limit reached in '+era(e)+'.');return}
+   place(x,e,i);if(!muted(x))yield* effect(x.k,x,e,i,tie)
+ }
+ function* effect(k,x,e,i,tie=false,echo=[]){
+   let j=1-i,b=E[e],q=b.q,a,t,u;
+   const own=us(e,i),foe=us(e,j),units=row(e).filter(unit),targets=foe.filter(y=>okErase(y,i)),take=(s,l,skip=false)=>pick(i,s,l,k,skip),eraseOne=function*(list,skip=false){return yield* erase(yield* take('Choose a unit to erase',list,skip),i)},lose=()=>dest(x,i),army=l=>l.filter(token);
+   switch(k){
+    case 'd1':yield* erase(yield* take('Recover a friendly Event',here(e,i).filter(z=>C[z.k].t==='Event')),i);break;
+    case 'd3':case 'f6':draw(i,2);a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'));if(a)yield* dest(a,i,k==='d3'?'deck':'discard');if(k==='d3')yield* lose();break;
+    case 'd4':a=yield* take('Set opposing Power to zero',foe);if(a)a.zero=g.round;yield* lose();break;
+    case 'd5':if(q.length&&!fixed(q[0])){
+      let options=adj(e).filter(n=>E[n].q.length&&!fixed(E[n].q[0])).map(n=>opt('Swap with '+era(n),n,E[n].q[0].k,name(E[n].q[0])));
+      if(q.length>1&&!fixed(q.at(-1)))options.push(opt('Swap top and bottom',e,q.at(-1).k,name(q.at(-1))));
+      t=yield* ask(i,'Swap '+name(q[0]),options,k);
+      if(t===e)q.reverse()&&q.splice(1,q.length-2,...q.slice(1,-1).reverse());else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
+    }break;
+    case 'd6':if(e>0&&q.length&&!fixed(q[0])&&(yield* yes(i,'Send '+name(q[0])+' to '+era(e-1)+'?','Move card','Keep here',k)))put(q[0],e-1,true);break;
+    case 'd7':yield* eraseOne(targets);break;
+    case 'd8':yield* shift(i,k,units,nums);yield* lose();break;
+    case 'd10':for(let z of own)if(loc(z)===e)yield* erase(z,i);yield* lose();break;
+    case 'd13':yield* shift(i,k,units,adj(e));break;
+    case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e,i);if(a&&q.includes(a))put(a,e);break;
+    case 'd16':case 'd17':yield* rearrange(i,e,k);break;
+    case 'd18':a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')));if(a)yield* effect(a.k,x,e,i,false,[...echo,a]);break;
+    case 'd19':g.init=i;purge(x);break;
+    case 'd20':case 'r3':{
+      let l=all().filter(y=>y.i===j&&C[y.k].t==='Legacy'&&(k==='r3'||loc(y)===e)).map(y=>opt(name(y),y,y.k,era(loc(y))));
+      if(b.flags[j])l.push(opt('Remove opposing token','token',j===side?'pam':'bull'));
+      if(k==='r3')l.push(opt('+2 Power through next round','bonus',k,'',3));
+      a=yield* ask(i,'Choose a Legacy or effect',l,k);if(a==='bonus')x.bonus=g.round+1;else if(a==='token')b.flags[j]--;else if(a)yield* erase(a,i);break}
+    case 'f2':yield* spawn('revolutionary',e,i);yield* spawn('revolutionary',e,i);yield* dest(x,j);break;
+    case 'revolutionary':if(q.length>1&&!fixed(q[0])&&(yield* yes(i,'Move '+name(q[0])+' to the bottom?','Move card','Keep on top',k)))put(q[0],e);break;
+    case 'f4':yield* eraseOne(targets);if(e===4)purge(x);else put(x,e+1,true);break;
+    case 'r9':case 'f5':if(e>0)yield* shift(i,k,foe,[e-1]);break;
+    case 'f7':if(yield* eraseOne(own.filter(y=>y!==x),true))yield* eraseOne(targets);break;
+    case 'f8':if(tie){for(let z of units)if(loc(z)===e)yield* erase(z,i)}else{a=yield* take('Purge an opposing unit',foe.filter(y=>!cmd(y)&&y.k!=='f7'));if(a)purge(a)}purge(x);break;
+    case 'f9':yield* shift(i,k,us(e-1,i),[e],true);break;
+    case 'f10':a=own.find(y=>y.k==='f7');if(a&&(yield* erase(a,i)))win(i,'Robespierre fell under your control.');put(x,4);break;
+    case 'r4':a=yield* take('Recruit a Historical unit',P[i].discard.filter(y=>historic(y)&&unit(y)),true);if(a)yield* play(a,e,i);break;
+    case 'r6':yield* shift(i,k,units,nums.slice(0,e),true);break;
+    case 'r7':yield* shift(i,k,all().filter(unit),[e]);break;
+    case 'r8':a=yield* take('Silence a Historical Assassin',all().filter(assassin));if(a)a.silence=g.round+1;break;
+    case 'w1':yield* spawn('infantry',e,i);a=yield* take('Return a token to hand',army(us(e,i)),true);if(a)yield* dest(a,i,'hand');break;
+    case 'w3':yield* spawn('armor',e,i);yield* shift(i,k,army(us(e-1,i)),[e],true);break;
+    case 'w5':yield* spawn('fighter',e,i);if(e>0)yield* shift(i,k,army(foe),[e-1],true);break;
+    case 'w7':yield* spawn('paratrooper',e,i);yield* spawn('engineer',e+1,i);break;
+    case 'w9':yield* spawn('infantry',e,i);yield* spawn('artillery',e,i);yield* shift(i,k,army(all().filter(y=>y.i===i&&loc(y)<e)),[e],true);break;
+    case 'engineer':yield* shift(i,k,army(adj(e).flatMap(n=>us(n,i))),[e],true);break;
+    case 'p3':a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'))).concat(opt('Skip',null)),k);if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}break;
+    case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets);if(a){t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
+    case 'p7':{
+      let count=v=>here(e,v).filter(y=>C[y.k].t==='Legacy').length+b.flags[v];if(count(i)>count(j))yield* spread(i,nums,k);else draw(i,1);break}
+   }
+ }
+
+ function* spread(i,es,k){
+   let e=yield* which(i,'Choose an Era for '+(i===side?'a Pamphlet':'a conversion'),es.filter(e=>i===side||E[e].flags[1-i]),k);
+   if(e!=null)i===side?flag(e,i):flip(e,1-i)
+ }
+ function* action(x,i){
+   let e=loc(x),k=x.k,a,t,j=1-i;
+   const own=us(e,i),foe=us(e,j).filter(y=>okErase(y,i)),select=(s,l,skip=false)=>pick(i,s,l,k,skip);
+   x.acted=g.round;log(who(i)+' activates '+name(x)+'.');
+   switch(k){
+    case 'c1':
+      a=yield* select('Archive a friendly unit',all().filter(y=>unit(y)&&y.i===i&&loc(y)<g.cur),true);if(a){t=loc(a);yield* erase(a,i);yield* erase(yield* select('Archive a second unit',us(t,i),true),i)}break;
+    case 'c2':case 'c6':
+      a=yield* select('Choose a unit to erase',all().filter(y=>unit(y)&&okErase(y,i)&&(k==='c2'?loc(y)>g.cur:loc(y)<e)));if(a){t=loc(a);yield* erase(a,i);if(loc(x)>=0&&fits(x,t)&&(yield* yes(i,'Move '+name(x)+' to '+era(t)+'?','Move','Stay',k)))move(x,t)}break;
+    case 'c3':yield* erase(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))),i);break;
+    case 'c4':if(yield* erase(yield* select('Erase a friendly unit',own),i))yield* erase(yield* select('Erase an opponent as well?',foe,true),i);break;
+    case 'c5':yield* erase(yield* select('Erase a friendly card',all().filter(y=>y.i===i)),i);break;
+    case 'd11':a=yield* select('Remove a non-Historical card',E[e].q.filter(y=>!historic(y)));if(a)yield* dest(a,i);break;
+    case 'd15':a=yield* select('Transfer a Historical unit',own.filter(historic));if(a){place(a,e,j);a.spy=g.round}break;
+    case 'paratrooper':yield* shift(i,k,[x],nums.filter(n=>!us(n,i).length));break;
+    case 'p6':if(E[e].flags[i])yield* spread(i,adj(e),k);break;
+    case 'p2':case 'pope':{
+     let opts=sides.filter(v=>E[e].flags[v]).map(v=>opt('Flip '+(v===side?'Pamphlet':'Bull'),v,v===side?'pam':'bull','',v===i?0:2));
+     if(k==='pope')for(let y of foe)opts.push(opt('Erase '+name(y),y,y.k));
+     a=yield* ask(i,'Choose a target',opts,k);if(typeof a==='number'){flip(e,a);if(k==='p2')draw(i,1)}else if(a)yield* erase(a,i);break}
+   }
+ }
+ function* rewind(i){
+   rm(P[i].rew,g.cur);g.cur--;log(who(i)+' rewinds to '+era(g.cur)+'.');
+   for(let e=g.cur+1;e<5;e++){
+     E[e].hold=null;
+     for(let x of [...row(e)].reverse().sort((a,b)=>b.row-a.row))yield* dest(x,x.i,'Queue',e,i)
+   }
+ }
+ function* turn(i){
+   const p=P[i],cc=p.chief,cur=g.cur;
+   let used=new Set(),spent=false;
+   const free=()=>all().filter(x=>x.i===i&&!used.has(x)&&((x.k==='d6'&&loc(cc)>=0&&loc(cc)!==loc(x)&&fits(cc,loc(x)))||(x.k==='fighter'&&!spent&&!muted(x)&&x.flew!==g.round)));
+   while(!spent||free().length){
+     let options=[],ce=loc(cc);
+     for(let a of free())options.push({...opt(a.k==='fighter'?'Air support':'Move Commander to '+era(loc(a)),{a,op:'free'},a.k,'Free · '+name(a),0.3),free:true});
+     if(spent)options.push(opt('End turn',{op:'end'},null,'',3));
+     else for(let h of p.hand){
+       let push=(label,op,score,e,a,sub='')=>options.push({...opt(label,{h,op,e,a},a?.k||h.k,sub,score),hand:h.id,e,op});
+       for(let e of nums.filter(e=>e===cur||e===ce||C[h.k].t==='Event'&&here(e,i).some(y=>y.k==='d12'))){
+         if(fits(h,e,i))push('Play in '+era(e),'play',e===cur?(unit(h)?6:3):2,e,null,e===cur?'Current Era':'Remote play')
+       }
+       if(h.k==='f7')continue;
+       if(zone(i)&&fits(cc,cur,i))push('Deploy '+name(cc),'deploy',7,cur,cc,era(cur)+' · +2 Power');
+       if(ce>=0)for(let e of adj(ce).filter(e=>fits(cc,e)))push('Move Commander to '+era(e),'move',e===cur?6:1,e,cc);
+       for(let a of all().filter(y=>y.i===i&&!muted(y)&&y.acted!==g.round&&C[y.k].r.some(r=>r.startsWith('ACTION')))){
+         push('Use '+name(a),'action',1,loc(a),a,C[a.k].r.find(r=>r.startsWith('ACTION')).split(' / ').at(-1))
+       }
+       if(us(cur,i).length)push('Erase a friendly unit','erase',0,cur);
+       if(p.rew.includes(cur))push('Rewind to '+era(cur-1),'rewind',0.3,cur-1,{k:'x'+cur},'One use · rebuild later Queues');
+       push('Discard only','discard',0)
+     }
+     if(!options.some(o=>o.hand)&&!spent)options.push(opt('Pass · no legal play',{op:'end'}));
+     let {h,op,e,a}=yield* ask(i,spent?'Optional ability or end turn':'Choose a card to play or discard',options,null,spent?'choice':'turn');
+     if(op==='end')break;
+     if(op==='free'){used.add(a);if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}else move(cc,loc(a));continue}
+     spent=true;
+     if(op==='play'){log(who(i)+' plays '+name(h)+' in '+era(e)+'.');yield* play(h,e,i)}
+     else{
+       log(who(i)+' discards '+name(h)+'.');yield* dest(h,i);
+       if(op==='deploy'){place(cc,e,i);log(name(cc)+' deploys in '+era(e)+'.')}
+       if(op==='move')move(cc,e);
+       if(op==='action')yield* action(a,i);
+       if(op==='erase')yield* erase(yield* pick(i,'Erase a friendly unit',us(cur,i),null),i);
+       if(op==='rewind')yield* rewind(i)
+     }
+   }
+ }
+ function* battle(x,e,i){
+   let j=1-i,b=E[e],k=x.k;
+   b.hold=i;if(E.filter(v=>v.hold===i).length>=4)win(i,'Four Battlefields under one banner.');
+   switch(k){
+    case 'w2':yield* spawn('fighter',2,i);break;
+    case 'w4':if(yield* yes(i,'Winter reserves','Infantry in III','Armor in IV',k))yield* spawn('infantry',2,i);else yield* spawn('armor',3,i);break;
+    case 'w6':yield* spawn('artillery',yield* which(i,'Place Artillery',[3,4],k),i);break;
+    case 'w8':yield* spawn('engineer',4,i);yield* shift(i,k,us(e,i).filter(a=>a.k==='infantry'),[4],true);break;
+    case 'w10':yield* spawn('paratrooper',yield* which(i,'Place Paratrooper',nums.filter(n=>n<e&&E[n].hold===j),k),i);break
+   }
+   if(i===side&&g.reserve.infantry){
+     if(yield* yes(i,'Rapid Advance in '+era(e)+'?','Deploy two Infantry','Skip','wA'))for(let n=0;n<2;n++)yield* spawn('infantry',e,i);
+     if(e<4&&g.reserve.infantry&&(yield* yes(j,'Regroup in '+era(e+1)+'?','Deploy Infantry','Skip','wB')))yield* spawn('infantry',e+1,j)
+   }
+   for(let a of us(e,i).filter(token)){
+     let y=yield* pick(i,name(a)+' · '+(a.k==='artillery'?'Barrage':'Attrition · both tokens leave'),us(e,j).filter(z=>token(z)&&val(z)<=val(a)),a.k,true);
+     if(y){purge(y);if(a.k!=='artillery')purge(a)}
+   }
+ }
+ function* secure(x,e){
+   let v=sides.map(i=>power(e,i)),tie=x.o==null&&v[0]===v[1],i=x.o??(tie?g.init:Number(v[1]>v[0]));
+   x.secured=g.round;log(who(i)+' Secures '+name(x)+' · '+era(e)+(x.o!=null?' · owner':tie?' · Initiative':' · '+v[0]+'–'+v[1]));
+   if(historic(x)){
+     for(let y of here(e-1,i).filter(z=>z.k==='f1'))yield* dest(y,1-i);
+     if(mode==='p')flag(e,i)
+   }
+   if(field(x)){yield* battle(x,e,i);return}
+   if(x.k==='r10'){
+     if(i!==side&&us(e,i).filter(assassin).length>=2)win(i,'Two Historical Assassins controlled the Ides.');return
+   }
+   if(x.k==='p10'){
+     let v=yield* ask(i,'Peace of Augsburg · place one token',[opt('Protestant Pamphlet',side,'pam','',i===side?4:0),opt('Papal Bull',1-side,'bull','',i!==side?4:0)],x.k);
+     flag(yield* which(i,'Place the token',nums,x.k),v);
+     for(let j of sides)if(E.filter(b=>b.flags[j]>b.flags[1-j]).length>=3)win(j,'Token majorities in three Eras at the Peace of Augsburg.')
+   }else{
+     let to=e;
+     if(assassin(x)){
+       if(i===side&&(yield* yes(i,'Purge '+name(x)+' for Hail Caesar?','Purge','Play unit','rA',9))){purge(x);return}
+       let ce=loc(P[i].chief);if(i!==side&&ce>=0&&ce!==e&&(yield* yes(i,'Secret Meetings','Play in '+era(ce),'Play in '+era(e),'rB')))to=ce
+     }
+     yield* play(x,to,i,tie)
+   }
+   if(C[x.k].t==='Event')for(let y of all().filter(z=>z.k==='d9'))yield* erase(y,y.i)
+ }
+ const eligible=x=>x&&x.secured!==g.round&&(!['r10','p10'].includes(x.k)||g.cur===4);
+ function* resolve(){
+   g.phase='Resolve';let e=g.cur;
+   for(let x;(x=E[e].q.find(eligible));)yield* secure(x,e);
+   for(let n of nums)if(n!==e&&row(n).some(cmd)&&eligible(E[n].q[0]))yield* secure(E[n].q[0],n);
+   g.phase='Cleanup';
+   for(let i of [g.init,1-g.init]){
+     let ce=loc(P[i].chief);
+     if(ce<0)continue;
+     while(us(ce,i).length){
+       let x=yield* ask(i,'Cleanup · erase friendly units in '+era(ce)+'?', [opt('Finish cleanup',null,null,'Keep remaining units',10),...us(ce,i).map(x=>opt('Erase '+name(x),x,x.k))]);
+       if(!x)break;yield* erase(x,i)
+     }
+   }
+   if(!E[e].q.length||E[e].q.some(x=>field(x)&&x.secured===g.round)){
+     if(e<4){
+       if(mode==='p'){
+         for(let n=0;n<E[e].flags[side];n++)flag(e+1,side);
+         for(let n=0;n<E[e].flags[1-side];n++)flip(e+1,side)
+       }
+       for(let a of row(e).filter(x=>x.k==='d2'))move(a,e+1);
+       g.cur++
+     }
+   }
+   g.init=1-g.init;g.round++
+ }
+ function* run(){
+   try{
+     while(true){
+       g.phase='Play';log('Round '+g.round+' · '+era(g.cur)+' · '+who(g.init)+' has Initiative.');
+       sides.forEach(i=>draw(i,5));let i=g.init,passes=0;
+       while(P.some(p=>p.hand.length)&&passes<2){
+         let len=P[i].hand.length;
+         if(len)yield* turn(i);
+         if(!len||P[i].hand.length&&P[i].hand.every(x=>x.k==='f7')&&len===P[i].hand.length)passes++;else passes=0;
+         i=1-i
+       }
+       yield* resolve();
+       if(!P.some(p=>p.deck.length+p.hand.length+p.discard.length)&&!E.some(b=>b.q.some(eligible))){g.win=2;g.reason='Both decks and Queues are exhausted.';return}
+       if(!P.some(p=>p.deck.length+p.hand.length+p.discard.length))yield* ask(g.init,'Both decks are empty',[opt('Resolve next round',true)])
+     }
+   }catch(err){if(err!==finished)throw err}
+ }
+ const it=run();let prompt=it.next().value;
+ function view(i){
+   let data={...g,P:P.map((p,j)=>({...p,deck:p.deck.length,hand:i===j?p.hand:p.hand.length,deployed:loc(p.chief),zone:zone(j)})),E:E.map((b,e)=>({...b,power:sides.map(v=>power(e,v)),rows:b.rows.map(x=>({...x,power:val(x),muted:muted(x)}))})),prompt:prompt?.i===i?prompt:prompt?{i:prompt.i}:null};
+   return structuredClone(data)
+ }
+ return {view,choose(i,index){if(!prompt||i!==prompt.i||!Number.isInteger(index)||!prompt.opts[index])return false;g.serial++;prompt=it.next(index).value;return true},get prompt(){return prompt}}
+}
+
