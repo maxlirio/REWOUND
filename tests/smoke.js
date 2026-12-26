@@ -16,7 +16,7 @@ const state=p=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
 const click=(p,key)=>p.locator('[data-a="'+key+'"]').first().click({timeout:5000})
 const shot=(p,key)=>p.screenshot({path:'shots/'+key+'.jpg',quality:84})
 async function drag(p,id,era,preview){
- const from=p.locator('[data-hand="'+id+'"]'),dest=p.locator('[data-era="'+era+'"] .lane').last()
+ const from=typeof id==='string'?p.locator(id):p.locator('[data-hand="'+id+'"]'),dest=p.locator('[data-era="'+era+'"] .lane').last()
  await from.scrollIntoViewIfNeeded()
  const a=await from.boundingBox(), b=await dest.boundingBox()
  await p.mouse.move(a.x+a.width/2,a.y+a.height/2)
@@ -39,9 +39,13 @@ try{
  const opts=(await state(solo)).view.prompt.opts
  const idx=opts.findIndex(o=>o.k==='d3'&&o.op==='play')
  await solo.waitForTimeout(800)
+ await drag(solo,'[data-special="deploy"]',0)
+ await solo.waitForSelector('dialog.payment[open]')
+ assert.equal(await solo.locator('.payment .pickcard').count(),5)
+ await click(solo,'close')
  await drag(solo,opts[idx].hand,0,'mobile-drag')
  await solo.waitForSelector('.flight',{state:'attached'})
- await solo.waitForTimeout(270);await shot(solo,'animation')
+ await solo.waitForTimeout(115);await shot(solo,'animation')
  await solo.waitForSelector('.targetable')
  await solo.waitForTimeout(400);await shot(solo,'direct')
  await click(solo,'options')
@@ -74,7 +78,7 @@ try{
   }
   let p=a.view.prompt.i?guest:host, prompt=(await state(p)).view.prompt
   let index=prompt.opts.findIndex(o=>o.op==='play');if(index<0)index=0
-  let opt=prompt.opts[index];
+  let opt=prompt.opts[index];console.log('Turn',t,prompt.title,index,opt.label)
   if(opt.op==='play'&&t<2){
     if(p===host){
       await drag(p,opt.hand,4)
@@ -82,6 +86,7 @@ try{
       await p.waitForTimeout(220)
     }
     await drag(p,opt.hand,opt.e,p===host?'drag':null)
+    await p.waitForSelector('.flight',{state:'attached',timeout:2300})
   }else if(prompt.kind!=='turn'&&await p.locator('[data-pick="'+index+'"]').count()){
     await p.locator('[data-pick="'+index+'"]').first().click()
   }else{

@@ -9,7 +9,14 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 1. Select **Create room**, pick a scenario and share the six-character code or invite link with one friend.
 2. Your friend can open the link or select **Join room** and type the code.
 3. Choose different Commanders. Keep the starter deck or swap cards, then both select **Ready up**.
-4. Select a card in hand for its available actions. Each face-up Queue is numbered from the top. Select an Era to expand it, then choose any card to read it. When a choice opens, use **View board** to inspect the timeline and **View choices** to resume. On small screens, swipe across the timeline and hand.
+4. Drag a hand card onto a lit Era to play it. Release outside a highlighted space to cancel. Tap a hand card for its complete action list.
+
+## At the table
+
+- Drop a hand card on your discard pile to discard it, or on your Commander or Rewind to pay for that action. You can also drag a Commander or Rewind directly to a legal Era and choose your payment.
+- Select a highlighted unit, hand card, Queue card, token or Era to resolve an effect. **Choices** shows the alternatives together. Select a unit marked ✦ to use its Action.
+- Each face-up Queue is numbered from the top. Select an Era heading to see all its cards. On small screens, swipe across the hand and timeline, or hold a dragged card near the timeline edge to scroll.
+- With reduced motion enabled the clock and card animations are still. Opponents see committed moves. They never receive a preview of a hand card being dragged.
 
 Keep the host tab open. Closing or refreshing it ends the room. **Practice against AI** works without a second player.
 

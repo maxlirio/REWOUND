@@ -228,10 +228,21 @@ function refresh(v){
  if(animate){
    slideCards(before,new Set(effects.map(f=>f.id)))
    const ids=new Set(old?.P[me].hand.map(x=>x.id)||[])
+   const deck=point($('.stocks .deck'),innerWidth-36,innerHeight-60)
    let deal=0
    for(const x of v.P[me].hand)if(!ids.has(x.id)){
      const el=$('[data-a="hand:'+x.id+'"]')
-     el?.animate([{transform:'perspective(600px) translate(-60px,45px) rotateY(80deg) rotate(-9deg)',opacity:0},{transform:'none',opacity:1}],{duration:370,delay:deal++*62,easing:'ease-out',fill:'backwards'})
+     if(!el)continue
+     const end=point(el,innerWidth/2,innerHeight-100)
+     const ghost=el.querySelector('img').cloneNode()
+     ghost.className='carried sliding';ghost.style.width=el.offsetWidth+'px';document.body.append(ghost)
+     const timing={duration:420,delay:deal++*65,easing:'ease-out',fill:'backwards'}
+     const flight=ghost.animate([
+       {transform:'translate('+deck.x+'px,'+deck.y+'px) translate(-50%,-50%) rotateY(82deg) rotate(12deg) scale(.55)',opacity:0},
+       {transform:'translate('+end.x+'px,'+end.y+'px) translate(-50%,-50%)',opacity:1}
+     ],timing)
+     el.animate([{opacity:0},{opacity:0,offset:.9},{opacity:1}],timing)
+     flight.onfinish=flight.oncancel=()=>ghost.remove()
    }
    effects.forEach((f,i)=>fly(f,origins[i],Math.min(i*245,980)))
  }
@@ -406,6 +417,7 @@ function board(focusEra=false){
       card.style.setProperty('--lift',Math.min(12,pos*pos*2)+'px')
    })
  }
+ if(active&&!pick&&p.opts.some(o=>o.op==='move'))$('[data-piece="'+v.P[me].chief.id+'"]')?.classList.add('movable')
  if(pick)lightTargets(p)
  if(over)result()
 }
@@ -450,13 +462,17 @@ function lightTargets(p){
 let drag=null,skipClick=0,dropOrigin=null
 const legalMoves=()=>view?.prompt?.i===me&&view?.prompt.kind==='turn'&&view.win===null?view.prompt.opts:[]
 function beginDrag(event){
+ // Ignore only the synthetic click of a drag, never a new physical press.
+ skipClick=0
  if(drag||event.button!==0||!event.isPrimary||dlg.open||screen!=='battle')return
- const hand=event.target.closest('[data-hand]')
+ const hand=event.target.closest('[data-hand],[data-special],[data-piece]')
  if(!hand)return
- const id=Number(hand.dataset.hand)
- const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>o.hand===id&&['play','discard','deploy','rewind'].includes(o.op))
+ const id=Number(hand.dataset.hand??hand.dataset.piece??view.P[me].chief.id)
+ const cost=hand.dataset.special||(hand.dataset.piece&&id===view.P[me].chief.id?'move':null)
+ if(!cost&&!hand.dataset.hand)return
+ const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>cost?o.op===cost:o.hand===id&&['play','discard','deploy','rewind'].includes(o.op))
  if(!moves.length)return
- drag={hand,id,moves,serial:view.serial,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:$('.hand').scrollLeft,touch:event.pointerType==='touch'}
+ drag={hand,id,moves,cost,serial:view.serial,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:$('.hand').scrollLeft,touch:event.pointerType==='touch'}
  hand.setPointerCapture(event.pointerId)
 }
 function suspendDrag(returnCard=true){
@@ -488,10 +504,10 @@ function liftCard(d){
  document.body.classList.add('holding')
  d.message=$('.eventbar h3');d.saved=d.message.textContent
  for(const o of d.moves){
-   const el=o.op==='play'?$('.era[data-era="'+o.e+'"]'):o.op==='discard'?$('.stocks .discard'):$('[data-special="'+o.op+'"]')
+   const el=d.cost||o.op==='play'?$('.era[data-era="'+o.e+'"]'):o.op==='discard'?$('.stocks .discard'):$('[data-special="'+o.op+'"]')
    if(!el)continue
    el.classList.add('legal');el.dataset.drop=o.index
-   el.dataset.note=o.op==='play'?'Play here':o.op==='deploy'?'Deploy':o.op==='rewind'?'Rewind':'Discard'
+   el.dataset.note=d.cost?'Drop here':o.op==='play'?'Play here':o.op==='deploy'?'Deploy':o.op==='rewind'?'Rewind':'Discard'
  }
  d.w=d.ghost.offsetWidth
  d.raf=requestAnimationFrame(scrollWhileDragging)
@@ -522,7 +538,7 @@ function dragMove(event){
  if(!d||event.pointerId!==d.pointer)return
  const dx=event.clientX-d.x,dy=event.clientY-d.y
  if(!d.ghost&&Math.hypot(dx,dy)<7)return
- if(d.touch&&!d.ghost&&(d.swiping||Math.abs(dx)>1.7*Math.abs(dy))&&$('.hand').scrollWidth>$('.hand').clientWidth){
+ if(!d.cost&&d.touch&&!d.ghost&&(d.swiping||Math.abs(dx)>1.7*Math.abs(dy))&&$('.hand').scrollWidth>$('.hand').clientWidth){
     d.swiping=true;$('.hand').scrollLeft=d.scroll-dx;skipClick=performance.now()+350;return
  }
  if(!d.ghost)liftCard(d)
@@ -536,7 +552,16 @@ function release(event){
  if(!d.ghost){if(d.swiping)skipClick=performance.now()+350;suspendDrag();return}
  d.cx=event.clientX;d.cy=event.clientY;aim(d)
  const move=d.target&&d.moves.find(o=>o.index===Number(d.target.dataset.drop))
- const ok=move&&d.serial===view?.serial&&legalMoves()[move.index]?.hand===d.id&&(practice||status==='Connected')
+ const ok=move&&d.serial===view?.serial&&(d.cost?legalMoves()[move.index]?.op===d.cost:legalMoves()[move.index]?.hand===d.id)&&(practice||status==='Connected')
+ if(ok&&d.cost){
+   suspendDrag(false)
+   const picks=d.moves.filter(o=>o.e===move.e).map(o=>{
+     const h=view.P[me].hand.find(x=>x.id===o.hand)
+     return btn('choose:'+o.index,face(h.k,h.o)+'<span>'+esc(C[h.k].n)+'</span>','pickcard')
+   })
+   dialog(title(esc(move.label),'Choose a card to discard')+'<div class="spread options">'+picks.join('')+'</div>','large payment')
+   return
+ }
  if(ok)dropOrigin={id:d.id,x:d.cx,y:d.cy,serial:d.serial}
  suspendDrag(!ok)
  if(ok){sound();choose(move.index)}
@@ -549,7 +574,7 @@ document.addEventListener('pointercancel',()=>suspendDrag())
 window.addEventListener('blur',()=>suspendDrag())
 document.addEventListener('keydown',e=>{if(e.key==='Escape')suspendDrag()})
 document.addEventListener('click',e=>{
- if(e.detail&&performance.now()<skipClick&&e.target.closest('.hand,.timeline,.stock')){
+ if(e.detail&&performance.now()<skipClick&&e.target.closest('.table')){
    e.preventDefault();e.stopImmediatePropagation();skipClick=0;return
  }
  const target=e.target.closest('.targetable')

@@ -117,3 +117,19 @@
  .battle .hand{padding-block:1.1rem}
  .battle .handcard{min-width:82px}
 }
+.movable,.stocks [data-special]{cursor:grab;touch-action:none}
+.battle .stock.legal:after{display:none}
+.battle .stock.legal small{background:#103531;color:#c9fff6}
+.battle .stock small{position:relative;z-index:1}
+.battle .stocks .deck small{margin-top:4px}
+.battle .stocks .stock{padding:.24rem}
+.battle .table .hand{padding-bottom:1.65rem}
+@media(min-width:751px){
+ .battle .handcard{flex-basis:min(18.3%,16.8svh)}
+ .battle .lower{margin-top:.12rem}
+ .battle .hand{padding-top:1.12rem}
+}
+@media(max-width:750px){
+ .battle .stocks .deck small{margin-top:.48rem}
+ .battle .hand{padding-top:.5rem}
+}
