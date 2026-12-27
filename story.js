@@ -1,7 +1,8 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {paintAction,cover,cell,exposure,reaction,actionPlan} from './action.js?v=4'
-import {battlePlan,paintBattle} from './battle.js?v=2'
-import {unit} from './engine.js?v=13'
+import {battlePlan,paintBattle,troops} from './battle.js?v=3'
+import {reactionCells,portrait} from './action.js?v=4'
+import {unit,historic,assassin} from './engine.js?v=13'
 const root='films/story/'
 const score={
  x1:'rift',x2:'rift',x3:'rift',x4:'rift',
@@ -41,8 +42,11 @@ export function storyPlan(scene){
  if(k==='p2'||gain||k==='luther')add('accord')
  if(k==='luther')add('nailed')
  if(k==='d2')art({k})
- if(k[0]==='x')add('hush')
- people.forEach(art)
+ if(k[0]==='x'){add('hush');add('sandglass')}
+ for(const {k:key} of people){
+   const [name]=reactionCells[key],plate='still'+name.slice(8)
+   add(plate)
+ }
  const begin=people.length?1.83:1.53
  const cuts=reactions?.cuts.map(({target,sample,gain},j)=>{
    const span=(3.32-begin)/victims.length,start=begin+span*j
@@ -51,25 +55,25 @@ export function storyPlan(scene){
  const sound=scene.condemned?'army':k==='r10'&&!scene.assassinated?'escape':score[k]
  return {key:'story',scene,files,people,gain,targets:reactions?.targets||[],cuts,audio:root+sound+'.mp3'}
 }
-export function preview(source){
+export function preview(source,target){
  const base={kind:'story',source,i:0,cast:[],exchanges:[],arrivals:[],moves:[],losses:[]}
- if(battlefields.includes(source)){
-   const teams=[
-     [['fighter','infantry','infantry'],['fighter','infantry']],
-     [['armor','infantry','infantry'],['armor','infantry']],
-     [['armor','fighter','artillery','infantry'],['armor','infantry','paratrooper']],
-     [['artillery','infantry','engineer'],['infantry','engineer']],
-     [['armor','infantry','paratrooper'],['armor','infantry']]
-   ][battlefields.indexOf(source)]
-   const cast=teams.flatMap((team,i)=>team.map((k,j)=>({id:i*10+j,k,i})))
-   const exchanges=teams[1].map((_,j)=>({attacker:j,defender:10+j,mutual:teams[0][j]!=='artillery'}))
-   return {...base,kind:'battle',faction:'Allies',cast,exchanges}
- }
+ if(battlefields.includes(source))return {...base,kind:'battle',faction:'Allies'}
+ if(source==='f10')base.losses=[{k:'f7',kind:'erase'}]
+ if(source==='w7')base.arrivals=[{k:'paratrooper'},{k:'engineer'}]
  if(source==='r10')return {...base,assassinated:true,cast:[{k:'r4'},{k:'r5'}]}
  if(source==='f4'||source==='f7'||source==='p4')base.losses.push({k:'d9',kind:'erase'})
  if(['w3','w5','w9'].includes(source))base.arrivals=[{k:source==='w5'?'fighter':source==='w3'?'armor':'infantry'}]
+ if(source==='w9')base.arrivals.push({k:'artillery'})
+ if(source==='w1')base.arrivals.push({k:'infantry'})
  if(source==='f2')base.arrivals=[{k:'revolutionary'},{k:'revolutionary'}]
  if(['d4','d15','r8'].includes(source))base.mark={k:source==='r8'?'r4':'d9'}
+ if(target){
+   const who={k:target,id:51}
+   if(['d4','d15'].includes(source)&&!(source==='d15'&&!historic(who))||source==='r8'&&assassin(who)||source==='w1'&&troops.includes(target))base.mark=who
+   if(['p4','f4','f7','pope'].includes(source)||source==='d11'&&!historic(who))base.losses=[{...who,kind:'erase'}]
+   if(['d8','d13','f5','f9','r6','r7','r9'].includes(source)||['w3','w5','w9'].includes(source)&&troops.includes(target))base.moves=[who]
+   if(source==='r4'&&historic(who))base.arrivals=[who]
+ }
  return base
 }
 const times={
@@ -103,8 +107,8 @@ function paintChapter(c,p,m,t){
  if(k[0]==='x'){
    const n=Number(k[1])-1
    if(t<.63)cell(c,m.main,n)
-   else if(t<1.26)cell(c,m.main,3)
-   else cell(c,m.hush,t<1.69?3:t<2.31?0:2)
+   else if(t<1.69)exposure(c,m.sandglass,t,[.87,1.08,1.39])
+   else cell(c,m.hush,t<2.31?0:2)
    return
  }
  if(cuts.length&&t>=cuts[0].start){
@@ -123,7 +127,7 @@ function paintChapter(c,p,m,t){
  const end=cuts[0]?.start||(seal?2.63:3.36)
  const start=cuts.length?1.26:people.length>1?1.66:1.99
  if(seal&&t>=end)cell(c,m.accord,gain.k==='pam'?2:3)
- else if(people.length&&t>=start)feature(c,m,people[Math.min(people.length-1,Math.floor((t-start)*people.length/(end-start)))])
+ else if(people.length&&t>=start)portrait(c,m,people[Math.min(people.length-1,Math.floor((t-start)*people.length/(end-start)))].k)
  else{
    const beats=times[k]||[.58,1.19,1.89]
    const limit=cuts.length||people.length?start-.2:3.13
@@ -144,15 +148,19 @@ export function escortPlan({k}){
  if(['armor','artillery','fighter'].includes(k))return actionPlan('verdict',[{k}])
  const n=prisoners.indexOf(k)
  if(n<0)return null
- return {key:'escort',tile:n%4,targets:[],cuts:[],audio:'films/terror.mp4?v=6',
-  files:{person:'assets/'+k+'.webp',steps:root+'escort'+Math.floor(n/4)+'.webp'}}
+ return {key:'escort',tile:n%4,targets:[],cuts:[],audio:'films/terror.mp4?v=7',
+  files:{person:'assets/'+k+'.webp',stock:root+'stock'+Math.floor(n/4)+'.webp',pulley:root+'harvest.webp',blade:root+'blade.webp',steps:root+'escort'+Math.floor(n/4)+'.webp'}}
 }
 export function paintEscort(c,p,m,t){
  if(p.key==='verdict')return paintAction(c,p,m,t)
  c.clearRect(0,0,c.canvas.width,c.canvas.height)
- if(t>=1.65)return // the blade and cut to black are in the shared film
+
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
- if(t<.58)cover(c,m.person,-1,1.02,.51,.11)
- else cell(c,m.steps,p.tile)
+ if(t<.38)cover(c,m.person,-1,1.02,.51,.11)
+ else if(t<1.01)cell(c,m.steps,p.tile)
+ else if(t<1.69)cell(c,m.stock,p.tile)
+ else if(t<2.01)exposure(c,m.pulley,t,[1.77,1.85,1.93])
+ else if(t<2.28)cover(c,m.blade,-1)
+ else {c.fillStyle='#000';c.fillRect(0,0,1280,720)}
  c.restore()
 }

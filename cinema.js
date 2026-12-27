@@ -1,4 +1,5 @@
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=2'
+import {fieldScenes} from './battle.js?v=3'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=3'
 import {actionPlan,prepareArt,paintAction} from './action.js?v=4'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
@@ -44,7 +45,7 @@ function impacts(cuts){
    bus.connect(limit).connect(context.destination)
    const cues=cuts.map(({sample,at,gain})=>{
      if(!samples.has(sample)){
-       samples.set(sample,fetch(sample+"?v=2").then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
+       samples.set(sample,fetch(sample+"?v=3").then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
      }
      return {at,gain,sample}
    })
@@ -72,8 +73,9 @@ export function theater({muted,toggle,failed}){
  box.className='theater'
  box.setAttribute('aria-label','Cinematic')
  document.body.append(box)
- let done=null,frame,watch,trackFX
- function stop(notify=false){
+ let done=null,frame,watch,trackFX,pending=[]
+ function stop(notify=false,advance=false){
+   if(!advance)pending=[]
    if(!done)return
    const exit=done
    done=null
@@ -86,12 +88,19 @@ export function theater({muted,toggle,failed}){
    film.load()
    box.close()
    box.replaceChildren()
-   if(notify)exit()
+   if(advance&&pending.length){
+     const next=pending.shift()
+     play('battle',next.cast,exit,undefined,next.source,next,true)
+   }else if(notify)exit()
  }
  box.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
  let previewRight=false
- function play(key,cast=[],exit=()=>{},fromRight,source,scene){
-   stop()
+ function play(key,cast=[],exit=()=>{},fromRight,source,scene,continuation=false){
+   if(!continuation)stop()
+   if(!continuation&&scene?.kind==='battle'&&scene.exchanges.length){
+     pending=fieldScenes(scene)
+     scene=pending.shift()
+   }
    const action=actions.has(key),chapter=key==='story'||key==='battle'
    const escort=key==='terror'&&cast.length===1&&escortPlan(cast[0])
    if(action?!cast.length||cast.some(x=>!Object.hasOwn(C,x.k)):chapter?!chapterKeys.includes(source):!clips.has(key))return exit()
@@ -141,7 +150,7 @@ export function theater({muted,toggle,failed}){
    }
    box.classList.remove('blackout')
    box.showModal()
-   film.onended=()=>{if(active())stop(true)}
+   film.onended=()=>{if(active())stop(true,true)}
    film.onerror=fail
    function timeout(){if(active()){clearTimeout(watch);watch=setTimeout(fail,9500)}}
    film.ontimeupdate=timeout
@@ -157,9 +166,9 @@ export function theater({muted,toggle,failed}){
      track()
    }
    if(plan){
-     film.hidden=!escort
+     film.hidden=true
      volume.disabled=true
-     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v=2"
+     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v=3"
      Promise.all(Object.entries(plan.files).map(async([name,path])=>{
        images[name]=await loadPainting(path)
      })).then(()=>{
@@ -169,7 +178,7 @@ export function theater({muted,toggle,failed}){
        start()
      }).catch(fail)
    }else{
-     film.src='films/'+key+'.mp4?v=6'
+     film.src='films/'+key+'.mp4?v=7'
      start()
    }
  }

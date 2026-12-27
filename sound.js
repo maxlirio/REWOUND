@@ -8,9 +8,12 @@ export function mixer(silent){
      if(!context){
        context=new AudioContext()
        bus=context.createGain()
-       bus.connect(context.destination)
+       const limiter=context.createDynamicsCompressor()
+       limiter.threshold.value=-9;limiter.knee.value=6;limiter.ratio.value=6
+       limiter.attack.value=.003;limiter.release.value=.09
+       bus.connect(limiter).connect(context.destination)
        for(const name of keys){
-         samples.set(name,fetch('audio/'+name+'.mp3').then(r=>r.arrayBuffer())
+         samples.set(name,fetch('audio/'+name+'.mp3?v=2').then(r=>r.arrayBuffer())
            .then(bytes=>context.decodeAudioData(bytes)).catch(()=>null))
        }
      }
@@ -36,5 +39,5 @@ export function mixer(silent){
      if(cue[kind])play(cue[kind],.47/Math.sqrt(j+1),(j&&list[0].kind==='secure'?.79:0)+j*.22+(kind==='secure'?.27:0))
    })
  }
- return {play,effects,update(){if(bus)bus.gain.value=silent()?0:1}}
+ return {play,effects,update(muted){if(bus)bus.gain.setTargetAtTime(muted?0:1,context.currentTime,.01)}}
 }

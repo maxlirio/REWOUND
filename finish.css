@@ -112,3 +112,10 @@ dialog.gallery{width:min(96vw,76rem);max-height:92svh;scrollbar-width:thin;scrol
  .home .topbar .tools button{width:2.1rem;height:2.1rem}
 }
 
+
+.filmsettings{margin:0 .1rem 1.4rem;padding:.15rem 0 .8rem;border-bottom:1px solid var(--edge)}
+.filmsettings summary{cursor:pointer;color:var(--gold);font:1rem Sans}
+.filmsettings>div{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:.72rem;margin-top:.65rem}
+.filmsettings label{min-width:0;font:.85rem Sans;color:#b1c7cc}
+.filmsettings select{display:block;width:100%;margin:.35rem 0 0;border:1px solid var(--edge);border-radius:2px;padding:.65rem;background:#0b181e;font:.98rem Sans;color:#eed7b3}
+@media(max-width:680px){.filmsettings>div{grid-template-columns:1fr 1fr}.filmsettings label:last-child{grid-column:1/-1}}

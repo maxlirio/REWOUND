@@ -1,6 +1,7 @@
-import {chapterKeys} from './story.js?v=2'
-import {theater,finale} from './cinema.js?v=6'
-import {mixer} from './sound.js?v=3'
+import {chapterKeys,preview as previewScene,battlefields} from './story.js?v=3'
+import {matchups,encounter} from './battle.js?v=3'
+import {theater,finale} from './cinema.js?v=7'
+import {mixer} from './sound.js?v=4'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=13';
@@ -41,7 +42,7 @@ const sound=(done=false)=>mix.play(done?'deal':'tap',done?.25:.38)
 function toggleSound(){
  muted=!muted
  prefs.set('rwMute',String(+muted))
- mix.update()
+ mix.update(muted)
  for(const b of document.querySelectorAll('[data-a="sound"]')){
    b.innerHTML=icon(muted?'mute':'sound')
    b.title=muted?'Enable sounds':'Mute sounds'
@@ -191,7 +192,12 @@ function scheduleQueue(){
  if(me||!atStep()||paused||!practice&&status!=='Connected')return
  const serial=view.serial,id=roundId
  queueTimer=setTimeout(()=>{
-   if(id===roundId&&!paused)pace('next',serial)
+   function resume(){
+     if(id!==roundId||view?.serial!==serial||paused)return
+     if(cinema.playing){queueTimer=setTimeout(resume,160);return}
+     pace('next',serial)
+   }
+   resume()
  },delayFor(view.resolution)+(view.scene?4000:0))
 }
 function pace(action,serial){
@@ -620,17 +626,21 @@ const examples={
  terror:['f8','Reign of Terror','f3']
 }
 function previewFilm(k){
- if(chapterKeys.includes(k))return cinema.play('story',[],undefined,undefined,k)
  const target=$('#preview-unit')?.value
+ if(battlefields.includes(k)){
+   const scene=encounter(k,$('#flag-side').value,$('#attrition').value)
+   return cinema.play('battle',scene.cast,undefined,undefined,k,scene)
+ }
+ if(chapterKeys.includes(k))return cinema.play('story',[],undefined,undefined,k,previewScene(k,target))
  let actors=(examples[k]||[]).slice(2)
  if(target&&['assassin','lance','command','terror','bomb','verdict'].includes(k)){
    if(k==='terror'&&(cmd({k:target})||target==='f7')){
      toast('Commanders and Robespierre are exempt from this purge.')
      return
    }
-   actors=[target,...actors.slice(1).filter(x=>x!==target)]
+   actors=[target]
  }
- cinema.play(['shot','wreck'].includes(k)?'assassin':k,actors.map(k=>({k})),undefined,undefined,k==='command'?'c2':undefined)
+ cinema.play(['shot','wreck'].includes(k)?'assassin':k,actors.map(k=>({k})),undefined,undefined,k==='command'?$('#film-chief').value:undefined)
 }
 function gallery(){
  const cards=keys=>'<div class="reels">'+keys.map(k=>{
@@ -646,8 +656,13 @@ function gallery(){
    }),['Endings',[...chiefs,'rA','rB','pA','pB','wA','wB']]
  ]
  const options=Object.keys(C).filter(k=>unit({k})).sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')
+ const extras='<details class="filmsettings"><summary>Cast &amp; battlefield options</summary><div>'+
+   '<label>Commander<select id="film-chief">'+chiefs.map(k=>'<option value="'+k+'" '+(k==='c2'?'selected':'')+'>'+esc(C[k].n)+'</option>').join('')+'</select></label>'+
+   '<label>Capture flag<select id="flag-side"><option>Allies</option><option>Axis</option></select></label>'+
+   '<label>Before capture<select id="attrition"><option value="">Flag only</option>'+matchups.map(([a,b])=>'<option value="'+a+'-'+b+'">'+C[a].n+' → '+C[b].n+(a==='artillery'?' · Barrage':'')+'</option>').join('')+'</select></label>'+
+   '</div></details>'
  const controls='<div class="reeltools"><input type="search" id="search-film" aria-label="Search films" placeholder="Find a card or film"><select id="film-group" aria-label="Filter by chapter"><option value="">All chapters</option>'+groups.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select><select aria-label="Target" id="preview-unit"><option value="">Original cast</option>'+options+'</select></div>'
- dialog(title('Cinema','The archive')+controls+'<div class="screenings">'+groups.map(([name,keys])=>'<section>'+tag(name)+cards(keys)+'</section>').join('')+'<p hidden>No matching films.</p></div>','gallery')
+ dialog(title('Cinema','The archive')+controls+extras+'<div class="screenings">'+groups.map(([name,keys])=>'<section>'+tag(name)+cards(keys)+'</section>').join('')+'<p hidden>No matching films.</p></div>','gallery')
  const search=$('#search-film'),group=$('#film-group')
  function apply(){
    const q=search.value.trim().toLowerCase()

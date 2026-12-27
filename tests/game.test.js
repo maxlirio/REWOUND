@@ -637,3 +637,69 @@ test('Each unit has a distinct painted reaction, and the Lance always leaves it 
  assert.equal(steps.size,30)
  for(const k of ['r4','r5','r7','r9'])assert.ok(existsSync(storyPlan({...preview(k),condemned:true}).files.sentence))
 })
+
+test('Each site has its own flag for both sides and no combat plays without a choice',async()=>{
+ const {battlefields,preview,storyPlan}=await import('../story.js')
+ const {encounter,fieldScenes}=await import('../battle.js')
+ const sheets=new Set()
+ for(const site of battlefields){
+   assert.equal(preview(site).exchanges.length,0)
+   for(const faction of ['Axis','Allies']){
+     const scene=encounter(site,faction)
+     scene.i=faction==='Axis'?1:0
+     const phases=fieldScenes(scene)
+     assert.equal(phases.length,1)
+     const p=storyPlan(phases[0])
+     assert.deepEqual(Object.keys(p.files),['flag'])
+     assert.equal(p.beats.length+p.cuts.length,0)
+     assert.match(p.banner,faction==='Axis'?/^crimson/:/^standard/)
+     assert.ok(existsSync(p.files.flag))
+     sheets.add(p.files.flag)
+   }
+ }
+ assert.equal(sheets.size,10)
+})
+test('Each printed match plays one exchange. Repeated copies are never collapsed',async()=>{
+ const {matchups,troops,encounter,fieldScenes,battlePlan}=await import('../battle.js')
+ assert.equal(new Set(matchups.map(x=>x.join('/'))).size,31)
+ for(const a of troops)for(const b of troops){
+   const args=['w4','Axis',a+'-'+b]
+   if(cards[a].p<cards[b].p){assert.throws(()=>encounter(...args));continue}
+   const s=encounter(...args),[beat,banner]=fieldScenes(s).map(battlePlan)
+   assert.ok(!beat.files.flag)
+   assert.equal(beat.beats.length,1)
+   assert.equal(beat.losses.size,a==='artillery'?1:2)
+   assert.equal(beat.beats[0].a.k,a)
+   assert.equal(beat.beats[0].b.k,b)
+   assert.equal(banner.beats.length,0)
+   for(const file of [...Object.values(beat.files),...beat.cuts.map(x=>x.sample),beat.audio,banner.audio])assert.ok(existsSync(file),file)
+ }
+ const s=encounter('w10','Allies','infantry-infantry')
+ s.cast.push({k:'infantry',id:3,i:0},{k:'infantry',id:4,i:1})
+ s.exchanges.push({attacker:3,defender:4,mutual:true})
+ const phases=fieldScenes(s).map(battlePlan)
+ assert.deepEqual(phases.map(x=>[...x.losses.keys()]),[[2,1],[4,3],[]])
+})
+test('Thirty distinct prisoners have costumes on both steps and scaffold. Footage goes black before the impact',async()=>{
+ const {escortPlan,paintEscort}=await import('../story.js')
+ const sheets=new Set()
+ for(const k of Object.keys(cards).filter(k=>unit({k}))){
+   const plan=escortPlan({k})
+   if(plan?.key!=='escort')continue
+   const {stock,steps}=plan.files
+   assert.equal(stock.replace('stock','escort'),steps)
+   sheets.add(stock+'#'+plan.tile)
+   const frame=t=>{
+     let output
+     const c={canvas:{width:1280,height:720},save(){},scale(){},restore(){},clearRect(){},fillRect(){output=this.fillStyle},drawImage(img){output=img}}
+     paintEscort(c,plan,plan.files,t)
+     return output
+   }
+   assert.equal(frame(.67),steps)
+   assert.equal(frame(1.3),stock)
+   assert.equal(frame(1.81),plan.files.pulley)
+   assert.equal(frame(2.11),plan.files.blade)
+   assert.equal(frame(2.29),'#000')
+ }
+ assert.equal(sheets.size,30)
+})
