@@ -9,7 +9,7 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   img.src=/run-(d2|d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
+   img.src=path.endsWith("/run-d2.webp")?path+"?v=4":/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=2'
