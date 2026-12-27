@@ -1,9 +1,9 @@
 // Deterministic catalogue for offline screenings and coverage tests.
 // Each panel is one full-speed run of a production plan. No in-game RNG.
 import {cards as C} from './cards.js'
-import {pool,chiefs,unit,assassin,historic,eras} from './engine.js'
+import {pool,chiefs,assassin,historic,eras} from './engine.js'
 import {actionPlan,reactionCells} from './action.js'
-import {battlefields,storyPlan,escortPlan,preview} from './story.js'
+import {battlefields,storyPlan,escortPlan,preview,canTarget} from './story.js'
 import {matchups,troops,fieldScenes,encounter,battlePlan} from './battle.js'
 export const roster=Object.keys(reactionCells)
 const n=k=>C[k].n, entry=(k,id=1)=>({k,id})
@@ -44,15 +44,29 @@ export function review(){
    const effect={d7:action('assassin',['d13']),d10:action('bomb',['d11','revolutionary','d2']),d14:action('lance',['d12'])}[k]
    insert(k[0]==='d'?'Revisionists':'Rewinds',n(k),[seat('',effect||story(k),[k])])
  }
+ // Compare the same shared characters in each campaign. The four
+ // cameras carry the local architecture through the effect.
+ const common=(title,ids,build)=>insert('Across the four scenarios',title,Object.keys(main).map((mode,i)=>seat(main[mode],build(mode,i%2),ids)))
+ for(const source of ['d4','d8','d11','d13']){
+   common(n(source)+'  /  '+n('d6'),[source,'d6'],(mode,i)=>{
+     const s=preview(source,'d6')
+     for(const actor of [s.mark,...s.losses,...s.moves])if(actor)actor.i=i
+     return storyPlan({...s,mode})
+   })
+ }
+ for(const [name,k] of [['assassin','d7'],['lance','d14'],['bomb','d10'],['release','d6'],['aftermath','d9'],...chiefs.map(k=>['command',k])]){
+   const t=name==='aftermath'?'d9':'d6'
+   const title=name==='aftermath'?'Hired Muscle':name==='release'?'Voluntary erasure':n(k)
+   common(title+'  /  '+n(t),[k,t],(mode,i)=>actionPlan(name,[{k:t,id:3,i}],false,k,{mode}))
+ }
  // The chronological overview is followed by interchangeable effects.
  const units=(section,title,choices,fn)=>insert(section,title,choices.map(k=>seat(n(k),fn(k),[k])))
  const humans=roster.filter(k=>escortPlan({k})?.key==='escort')
  units('Reign of Terror','The scaffold',humans,k=>escortPlan({k}))
- units('Reign of Terror','Equipment destroyed',['armor','artillery','fighter'],k=>escortPlan({k}))
  // Give a shared audio track only to like outcomes.
  const batches=[roster.filter(k=>!troops.includes(k)&&k!=='revolutionary'),['infantry','revolutionary','engineer','paratrooper'],['armor','artillery','fighter']]
  const run=(section,title,kind,flip=false,chief)=>{
-   for(const keys of kind==='lance'?[roster]:batches)units(section,title,keys,k=>action(kind,[k],flip,chief))
+   for(const keys of kind==='lance'?[roster]:batches)units(section,title,keys.filter(k=>canTarget(kind,k,chief)),k=>action(kind,[k],flip,chief))
  }
  run('Reign of Terror','Initiative tie','verdict')
  run('Assassin','Fire from the left','assassin')
@@ -64,33 +78,60 @@ export function review(){
  for(const [kind,keys] of [['bomb',['d1','f3','revolutionary','d9']],['bomb',['infantry','engineer','fighter','armor']],['bomb',['d13','c5','d11']],['verdict',['d2','revolutionary','f6']],['verdict',['d6','d9']]]){
    insert('Groups',kind==='bomb'?'Time Bomb':'Reign of Terror · Initiative tie',[seat(keys.map(n).join('  /  '),action(kind,keys),keys)])
  }
- // Exercise the neutral exposure for every substitution and both rescue branches.
- for(const k of ['d4','d8','d11','d13','d15','f4','f5','f7','f9','r4','r6','r7','r8','r9','p4','pope']){
-   const allowed=t=>k==='r8'?assassin({k:t}):k==='r4'||k==='d15'?historic({k:t}):k==='d11'?!historic({k:t}):true
-   const choices=roster.filter(allowed)
+ // These use the same targets as the gallery. Keep distinct decisions,
+ // including the second unit moved by a recruited or copied ability.
+ for(const k of ['d4','d8','d11','d13','d15','f4','f5','f9','r4','r6','r7','r8','r9','p4','pope']){
    const section=k[0]==='d'?'Revisionist choices':main[k[0]]+' · choices'
-   for(const batch of ['d11','p4','f4','f7','pope'].includes(k)?batches:[choices]){
-     units(section,n(k),batch.filter(allowed),t=>storyPlan(preview(k,t)))
+   for(const batch of k==='f4'?batches:[roster]){
+     units(section,n(k),batch.filter(t=>canTarget(k,t)),t=>storyPlan(preview(k,t)))
    }
  }
- for(const k of ['w1','w3','w5','w9'])units('World War II · movements',n(k),troops,t=>storyPlan(preview(k,t)))
- const core=roster.filter(k=>!historic({k}))
- const french=[...core,'revolutionary','f3','f6','f9']
- const reformation=[...core,'luther','pope','p1','p3','p5','p9']
+ for(const k of ['w1','w3','w5','w7','w9'])units('World War II · movements',n(k),troops,t=>storyPlan(preview(k,t)))
+ insert('World War II · movements',n('w1'),troops.map(k=>{
+   const s=preview('w1',k)
+   s.losses=[{...s.mark,kind:'purge'}]
+   return seat(n(k)+' · purge',storyPlan(s),[k])
+ }))
+ const self=k=>({k,id:50,i:0,from:2,to:3,via:'d13'})
+ insert('Revisionist choices',n('d13'),[seat('Moves himself',story('d13',{moves:[self('d13')]}),['d13'])])
+ units('Revisionist choices',n('d18'),roster.filter(t=>canTarget('d18',t)&&t!=='d7'),t=>storyPlan(preview('d18',t)))
+ // Echo copying Assassin uses the normal Assassin film and both directions
+ // above. A copied Whisperer can select Echo, the original, or a third unit.
+ units('Echo · Whisperer','Move a unit',roster,t=>story('d18',{moves:preview('d13',t).moves.map(m=>({...m,id:52}))}))
+ insert('Echo · Whisperer','Move a unit',['d13','d18'].map(k=>seat(n(k)+' (friendly)',story('d18',{moves:[{...self(k),id:k==='d13'?51:50}]}),['d18','d13',k])))
+ for(const via of ['r7','r9']){
+   const options=roster.filter(t=>canTarget(via,t)&&t!=='r4')
+   units('Rome · Recruitment',n('r4')+'  /  '+n(via),options,t=>{
+     const scene=preview('r4',via)
+     scene.moves=[{k:t,id:52,i:via==='r7'?0:1,from:via==='r7'?0:1,to:via==='r7'?1:0,via}]
+     return storyPlan(scene)
+   })
+ }
+ const french=roster.filter(t=>canTarget('f7',t))
+ const reformation=roster.filter(t=>canTarget('p4',t))
  for(const token of ['pam','bull']){
    for(const k of ['p1','p2','p3','p4','p6','p7','p10','pope']){
      const title=k==='p4'?'Diet of Worms · reprieve':n(k)
      units('Reformation · '+n(token),title,k==='p4'?reformation:[token],t=>story(k,{mark:k==='p4'?entry(t):null,losses:[],changes:[{k:token,amount:1}]}))
    }
  }
- for(const [k,protector,saved]of [['f4','f3',french],['p4','p5',reformation],['pope','p5',reformation]]){
-   units('Protection',n(protector)+' · '+n(k),saved.filter(t=>t!==protector),t=>story(k,{protected:entry(t),losses:protector==='f3'?[entry('f3',2)]:[]}))
+ for(const [k,protector]of [['f4','f3'],['f10','f3'],['p4','p5'],['pope','p5']]){
+   const saved=roster.filter(t=>canTarget(k,t)&&t!==protector)
+   units('Protection',n(protector)+' · '+n(k),saved,t=>{
+     const scene=preview(k,t)
+     scene.protected=scene.losses[0]
+     scene.losses=protector==='f3'?[entry('f3',2)]:[]
+     if(protector==='p5')scene.moves=[{...scene.protected,from:scene.e,to:scene.e-1,via:'p5'}]
+     return storyPlan(scene)
+   })
  }
  for(const own of french){
+   // Both players may field the same Revisionist. There is just one of
+   // each historical person and one of each commander across the table.
    const options=french.filter(t=>!(t===own&&own!=='revolutionary'&&(historic({k:own})||chiefs.includes(own))))
-   units('Robespierre · Denounce',n(own)+'  /  opposing unit',options,t=>story('f7',{losses:people([own,t])}))
+   units('Robespierre · Denounce',n(own)+'  /  opposing unit',options,t=>story('f7',{losses:[own,t].map((k,i)=>({k,i,id:i+1,kind:k==='revolutionary'?'purge':'erase'}))}))
  }
- units('Rome · Hail Caesar','The conspiracy uncovered',conspirators,k=>story(k,{condemned:true}))
+ units('Rome · Hail Caesar','The conspiracy uncovered',conspirators,k=>story(k,{condemned:true,moves:[],arrivals:[]}))
  insert('Rome · The Senate','Caesar escapes',[seat('The plot fails',story('r10',{assassinated:false,cast:[]}))])
  insert('Rome · The Senate','The Ides of March',groups(conspirators,2,4).map(g=>seat(g.map(n).join('  /  '),story('r10',{assassinated:true,cast:people(g)}),g)))
  // At default power the archive has a finite directed match list. The engine

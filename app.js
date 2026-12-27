@@ -1,10 +1,10 @@
-import {chapterKeys,preview as previewScene,battlefields} from './story.js?v=5'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=6'
 import {matchups,encounter} from './battle.js?v=4'
-import {theater,finale} from './cinema.js?v=10'
+import {theater,finale} from './cinema.js?v=11'
 import {mixer} from './sound.js?v=5'
 
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=13';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=14';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -477,7 +477,7 @@ function refresh(v){
    const queue=$('.timeline').children[e]?.querySelector('.queue')
    const timer=$('.queue-time')
    if(timer)timer.style.animationPlayState='paused'
-   cinema.playQueue(v.scene,queue,()=>{
+   cinema.playQueue({...v.scene,mode:v.mode},queue,()=>{
      if(timer)timer.style.animationPlayState=''
    })
    if(cinema.inline){
@@ -747,21 +747,30 @@ const examples={
  terror:['f8','Reign of Terror','f3']
 }
 function previewFilm(k){
- const target=$('#preview-unit')?.value
+ const target=$('#preview-unit')?.value,chief=$('#film-chief')?.value
+ if(target&&!canTarget(k,target,chief))return
+ const setting=$('#film-setting')?.value
+ // Only shared effects have a choice of setting. The historical cast
+ // always takes precedence, including when it is part of the default cast.
+ const mode=setting&&(!target||inScenario(setting,target))?setting:undefined
+ const side=$('#film-seat')?.value
+ const dress=a=>a.k.startsWith('d')&&side?{...a,i:Number(side)}:a
  if(battlefields.includes(k)){
    const scene=encounter(k,$('#flag-side').value,$('#attrition').value)
    return cinema.play('battle',scene.cast,undefined,undefined,k,scene)
  }
- if(chapterKeys.includes(k))return cinema.play('story',[],undefined,undefined,k,previewScene(k,target))
- let actors=(examples[k]||[]).slice(2)
- if(target&&['assassin','lance','command','terror','bomb','verdict'].includes(k)){
-   if(k==='terror'&&(cmd({k:target})||target==='f7')){
-     toast('Commanders and Robespierre are exempt from this purge.')
-     return
+ if(chapterKeys.includes(k)){
+   const scene=previewScene(k,target)
+   if(k.startsWith('d')){
+     if(mode&&[scene.mark,...scene.moves,...scene.cast,...scene.losses].filter(Boolean).every(x=>inScenario(mode,x.k)))scene.mode=mode
+     if(scene.mark)scene.mark=dress(scene.mark)
+     for(const key of ['moves','cast','losses'])scene[key]=scene[key].map(dress)
    }
-   actors=[target]
+   return cinema.play(scene.kind,scene.cast,undefined,undefined,k,scene)
  }
- cinema.play(['shot','wreck'].includes(k)?'assassin':k,actors.map(k=>({k})),undefined,undefined,k==='command'?$('#film-chief').value:undefined)
+ const actors=target?[target]:(examples[k]||[]).slice(2)
+ const settingFits=mode&&['assassin','bomb','command','lance'].includes(k)&&actors.every(a=>inScenario(mode,a))
+ cinema.play(['shot','wreck'].includes(k)?'assassin':k,actors.map(k=>dress({k})),undefined,undefined,k==='command'?chief:undefined,settingFits?{mode}:undefined)
 }
 function gallery(){
  const cards=keys=>'<div class="reels">'+keys.map(k=>{
@@ -778,29 +787,37 @@ function gallery(){
  ]
  const options=Object.keys(C).filter(k=>unit({k})).sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')
  const extras='<details class="filmsettings"><summary>Cast &amp; battlefield options</summary><div>'+
+   '<label>Shared effects<select id="film-setting"><option value="">Match the cast</option>'+Object.entries(S).map(([key,[name]])=>'<option value="'+key+'">'+esc(name)+'</option>').join('')+'</select></label>'+
+   '<label>Revisionist target<select id="film-seat"><option value="">Original colors</option><option value="0">Blue</option><option value="1">Red</option></select></label>'+
    '<label>Commander<select id="film-chief">'+chiefs.map(k=>'<option value="'+k+'" '+(k==='c2'?'selected':'')+'>'+esc(C[k].n)+'</option>').join('')+'</select></label>'+
    '<label>Capture flag<select id="flag-side"><option>Allies</option><option>Axis</option></select></label>'+
    '<label>Before capture<select id="attrition"><option value="">Flag only</option>'+matchups.map(([a,b])=>'<option value="'+a+'-'+b+'">'+C[a].n+' → '+C[b].n+(a==='artillery'?' · Barrage':'')+'</option>').join('')+'</select></label>'+
    '</div></details>'
  const controls='<div class="reeltools"><input type="search" id="search-film" aria-label="Search films" placeholder="Find a card or film"><select id="film-group" aria-label="Filter by chapter"><option value="">All chapters</option>'+groups.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select><select aria-label="Target" id="preview-unit"><option value="">Original cast</option>'+options+'</select></div>'
  dialog(title('Cinema','The archive')+controls+extras+'<div class="screenings">'+groups.map(([name,keys])=>'<section>'+tag(name)+cards(keys)+'</section>').join('')+'<p hidden>No matching films.</p></div>','gallery')
- const search=$('#search-film'),group=$('#film-group')
+ const search=$('#search-film'),group=$('#film-group'),target=$('#preview-unit'),chief=$('#film-chief')
  function apply(){
+   const setting=$('#film-setting'),seat=$('#film-seat')
+   for(const o of setting.options)o.disabled=!!(o.value&&target.value&&!inScenario(o.value,target.value))
+   if(setting.selectedOptions[0]?.disabled)setting.value=''
+   seat.disabled=!!target.value&&!target.value.startsWith('d')
    const q=search.value.trim().toLowerCase()
    let visible=0
    dlg.querySelectorAll('.screenings section').forEach((section,j)=>{
      let n=0
      for(const b of section.querySelectorAll('button')){
-        b.hidden=!b.textContent.toLowerCase().includes(q)
+        b.hidden=!b.textContent.toLowerCase().includes(q)||!!target.value&&!canTarget(b.dataset.a.slice(5),target.value,chief.value)
         if(!b.hidden)n++
      }
      section.hidden=!!(group.value&&Number(group.value)!==j)||n===0
      if(!section.hidden)visible++
    })
-   $('.screenings p').hidden=!!visible
+   const empty=$('.screenings p')
+   empty.hidden=!!visible
+   empty.textContent=target.value?'No matching films for '+C[target.value].n+'. Choose Original cast to show all targets.':'No matching films.'
    dlg.scrollTop=0
  }
- search.oninput=group.onchange=apply
+ search.oninput=group.onchange=target.onchange=chief.onchange=apply
 }
 function result(){
  const v=view,clip=finale(v)
@@ -1129,4 +1146,3 @@ function particles(){
 window.advanceTime=particles
 window.addEventListener('resize',particles)
 home();const linkCode=new URLSearchParams(location.search).get('room');if(linkCode&&/^[A-Z2-9]{6}$/.test(linkCode))joinForm(linkCode);
-

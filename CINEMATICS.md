@@ -1,51 +1,57 @@
 # REWOUND cinematic coverage
 
-Each row points to one character or vehicle. **Series** is the number used by the three matching paintings in films/story, followed by the zero-based cell in reading order. For example, series 2 / 0 uses still2.webp, shock2.webp and fracture2.webp, all in the upper left. The card illustration is assets/ID.webp. Each scaffold entry uses the same cell of both escort and stock.
+Use the public card ID to match the card painting in `assets/ID.webp` to the movement and fracture paintings in `films/cast/act-ID.webp` and `films/cast/glass-ID.webp`. A scaffold number names the corresponding escort and stock sheet, followed by its zero-based cell. A dash means that the unit cannot be sent to the scaffold.
 
-| ID | Unit | Series | Erasure, Assassin and Time Bomb | Time Lance | Reign of Terror purge |
-| --- | --- | --- | --- | --- | --- |
-| d1 | Courier | 0 / 0 | Painted fracture | Fracture and return | 0 / 0 |
-| d2 | Stalker | 0 / 1 | Painted fracture | Fracture and return | 0 / 1 |
-| d5 | Concealer | 0 / 2 | Painted fracture | Fracture and return | 0 / 2 |
-| d6 | Informant | 0 / 3 | Painted fracture | Fracture and return | 0 / 3 |
-| d7 | Assassin | 1 / 0 | Painted fracture | Fracture and return | 1 / 0 |
-| d9 | Brute | 1 / 1 | Painted fracture | Fracture and return | 1 / 1 |
-| c1 | Mara Vale | 7 / 0 | Painted fracture | Fracture and return | Exempt |
-| c2 | Idris Okoro | 7 / 1 | Painted fracture | Fracture and return | Exempt |
-| c3 | Lin Ren | 7 / 2 | Painted fracture | Fracture and return | Exempt |
-| c4 | Soren Voss | 7 / 3 | Painted fracture | Fracture and return | Exempt |
-| c5 | Noor Azad | 8 / 0 | Painted fracture | Fracture and return | Exempt |
-| c6 | Silas Grey | 8 / 1 | Painted fracture | Fracture and return | Exempt |
-| f3 | Lafayette | 3 / 0 | Painted fracture | Fracture and return | 3 / 0 |
-| f6 | Olympe de Gouges | 3 / 1 | Painted fracture | Fracture and return | 3 / 1 |
-| f7 | Robespierre | 6 / 3 | Painted fracture | Fracture and return | Exempt |
-| f9 | Napoleon Bonaparte | 3 / 2 | Painted fracture | Fracture and return | 3 / 2 |
-| revolutionary | Revolutionary | 9 / 3 | Hit and fall | Fracture and return | 3 / 3 |
-| r1 | Mark Antony | 4 / 0 | Painted fracture | Fracture and return | 4 / 0 |
-| r4 | Gaius Cassius | 4 / 1 | Painted fracture | Fracture and return | 4 / 1 |
-| r5 | Marcus Brutus | 4 / 2 | Painted fracture | Fracture and return | 4 / 2 |
-| r7 | Decimus Brutus | 4 / 3 | Painted fracture | Fracture and return | 4 / 3 |
-| r9 | Gaius Trebonius | 5 / 0 | Painted fracture | Fracture and return | 5 / 0 |
-| infantry | Infantry | 9 / 0 | Hit and fall | Fracture and return | 6 / 3 |
-| armor | Armor | 10 / 0 | Impact and wreck | Fracture and return | Wreck in preview |
-| fighter | Fighter | 10 / 2 | Impact and wreck | Fracture and return | Wreck in preview |
-| artillery | Artillery | 10 / 1 | Impact and wreck | Fracture and return | Wreck in preview |
-| paratrooper | Paratrooper | 9 / 2 | Hit and fall | Fracture and return | 7 / 0 |
-| engineer | Engineer | 9 / 1 | Hit and fall | Fracture and return | 7 / 1 |
-| d11 | Pruner | 1 / 2 | Painted fracture | Fracture and return | 1 / 2 |
-| d12 | Channeler | 1 / 3 | Painted fracture | Fracture and return | 1 / 3 |
-| d13 | Whisperer | 2 / 0 | Painted fracture | Fracture and return | 2 / 0 |
-| d15 | Manipulator | 2 / 1 | Painted fracture | Fracture and return | 2 / 1 |
-| d18 | Echo | 2 / 2 | Painted fracture | Fracture and return | 2 / 2 |
-| d20 | Iconoclast | 2 / 3 | Painted fracture | Fracture and return | 2 / 3 |
-| luther | Martin Luther | 6 / 1 | Painted fracture | Fracture and return | 6 / 1 |
-| pope | Pope Leo X | 6 / 2 | Painted fracture | Fracture and return | 6 / 2 |
-| p5 | Frederick the Wise | 5 / 3 | Painted fracture | Fracture and return | 5 / 3 |
-| p9 | Charles V | 6 / 0 | Painted fracture | Fracture and return | 6 / 0 |
-| p1 | John Huss | 5 / 1 | Painted fracture | Fracture and return | 5 / 1 |
-| p3 | Philipp Melanchthon | 5 / 2 | Painted fracture | Fracture and return | 5 / 2 |
+| ID | Unit | Erasure, Assassin and Time Bomb | Time Lance | Reign of Terror purge |
+| --- | --- | --- | --- | --- |
+| d1 | Courier | Painted fracture | Fracture and return | 0 / 0 |
+| d2 | Stalker | Painted fracture | Fracture and return | 0 / 1 |
+| d5 | Concealer | Painted fracture | Fracture and return | 0 / 2 |
+| d6 | Informant | Painted fracture | Fracture and return | 0 / 3 |
+| d7 | Assassin | Painted fracture | Fracture and return | 1 / 0 |
+| d9 | Brute | Painted fracture | Fracture and return | 1 / 1 |
+| d11 | Pruner | Painted fracture | Fracture and return | 1 / 2 |
+| d12 | Channeler | Painted fracture | Fracture and return | 1 / 3 |
+| d13 | Whisperer | Painted fracture | Fracture and return | 2 / 0 |
+| d15 | Manipulator | Painted fracture | Fracture and return | 2 / 1 |
+| d18 | Echo | Painted fracture | Fracture and return | 2 / 2 |
+| d20 | Iconoclast | Painted fracture | Fracture and return | 2 / 3 |
+| f3 | Lafayette | Painted fracture | Fracture and return | 3 / 0 |
+| f6 | Olympe de Gouges | Painted fracture | Fracture and return | 3 / 1 |
+| f9 | Napoleon Bonaparte | Painted fracture | Fracture and return | 3 / 2 |
+| f7 | Robespierre | Painted fracture | Fracture and return | — |
+| r1 | Mark Antony | Painted fracture | Fracture and return | — |
+| r4 | Gaius Cassius | Painted fracture | Fracture and return | — |
+| r5 | Marcus Brutus | Painted fracture | Fracture and return | — |
+| r7 | Decimus Brutus | Painted fracture | Fracture and return | — |
+| r9 | Gaius Trebonius | Painted fracture | Fracture and return | — |
+| p1 | John Huss | Painted fracture | Fracture and return | — |
+| p3 | Philipp Melanchthon | Painted fracture | Fracture and return | — |
+| p5 | Frederick the Wise | Painted fracture | Fracture and return | — |
+| p9 | Charles V | Painted fracture | Fracture and return | — |
+| luther | Martin Luther | Painted fracture | Fracture and return | — |
+| pope | Pope Leo X | Painted fracture | Fracture and return | — |
+| c1 | Mara Vale | Painted fracture | Fracture and return | — |
+| c2 | Idris Okoro | Painted fracture | Fracture and return | — |
+| c3 | Lin Ren | Painted fracture | Fracture and return | — |
+| c4 | Soren Voss | Painted fracture | Fracture and return | — |
+| c5 | Noor Azad | Painted fracture | Fracture and return | — |
+| c6 | Silas Grey | Painted fracture | Fracture and return | — |
+| infantry | Infantry | Physical hit | Fracture and return | — |
+| engineer | Engineer | Physical hit | Fracture and return | — |
+| paratrooper | Paratrooper | Physical hit | Fracture and return | — |
+| revolutionary | Revolutionary | Physical hit | Fracture and return | 3 / 3 |
+| armor | Armor | Wreck | Fracture and return | — |
+| artillery | Artillery | Wreck | Fracture and return | — |
+| fighter | Fighter | Wreck | Fracture and return | — |
 
-The Assassin alternates the entire shot and stereo perspective. A Lance shows the same rupture, followed by the intact unit in its new Queue. On an Initiative tie, Reign of Terror follows the usual erasure and token rules for the actual victims. The archive can show cross-scenario art even where a match cannot combine those cards.
+Only French Revolution participants can appear in Reign of Terror. On an Initiative tie, show the actual erasures, including Commanders or Robespierre when applicable. The Assassin alternates the whole shot and stereo perspective. Time Lance returns its target to the Queue intact.
+
+## Place and identity
+
+The match supplies the scenario, controller and public card IDs. [cast.js](cast.js) selects the location. Historical cards and tokens retain their clothing, uniforms and equipment. A Revisionist can have two copies in play, differentiated by blue or red fabric. An action may cut from an office to the street outside. Match the period, light and architecture across the cut. Keep the ground and buildings still during an impact.
+
+In the archive, select a target to narrow the available films. Open **Cast & battlefield options** to change the setting for shared effects, the Revisionist target color, the Commander or a battlefield exchange. The original historical cast takes precedence over a conflicting location.
 
 ## Historical chapters
 
@@ -84,10 +90,10 @@ The archive has 31 directed matchups at printed Power. The rules allow equal or 
 
 A full-length action sheet holds 16 consecutive paintings. The game samples the media clock in [cels.js](cels.js) at five frames per second and draws only when the exposure changes. The review uses the same painters. Film times come from the media, so holding the last pose does not delay the next turn.
 
-The run-move sheets pair two units from each row of the table’s series. The upper two rows contain the first unit’s stride and the lower two contain the second. The scene plan selects by the public card ID. A neutral pose, a shock, a painted break and a matching empty road provide the inputs for each fracture. For tokens, a physical hit replaces the fracture. Time Lance restores the displaced unit. A four-person Roman cast uses a two-by-two layout.
+Each actor has eight poses in two rows of four, with the left and right edges registered for that actor. Stasis Field freezes that exact figure. The three-by-three fracture sheet holds an intact figure, painted cracks, the burst and its fading fragments. Only the subject and splinters have opacity. A physical hit or wreck replaces erasure for tokens. The Senate keeps the resolved conspirators together through the last shot. Hired Muscle resolves as a separate follow-up after the Event.
 
 ## Review catalogue
 
-[review.js](review.js) builds 611 screens with 1884 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, twelve endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
+[review.js](review.js) builds 594 screens with 1805 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, twelve endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
 
 When adding a unit, follow the [art checklist](ART-DIRECTION.md), update the assignments and run the rules, rendering and two-browser tests. Refresh the review and index before publishing.

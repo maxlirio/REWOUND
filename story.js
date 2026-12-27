@@ -1,9 +1,13 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
-import {rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,reactCast,actionPlan} from './action.js?v=6'
+import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan,physical} from './action.js?v=7'
 import {battlePlan,paintBattle,troops} from './battle.js?v=4'
-import {reactionCells} from './action.js?v=6'
-import {unit,historic,assassin} from './engine.js?v=13'
+import {rupture} from './rupture.js?v=2'
+import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=1'
+import {paintStasis} from './stasis.js?v=1'
+import {reactionCells} from './action.js?v=7'
+import {cards} from './cards.js'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=14'
 const root='films/story/'
 const score={
  x1:'rift',x2:'rift',x3:'rift',x4:'rift',
@@ -16,104 +20,328 @@ const score={
 }
 export const battlefields=['w2','w4','w6','w8','w10']
 export const chapterKeys=[...Object.keys(score),...battlefields]
-const walk=x=>{
- const [name,tile]=reactionCells[x.k]
- return {name:'move'+name.slice(8)+'-'+Math.floor(tile/2),offset:(tile%2)*8}
-}
 const rescues=['r4','r5','r7','r9']
 const unique=xs=>xs.filter((x,i)=>xs.findIndex(y=>(x.id!=null&&y.id!=null)?x.id===y.id:x.k===y.k)===i)
+const featured=new Set(['d11','d13','d15','f9','r6','r8','r10'])
 export function storyPlan(scene){
  if(scene.kind==='battle')return battlePlan(scene)
+ if(scene.kind==='assassin')return actionPlan('assassin',scene.cast,scene.fromRight,'d7',scene)
  const k=scene.source
  const name=k[0]==='x'?'sandglass':k==='r10'&&!scene.assassinated?'safe':k
  const files={main:roll(name)}
- const add=name=>files[name]=root+name+'.webp'
  const victims=(scene.losses||[]).filter(unit)
- const reactions=victims.length?actionPlan('bomb',victims):null
- if(reactions){
-   const {blow,...rest}=reactions.files
-   Object.assign(files,rest)
- }
+ const reactions=victims.length?actionPlan('bomb',victims,false,undefined,scene):null
+ if(reactions)actors(reactions.targets,files)
  const gain=scene.changes?.findLast(x=>x.amount>0)
- const people=unique([scene.mark,scene.protected,...scene.moves||[],...scene.arrivals||[]].filter(x=>x&&unit(x)&&!victims.some(y=>y.id!=null&&y.id===x.id)))
- if(scene.condemned)add('sentence')
- if(gain)add('accord')
- for(const x of [...people,...(k==='r10'&&scene.assassinated?scene.cast:[])]){
-    const {name}=walk(x)
-    files[name]=roll(name)
+ const senate=k==='r10'&&scene.assassinated
+ const people=unique([scene.mark,scene.protected,...scene.moves||[],...scene.arrivals||[],scene.copied,...senate?scene.cast:[]]
+   .filter(x=>x&&unit(x)&&!victims.some(y=>y.id!=null&&y.id===x.id)))
+ if(scene.condemned)files.sentence=root+'sentence.webp'
+ if(gain)files.writ=root+'writ-'+gain.k+'.webp'
+ const staged=!scene.condemned&&(people.length||victims.length||['d4','d8','p4'].includes(k))
+ let set
+ if(staged){
+   set=loadSet(files,scene,[...people,...victims])
+   loadActors(files,people)
+   if(k==='d18')loadActors(files,[{k:'d18'}])
+   if(k==='d4'){
+     delete files.main
+     files.orbit='films/stasis/orbit.webp'
+   }
+   if(featured.has(k)||k==='d18'&&scene.moves?.length){
+     files.lead=file('lead-'+(k==='d18'?'d13':k))
+     delete files.main
+   }
+   if(['r4','r7','r9'].includes(k)){
+     loadActors(files,[{k}])
+     delete files.main
+   }
+   if(k==='p4'){
+     files.herald=file('herald')
+     delete files.main
+   }
+   if(k==='d8'){files.orbit='films/stasis/orbit.webp';delete files.main}
+   if(scene.protected&&['pope','p4'].includes(k))loadActors(files,[{k:'p5'}])
  }
- const begin=people.length?1.83:1.53
+ // The stamp lands on exposure seven. The reverse angle holds on the
+ // affected people together through both impacts and a clear final beat.
  const cuts=reactions?.cuts.map(({target,sample,gain},j)=>{
-   const span=(3.32-begin)/victims.length,start=begin+span*j
-   return {target,start,at:start+span*.34,end:start+span,sample,gain}
+   const at=(k==='d11'?1.6:['f7','pope'].includes(k)?2.04:1.84)+.20*j
+   return {target,start:1.4,at,end:3.18,sample,gain}
  })||[]
  const sound=scene.condemned?'army':k==='r10'&&!scene.assassinated?'escape':score[k]
- return {key:'story',scene,files,people,gain,targets:reactions?.targets||[],cuts,audio:root+sound+'.mp3'}
+ return {key:'story',scene,files,set,people,gain,targets:reactions?.targets||[],cuts,audio:root+sound+'.mp3'}
 }
-export function preview(source,target){
- const base={kind:'story',source,i:0,cast:[],exchanges:[],arrivals:[],moves:[],losses:[]}
+// The gallery and offline review share the same casting rules. The live
+// match always supplies its own resolved participants, including protectors.
+export function inScenario(mode,k){
+ if(!Object.hasOwn(reactionCells,k))return false
+ if(!historic({k}))return true
+ if(troops.includes(k))return mode==='w'
+ if(k==='revolutionary')return mode==='f'
+ if(k==='luther'||k==='pope')return mode==='p'
+ return k[0]===mode
+}
+export function canTarget(source,k,chief){
+ if(!Object.hasOwn(reactionCells,k))return false
+ switch(source){
+   case 'assassin':case 'lance':case 'bomb':case 'release':
+   case 'd4':case 'd8':case 'd13':return true
+   // All chiefs can erase themselves during cleanup. Mara and Noor
+   // have no ability to erase a rival chief.
+   case 'command':return !['c1','c5'].includes(chief)||!cmd({k})||chief===k
+   case 'terror':case 'f8':return prisoners.includes(k)
+   case 'verdict':case 'f4':case 'f5':return inScenario('f',k)
+   case 'f7':case 'f9':return inScenario('f',k)&&k!==source
+   case 'f10':return k==='f7'
+   case 'd11':return !historic({k})
+   case 'd15':return historic({k})
+   case 'd18':return k!=='d18'&&pool.includes(k)&&cards[k].r[0].startsWith('ON PLAY')
+   case 'r4':return inScenario('r',k)&&historic({k})&&k!==source
+   case 'r6':case 'r7':case 'r9':return inScenario('r',k)&&k!==source
+   case 'r8':case 'r10':return assassin({k})
+   case 'p4':return inScenario('p',k)
+   // An opposing Charles V silences Leo X in the same Era.
+   case 'pope':return inScenario('p',k)&&k!=='pope'&&k!=='p9'
+   case 'w1':case 'w3':case 'w5':case 'w7':case 'w9':return troops.includes(k)
+   default:return false
+ }
+}
+const examples={d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18:'d13',
+ f4:'d9',f5:'f6',f7:'f6',f9:'f3',f10:'f7',p4:'luther',pope:'luther',
+ r4:'r1',r6:'r5',r7:'r1',r8:'r4',r9:'r1',r10:'r4',
+ w1:'infantry',w3:'infantry',w5:'armor',w7:'paratrooper',w9:'fighter'}
+export function preview(source,target=examples[source]){
+ target=target||examples[source]
+ if(target&&!canTarget(source,target))return null
+ const e=/^[frwp]\d+$/.test(source)?Math.floor((Number(source.slice(1))-1)/2):2
+ const base={kind:'story',source,sourceId:50,i:0,e,cast:[],exchanges:[],arrivals:[],moves:[],losses:[]}
  if(battlefields.includes(source))return {...base,kind:'battle',faction:'Allies'}
- if(source==='f10')base.losses=[{k:'f7',kind:'erase'}]
- if(source==='w7')base.arrivals=[{k:'paratrooper'},{k:'engineer'}]
- if(source==='r10')return {...base,assassinated:true,cast:[{k:'r4'},{k:'r5'}]}
- if(source==='f4'||source==='f7'||source==='p4')base.losses.push({k:'d9',kind:'erase'})
- if(['w3','w5','w9'].includes(source))base.arrivals=[{k:source==='w5'?'fighter':source==='w3'?'armor':'infantry'}]
- if(source==='w9')base.arrivals.push({k:'artillery'})
- if(source==='w1')base.arrivals.push({k:'infantry'})
- if(source==='f2')base.arrivals=[{k:'revolutionary'},{k:'revolutionary'}]
- if(['d4','d15','r8'].includes(source))base.mark={k:source==='r8'?'r4':'d9'}
- if(target){
-   const who={k:target,id:51}
-   if(['d4','d15'].includes(source)&&!(source==='d15'&&!historic(who))||source==='r8'&&assassin(who)||source==='w1'&&troops.includes(target))base.mark=who
-   if(['p4','f4','f7','pope'].includes(source)||source==='d11'&&!historic(who))base.losses=[{...who,kind:'erase'}]
-   if(['d8','d13','f5','f9','r6','r7','r9'].includes(source)||['w3','w5','w9'].includes(source)&&troops.includes(target))base.moves=[who]
-   if(source==='r4'&&historic(who))base.arrivals=[who]
+ const who={k:target,id:51,i:['f9','f10','d15','d18','r4','r7','w1','w3','w7','w9'].includes(source)?0:1}
+ const arrival=(k,id=52,era=e)=>base.arrivals.push({k,id,i:0,e:era})
+ const shift=(from,to,via=source)=>base.moves.push({...who,from,to,via})
+ switch(source){
+   case 'r10':return {...base,assassinated:true,cast:[{...who,i:0},{k:target==='r5'?'r4':'r5',id:52,i:0}]}
+   case 'f2':arrival('revolutionary');arrival('revolutionary',53);break
+   case 'w1':
+     arrival('infantry',target==='infantry'?who.id:52)
+     base.mark=who
+     break
+   case 'w3':arrival('armor');shift(e-1,e);break
+   case 'w5':arrival('fighter');shift(e,e-1);break
+   case 'w7':
+     arrival('paratrooper',target==='paratrooper'?who.id:52)
+     arrival('engineer',53,e+1)
+     shift(e,e+1,'engineer')
+     break
+   case 'w9':arrival('infantry');arrival('artillery',53);shift(e-1,e);break
+   case 'd4':case 'd15':case 'r8':base.mark=who;break
+   case 'd11':case 'p4':case 'pope':case 'f4':case 'f7':case 'f10':
+     if(source==='p4')base.mark=who
+     if(source==='f7')base.losses.push({k:'d9',id:52,i:0,kind:'erase'})
+     base.losses.push({...who,kind:target==='revolutionary'?'purge':'erase'})
+     break
+   case 'd8':case 'd13':shift(e,e+1);break
+   case 'f5':case 'r6':case 'r9':shift(e,e-1);break
+   case 'f9':case 'r7':shift(e-1,e);break
+   case 'r4':arrival(target,who.id);break
+   case 'd18':
+     base.copied=who
+     if(target==='d7')return {...base,kind:'assassin',cast:[{k:'d9',id:52,i:1}]}
+     if(target==='d13')base.moves.push({k:'d9',id:52,i:1,from:e,to:e+1,via:'d13'})
+     break
  }
  return base
 }
-// Each pair of rows is one character in motion in the aqueduct set.
-// Keep a wide continuous shot for one person. For several simultaneous
-// targets, expose the same beat in adjacent parts of the frame.
-function accompany(c,cast,m,t,span){
- const across=cast.length===4?2:3
- const rows=Math.ceil(cast.length/across),height=720/rows
- // Antialiasing at a fractional pixel boundary needs opaque backing.
- c.fillStyle='#08151a';c.fillRect(0,0,1280,720)
- cast.forEach((x,i)=>{
-   const {name,offset}=walk(x)
-   const row=Math.floor(i/across),cols=Math.min(across,cast.length-row*across)
-   const w=1280/cols,scale=Math.max(w/1280,height/720)
-   c.save()
-   c.translate(i%across*w,row*height);c.beginPath();c.rect(0,0,w,height);c.clip()
-   c.translate((w-1280*scale)/2,(height-720*scale)/2);c.scale(scale,scale)
-   rollAt(c,m[name],t,span,name,offset,8)
-   c.restore()
- })
+// Block the action in a shared space. All x coordinates refer to a
+// character's centre of mass, even when the painted pose is off centre.
+function assembly(c,p,m,t){
+ const {scene:s,set,people:cast,cuts}=p,k=s.source
+ const j=exposureAt(t),who=cast[0]
+ const march=(x,n,at,h=666,reverse=false,y=724)=>player(c,m,x,n,at,h,reverse,y)
+ const original=idx=>drawCel(c,m.main,Math.min(15,idx),k)
+ const stage=()=>landscape(c,m,set)
+ const slot=(i,n)=>640+(i-(n-1)/2)*Math.min(510,1140/n)
+ if(k==='d4'){
+   paintStasis(c,m,who?.k,t,(_,images,key,index)=>{
+     stage()
+     if(key)tile(c,article(images,'act-',who),4,2,index)
+   })
+   return
+ }
+ if(k==='f9'){
+   // The same rally gesture plays against the same pass. The chosen
+   // ally advances from behind the officer as he signals the charge.
+   stage()
+   shadow(c,373,640,297)
+   lead(c,m,j,-287,0)
+   march(who,[0,0,0,0,0,0,1,1,2,2,3,4,5,6,7,7,7][j]??7,
+     690+Math.max(0,j-5)*30,654)
+   return
+ }
+ if(k==='d8'){
+   stage()
+   const left=who&&who.to<who.from
+   const x=left?1040-47*j:240+47*j
+   // A fixed slit of time parts as the actual subject crosses it.
+   const rim=(a)=>{
+     c.save()
+     c.globalCompositeOperation='screen';c.globalAlpha=a
+     const w=Math.sin(j/16*Math.PI)*186+24
+     c.shadowColor='#7afaff';c.shadowBlur=15
+     c.drawImage(m.orbit,944,628,300,300,640-w,0,2*w,720)
+     c.drawImage(m.orbit,944,628,300,300,640-w,0,2*w,720)
+     c.restore()
+   }
+   rim(.92)
+   if(who)march(who,(j-2)*.65,x,680,left)
+   rim(Math.max(0,1-Math.abs(8-j)/5))
+   return
+ }
+ if(k==='d13'||k==='d18'||k==='d15'){
+   stage()
+   const copy=k==='d18',target=s.moves[0]||s.mark
+   const self=target&&(s.sourceId!=null&&target.id===s.sourceId||copy&&target.id===s.copied?.id)
+   if(copy&&(!target||target.id!==s.sourceId))march({k:'d18',i:s.i},j*.53,225,586)
+   if(!target){
+     march(s.copied,j*.64,680+19*j,682)
+     return
+   }
+   if(!self){
+     const n=k==='d15'?[0,1,2,6,7,8,9,10,10,11,11,12,12,13,14,15,15][j]:Math.min(9,j)
+     lead(c,m,n,copy?-40:k==='d15'?-95:-235,40,1216,684)
+   }
+   const wait=Math.max(0,j-5)
+   const start=self?410:copy?795:711
+   const end=k==='d15'?1110:1060
+   march(target,wait*.83,start+(end-start)*wait/11,674)
+   return
+ }
+ if(k==='r10'){
+   stage()
+   const sink=Math.max(0,j-9)
+   lead(c,m,[0,1,2,3,4,5,6,7,9,10,11][Math.min(j,10)],0,sink*sink*10)
+   for(let z=0;z<cast.length;z++){
+     const right=z%2===1
+     const side=right?1:-1
+     const gap=z>=2?723-28*Math.min(14,j):572-36*Math.min(13,j)
+     march(cast[z],(j-(z>=2?3:0))*.62,640+side*gap,z>=2?704:605,right)
+   }
+   return
+ }
+ if(['r4','r7','r9'].includes(k)){
+   stage()
+   const primary={k,i:s.i}
+   const contact=Math.min(j/(s.moves?.length?1.2:2),7)
+   if(k==='r4'){
+     const recruit=s.arrivals[0],other=s.moves[0]
+     march(primary,contact,175+25*contact,590)
+     march(recruit,contact,1040-38*contact,642,true)
+     if(other)march(other,j-8,1550-70*Math.max(0,j-6),684,true)
+   }else{
+     const leave=k==='r9'
+     march(primary,Math.floor(j*.54),leave?700-15*j:240+17*j,610,leave)
+     march(who,j-3,leave?443-27*j:1240-32*j,668,true)
+   }
+   return
+ }
+ if(k==='r6'||k==='r8'){
+   stage()
+   const dream=k==='r6'
+   if(dream){
+     c.save();c.globalAlpha=.3+Math.sin(j/18*Math.PI)*.68
+     march(who,j*.55,1055-17*j,603,true)
+     c.restore()
+     lead(c,m,Math.min(15,10+Math.floor(j*.38)),-125,0)
+   }else{
+     march(who,Math.min(5,j),935-18*Math.min(j,5),655,true)
+     // Exclude the stock Roman on the stairs from this angle.
+     c.save();c.beginPath();c.rect(0,0,670,720);c.clip()
+     lead(c,m,[4,4,5,5,6,6,7,8,9,10,11,12,13,14,14,15,15][j]??15,-29,0)
+     c.restore()
+   }
+   return
+ }
+ if(k==='f2'){
+   original(j)
+   cast.forEach((person,i)=>march(person,j*.64-i,i?1130-j*14:125+j*18,i?565:617,!!i))
+   return
+ }
+ if(k==='f5'){
+   if(j<4){original(j*2);return}
+   stage()
+   march(who,(j-4)*.68,1220-(j-4)*46,645,true)
+   c.fillStyle='#0a1b423c';c.fillRect(0,0,1280,720)
+   return
+ }
+ if(k[0]==='w'){
+   // Establish the operation, then show the reinforcements and movement
+   // together on its particular beach, deck, hillside or field.
+   if(j<5){original(j*3);return}
+   stage()
+   cast.forEach((x,index)=>{
+     const moving=s.moves?.some(v=>v.id===x.id)||s.mark?.id===x.id
+     const left=k==='w5'&&moving||k==='w1'&&moving
+     const aircraft=x.k==='fighter'
+     const engine=['armor','artillery'].includes(x.k)
+     const frame=step((j-5)*.78-index*.65)
+     const pos=slot(index,cast.length)+(moving?(j-10)*(left?-40:39):(frame-4)*11)
+     const dir=left!==['armor','artillery'].includes(x.k)
+     const height=aircraft?438:engine?Math.min(581,1060/cast.length):x.k==='paratrooper'?680:595-30*index
+     march(x,frame,pos,height,dir,aircraft?451-j*4:engine?697:724)
+   })
+   for(const {target,at,end} of cuts)physical(c,m,target.k,(t-at)/(end-at))
+   return
+ }
+ if(k==='d11'||k==='p4'||cuts.length||s.mark||s.protected){
+   const stamp=k==='f7'||k==='pope',axe=k==='d11'
+   const opening=stamp?8:k==='f4'||k==='f10'?6:0
+   if(j<opening){
+     original(stamp?j:Math.min(15,j*3))
+     return
+   }
+   stage()
+   if(axe){
+     shadow(c,368,578,216)
+     lead(c,m,Math.min(15,j),-201,0)
+   }
+   const ally=s.protected
+   const court=k==='p4'
+   if(court){
+     const f=[0,1,2,3,4,5,5,5,4,5,5,5,6,6,7,7,7][j]??7
+     const x=684+Math.max(0,5-j)*52
+     shadow(c,x+231,677,197)
+     tile(c,m.herald,4,2,f,x,101,544,582)
+   }
+   if(ally&&['pope','p4'].includes(k))march({k:'p5'},j-6,(court?431:283)+15*j,647)
+   if(!cuts.length||ally){
+     const saved=ally||s.mark
+     if(saved)march(saved,j-6,court?424-16*Math.max(0,j-6):ally?702+25*j:772-12*j,670,!!ally||court)
+   }
+   cuts.forEach(({target,at,end},i)=>{
+     const x=axe?830:court||ally?408:slot(i,cuts.length)
+     const h=cuts.length>1?618:664
+     const w=h*16/9
+     const phase=(t-at)/(end-at)
+     const u=x-contact(target.k).x*w/1280
+     if(target.result==='glass')rupture(c,m,target,phase,u,724-h,w,h)
+     else physical(c,m,target.k,phase,u,724-h,w,h)
+   })
+   return
+ }
+ original(j)
 }
 function paintChapter(c,p,m,t){
- const {scene:s,people,cuts,gain}=p,k=s.source
+ const {scene:s,gain}=p,k=s.source
  if(s.condemned){
    if(t<2.6)rollAt(c,m.main,t,2.6,k)
    else cell(c,m.sentence,rescues.indexOf(k))
    return
  }
- if(k==='r10'){
-   const cast=s.assassinated?s.cast||[]:[]
-   const lead=cast.length?1:0
-   if(t<lead)accompany(c,cast,m,t,lead)
-   else rollAt(c,m.main,t-lead,3.2-lead,k)
-   return
- }
- if(cuts.length&&t>=cuts[0].start){
-   reactCast(c,m,cuts,t)
-   return
- }
- const seal=gain&&!cuts.length&&['p1','p2','p3','p4','p6','p7','p10','luther','pope'].includes(k)
- const end=cuts.length?Math.ceil(cuts[0].start*5)/5:seal?2.8:3.4
- const start=people.length?(cuts.length?1:seal?1.8:2):end
- if(seal&&t>=end)cell(c,m.accord,gain.k==='pam'?2:3)
- else if(people.length&&t>=start)accompany(c,people,m,t-start,end-start)
- else rollAt(c,m.main,t,k==='p2'?3.2:start,k[0]==='x'?'sandglass':k)
+ const seal=gain&&!p.cuts.length&&['p1','p2','p3','p4','p6','p7','p10','luther','pope'].includes(k)
+ if(seal&&t>=2.6)cell(c,m.writ,Math.min(3,exposureAt(t-2.6)))
+ else if(m.stage)assembly(c,p,m,t)
+ else rollAt(c,m.main,t,k==='p2'?3.2:seal?2.6:3.4,k[0]==='x'?'sandglass':k)
 }
 export function paintStory(c,plan,m,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
@@ -123,9 +351,8 @@ export function paintStory(c,plan,m,t){
 }
 // The same set and lens for every condemned prisoner. Only the guards'
 // captive changes. Leave the original crowd, blade and impact track intact.
-const prisoners=["d1","d2","d5","d6","d7","d9","d11","d12","d13","d15","d18","d20","f3","f6","f9","revolutionary","r1","r4","r5","r7","r9","p1","p3","p5","p9","luther","pope","infantry","paratrooper","engineer"]
+const prisoners=['d1','d2','d5','d6','d7','d9','d11','d12','d13','d15','d18','d20','f3','f6','f9','revolutionary']
 export function escortPlan({k}){
- if(['armor','artillery','fighter'].includes(k))return actionPlan('verdict',[{k}])
  const n=prisoners.indexOf(k)
  if(n<0)return null
  return {key:'escort',tile:n%4,targets:[],cuts:[],audio:'films/terror.mp4?v=8',

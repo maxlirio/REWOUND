@@ -1,15 +1,15 @@
 import {fieldScenes} from './battle.js?v=4'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=5'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=6'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=6'
-const actions=new Set(['assassin','bomb','lance','verdict','command','release'])
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=7'
+const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
  return new Promise((resolve,reject)=>{
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   img.src=path==='films/story/run-d14.webp'?path+'?v=2':path
+   img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js'
@@ -98,7 +98,7 @@ export function theater({muted,toggle,failed,icon}){
    box.replaceChildren()
    if(advance&&pending.length){
      const next=pending.shift()
-     play('battle',next.cast,exit,undefined,next.source,next,{queue,continuation:true})
+     play(next.kind,next.cast,exit,undefined,next.source,next,{queue,continuation:true})
    }else if(notify)exit()
  }
  theater.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
@@ -117,14 +117,16 @@ export function theater({muted,toggle,failed,icon}){
      pending=fieldScenes(scene)
      scene=pending.shift()
    }
+   if(scene?.after)pending.push({...scene.after,mode:scene.mode})
    const action=actions.has(key),chapter=key==='story'||key==='battle'
    const escort=key==='terror'&&cast.length===1&&escortPlan(cast[0])
+   if(key==='terror'&&!escort)return exit()
    if(action?!cast.length||cast.some(x=>!Object.hasOwn(C,x.k)):chapter?!chapterKeys.includes(source):!clips.has(key))return exit()
    if(key==='assassin'&&fromRight===undefined){
      fromRight=previewRight
      previewRight=!previewRight
    }
-   const plan=escort||(chapter?storyPlan(scene||preview(source)):action?actionPlan(key,cast,fromRight,source):null),images={}
+   const plan=escort||(chapter?storyPlan(scene||preview(source)):action?actionPlan(key,cast,fromRight,source,scene):null),images={}
    if(plan)trackFX=impacts(syncCast(plan.cuts))
 
    done=exit

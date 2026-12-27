@@ -1,9 +1,10 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
 import {rollAt,roll} from './cels.js?v=1'
-import {loadRoad,rupture} from './rupture.js?v=1'
+import {rupture} from './rupture.js?v=2'
+import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
 import {impact,impactPath,impactContact} from './battle.js?v=4'
-import {token} from './engine.js?v=13'
+import {token} from './engine.js?v=14'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'
@@ -21,15 +22,8 @@ export const centers={
  infantry:[.55,.36],engineer:[.42,.35],paratrooper:[.49,.38],revolutionary:[.44,.35],
  armor:[.48,.5],artillery:[.54,.56],fighter:[.5,.49]
 }
-// One painting per unit, indexed in reading order on four-shot sheets.
-// The duplicate lower cells are alternates. Keep the first binding stable.
-const reactions=[
- ['d1','d2','d5','d6'],['d7','d9','d11','d12'],['d13','d15','d18','d20'],
- ['f3','f6','f9'],['r1','r4','r5','r7'],['r9','p1','p3','p5'],
- ['p9','luther','pope','f7'],['c1','c2','c3','c4'],['c5','c6'],
- ['infantry','engineer','paratrooper','revolutionary'],['armor','artillery','fighter']
-]
-export const reactionCells=Object.fromEntries(reactions.flatMap((row,n)=>row.map((k,j)=>[k,['fracture'+n,j]])))
+// One self-contained transparent animation for each unit in the roster.
+export const reactionCells=Object.fromEntries(Object.keys(centers).map(k=>[k,['glass-'+k,0]]))
 // Compress the cuts, never the list. A long cast gets a shorter shot per unit.
 function sequence(targets,begin){
  const span=(3.48-begin)/targets.length
@@ -40,38 +34,33 @@ function sequence(targets,begin){
    return {target,start,at,end,sample:root+sound+'.mp3',gain:Math.min(.83,.84*Math.sqrt(span))}
  })
 }
-const stories='films/story/'
 export function actors(targets,files){
- for(const {k,result} of targets){
-   const [name]=reactionCells[k],n=name.slice(8)
-   if(lethal({result})){
-     files['impact-'+k]=impactPath(k)
-   }else{
-     files['still'+n]=stories+'still'+n+'.webp'
-     files[name]=stories+name+'.webp'
-     files['shock'+n]=stories+'shock'+n+'.webp'
-     loadRoad(k,files)
-   }
+ for(const target of targets){
+   const k=target.k
+   if(lethal(target)){
+     if(k==='revolutionary')files.fall=file('fall')
+     else files['impact-'+k]=impactPath(k)
+   }else files['glass-'+k]=file('glass-'+k)
  }
 }
-export function actionPlan(key,cast,fromRight=false,source='c2'){
+export function actionPlan(key,cast,fromRight=false,source='c2',scene){
  const targets=cast.map(x=>({...x,result:key==='lance'?'queue':!token(x)?'glass':people.includes(x.k)?'hit':'wreck'}))
  const kinds=new Set(targets.map(x=>x.result))
- const sound=key==='release'||key==='command'?'command':key==='bomb'?'detonation':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
+ const sound=['release','command','aftermath'].includes(key)?'command':key==='bomb'?'detonation':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
  const files={}
  actors(targets,files)
- if(key==='assassin')Object.assign(files,{shots:root+'shots.webp',passage:root+'passage.webp',draw:roll('d7')})
- if(key==='bomb')files.blow=roll('d10')
+ const set=loadSet(files,{source:scene?.location||key,mode:scene?.mode},targets)
+ if(key==='assassin')Object.assign(files,{shots:root+'shots.webp',lead:file('lead-d7')})
+ if(key==='bomb')files.blow=file('detonation')
  if(key==='lance')files.shaft=roll('d14')
  if(key==='verdict')files.order=roll('f8')
  if(key==='command'){
-    files.chief='assets/'+source+'.webp'
-    files.decree=roll('order-'+source)
+    files.lead=file('lead-order-'+source)
  }
  if(key==='release')files.clock=roll('sandglass')
- const cuts=key==='bomb'?sequence(targets,1.205):['release','command'].includes(key)?sequence(targets,1.04):[]
+ const cuts=key==='aftermath'?sequence(targets,0):key==='bomb'?sequence(targets,1.205):['release','command'].includes(key)?sequence(targets,1.04):[]
  const mirrored=key==='assassin'&&fromRight
- return {key,source,targets,files,cuts,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
+ return {key,source,targets,files,cuts,set,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
 }
 export function cover(c,img,n,z=1,x=.5,y=.5,dx=0,dy=0,w=1280,h=720){
  const a=img.width/(n<0?1:2),b=img.height/(n<0?1:2)
@@ -92,16 +81,13 @@ export function contact(k){
  const [u,v]=centers[k]
  return {x:1280*(u-.5)*1.025+640,y:720*(v-.5)*1.025+360}
 }
-export function prepareArt(plan,images){
- for(const {k,result} of plan.targets){
-   const entry=reactionCells[k]
-   if(!entry||plan.key==='battle')continue
-   if(lethal({result})){
-     if(!images['impact-'+k])throw Error('Missing impact plate for '+k)
-     continue
-   }
-   const [name]=entry,n=name.slice(8)
-   if(!images['still'+n])throw Error('Missing intact plate for '+k)
+export function prepareArt(plan,images,surface){
+ if(plan.key==='battle')return
+ fitCostumes(images,[...plan.targets,...plan.people||[]],surface)
+ for(const target of plan.targets){
+   const {k}=target
+   const layer=lethal(target)?k==='revolutionary'?'fall':'impact-'+k:'glass-'+k
+   if(!images[layer])throw Error('Missing '+layer)
  }
 }
 export function projectile(t,x,y){
@@ -133,32 +119,21 @@ function slug(c,art,{x,y,w,angle}){
  c.drawImage(art,595,668,97,47,-97,-23,97,47)
  c.restore()
 }
-export function portrait(c,m,k,phase='still'){
- const [name,n]=reactionCells[k]
- cell(c,m[phase+name.slice(8)],n)
-}
-function ready(c,m,target){
- if(lethal(target))impact(c,m['impact-'+target.k],0,true)
- else portrait(c,m,target.k)
-}
 function mark(target){
  return lethal(target)?impactContact(target.k,true):contact(target.k)
 }
-export function aftermath(c,m,{k,result},phase){
- // Purge is physical. Erasure takes the subject out of the landscape.
- if(lethal({result})){
-   impact(c,m['impact-'+k],Math.min(5,1+Math.floor(phase*5)),true)
- }else rupture(c,m,k,phase,contact(k),cell,state=>portrait(c,m,k,state),result==='queue')
+export function physical(c,m,k,phase,x=0,y=0,w=1280,h=720){
+ const f=phase<0?0:Math.min(5,1+Math.floor(phase*5.5))
+ if(k==='revolutionary')tile(c,m.fall,3,2,f,x,y,w,h)
+ else impact(c,m['impact-'+k],f,true)
 }
-export function reaction(c,m,cut,t,last=true){
- const {target,start,at,end}=cut
- if(t<at)ready(c,m,target)
- else{
-   // A brief cut still shows the crack before the figure leaves the frame.
-   const phase=(t-at)/(end-at)
-   const short=end-start<1.3
-   aftermath(c,m,target,short&&target.result==='glass'?.13+.92*phase:phase)
- }
+function outcome(c,m,target,phase){
+ if(lethal(target))physical(c,m,target.k,phase)
+ else rupture(c,m,target,phase)
+}
+function reaction(c,m,cut,t){
+ const {target,at,end}=cut
+ outcome(c,m,target,(t-at)/(end-at))
 }
 // Several simultaneous losses share a screen. Each lane stays on the same
 // target until the figure is gone. Pages follow turn order, including twins.
@@ -182,7 +157,7 @@ export function syncCast(cuts){
 export function reactCast(c,m,cuts,t){
  if(cuts.length<3){
    const cut=cuts.find(x=>t<x.end)||cuts.at(-1)
-   reaction(c,m,cut,t,cut===cuts.at(-1))
+   reaction(c,m,cut,t)
    return
  }
  const shared=syncCast(cuts)
@@ -202,28 +177,57 @@ export function reactCast(c,m,cuts,t){
  }
 }
 function montage(c,p,m,t){
- const {cuts,key}=p
+ const {cuts,key,set}=p
+ if(key==='command'){
+   const {target,at,end}=cuts[0]
+   const frame=Math.min(15,Math.floor(t*8))
+   // A commander can erase herself. In that case put her alone in
+   // the follow-through so the order can't leave a second copy alive.
+   if(target.k===p.source||lethal(target)&&target.k!=='revolutionary'){
+     if(t<cuts[0].start){
+       landscape(c,m,set)
+       lead(c,m,Math.floor(t*15))
+       return
+     }
+   }else{
+     landscape(c,m,set)
+     shadow(c,332,675,270)
+     lead(c,m,frame,p.source==='c4'?-113:-208,77,1144,644)
+     const phase=(t-at)/(end-at)
+     if(lethal(target))physical(c,m,target.k,phase,280,60,1190,670)
+     else rupture(c,m,target,phase,303,59,1180,664)
+     return
+   }
+ }
  if(t<cuts[0].start){
-   if(key==='bomb')rollAt(c,m.blow,t,1.205,'d10')
-   else if(key==='command')rollAt(c,m.decree,t,1.04,'order-'+p.source)
+   if(key==='bomb'){
+     landscape(c,m,set)
+     tile(c,m.blow,4,2,[0,1,2,3,4,5,7][Math.min(6,Math.floor(t*5))])
+   }
    else rollAt(c,m.clock,t,1.04,'sandglass')
    return
  }
+ landscape(c,m,set)
  reactCast(c,m,cuts,t)
 }
 function gun(c,p,m,t){
  const target=p.targets[0]
- if(t<1.02)rollAt(c,m.draw,t,1.02,'d7')
- else if(t<1.625){
+ if(t<1.02){
+   landscape(c,m,p.set)
+   lead(c,m,[0,3,7,10,13,15][Math.min(5,Math.round(t*5))])
+ }else if(t<1.625){
    const u=(t-1.02)/.605
-   cover(c,m.passage,-1,1.18)
+   cover(c,m.stage,p.set,1.87,.52,.44)
    slug(c,m.shots,{x:86+1030*u+358*u**7,y:352-34*u,w:276,angle:-.033})
- }else if(t<2.045){
-   ready(c,m,target)
-   const {x,y}=mark(target)
-   const path=projectile(t>=2?2.045:t,x,y)
-   if(path)slug(c,m.shots,path)
- }else aftermath(c,m,target,(t-2.045)/1.44)
+ }else{
+   landscape(c,m,p.set)
+   outcome(c,m,target,(t-2.045)/1.44)
+   if(t<2.045){
+     const {x,y}=mark(target)
+     const path=projectile(t>=2?2.045:t,x,y)
+     if(path)slug(c,m.shots,path)
+   }
+ }
 }
 // Cel 10 (third row, third column) has the complete painted tip just before it
 // crosses the right edge. Continue that same stroke into the target shot.
@@ -259,11 +263,12 @@ export function paintAction(c,p,m,t){
  else if(p.key==='assassin')gun(c,p,m,t)
  else if(p.key==='lance'){
    if(t<1.45)rollAt(c,m.shaft,t,1.45,'d14')
-   else if(t<2.045){
-     portrait(c,m,p.targets[0].k)
-     lanceContact(c,m.shaft,p.targets[0].k,t)
+   else {
+     const target=p.targets[0]
+     landscape(c,m,p.set)
+     rupture(c,m,target,(t-2.045)/1.37)
+     if(t<2.045)lanceContact(c,m.shaft,target.k,t)
    }
-   else aftermath(c,m,p.targets[0],(t-2.045)/1.37)
  }else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')
  else{
    const span=2.19/p.targets.length
@@ -271,6 +276,7 @@ export function paintAction(c,p,m,t){
      const start=1.43+span*j
      return {target,start,at:start+Math.min(span*.37,.615),end:start+span}
    })
+   landscape(c,m,p.set)
    reactCast(c,m,cuts,t)
  }
  c.restore()

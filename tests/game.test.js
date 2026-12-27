@@ -562,7 +562,8 @@ test('Token deaths and vehicles never use the glass track, including mirrored sh
  for(const k of ['revolutionary','infantry','paratrooper','engineer','armor','artillery','fighter','d2']){
    const impact=k==='d2'?'glass':['armor','artillery','fighter'].includes(k)?'wreck':'hit'
    for(const fromRight of [true,false]){
-     for(const key of ['assassin','bomb','verdict','lance']){
+     for(const key of ['assassin','bomb','lance','verdict']){
+       if(key==='verdict'&&!['d2','revolutionary'].includes(k))continue
        const plan=actionPlan(key,[{k}],fromRight)
        assert.equal(plan.targets[0].result,key==='lance'?'queue':impact)
        for(const path of [...Object.values(plan.files),plan.audio])assert.ok(existsSync(path),path)
@@ -599,14 +600,13 @@ test('Time Bomb cuts show every resolved target in order, even repeated tokens',
  }
  for(const source of ['c1','c2','c3','c4','c5','c6']){
    const plan=actionPlan('command',[{k:'d2'}],false,source)
-   assert.equal(plan.files.chief,'assets/'+source+'.webp')
+   assert.equal(plan.files.lead,'films/cast/lead-order-'+source+'.webp')
    assert.equal(plan.cuts[0].target.result,'glass')
  }
 })
 
 test('Every chapter and alternative outcome has local art and a soundtrack',async()=>{
  const {storyPlan,preview,chapterKeys,escortPlan}=await import('../story.js')
- const {cmd}=await import('../engine.js')
  const expected=Object.keys(cards).filter(k=>/^(?:[fprwdx]\d+|luther|pope)$/.test(k))
  assert.deepEqual([...chapterKeys].sort(),expected.sort())
  function files(plan){
@@ -614,8 +614,8 @@ test('Every chapter and alternative outcome has local art and a soundtrack',asyn
  }
  for(const k of chapterKeys)files(storyPlan(preview(k)))
  for(const k of Object.keys(cards)){
-   if(!unit({k})||cmd({k})||k==='f7')continue
-   files(escortPlan({k}))
+   const plan=escortPlan({k})
+   if(plan)files(plan)
  }
  const safe=storyPlan({...preview('r10'),assassinated:false})
  files(safe)
@@ -660,7 +660,7 @@ test('Battle film uses the actual roster and exact attrition, cancellations, bar
 
 test('Each unit has a distinct painted reaction, and the Lance always leaves it intact',async()=>{
  const {reactionCells,actionPlan}=await import('../action.js')
- const {token,cmd}=await import('../engine.js')
+ const {pool}=await import('../engine.js')
  const {escortPlan,storyPlan,preview}=await import('../story.js')
  const units=Object.keys(cards).filter(k=>unit({k}))
  assert.deepEqual(Object.keys(reactionCells).sort(),units.sort())
@@ -672,12 +672,12 @@ test('Each unit has a distinct painted reaction, and the Lance always leaves it 
    const lance=actionPlan('lance',[u])
    assert.equal(lance.targets[0].result,'queue')
    assert.ok(existsSync(lance.files[sheet]),k)
-   if(cmd(u)||k==='f7'){assert.equal(escortPlan(u),null);continue}
    const plan=escortPlan(u)
-   if(plan.key==='escort')steps.add(plan.files.steps+'/'+plan.tile)
-   else assert.ok(token(u)&&plan.targets[0].result==='wreck')
+   if(!pool.includes(k)&&!['f3','f6','f9','revolutionary'].includes(k)){assert.equal(plan,null);continue}
+   assert.equal(plan.key,'escort')
+   steps.add(plan.files.steps+'/'+plan.tile)
  }
- assert.equal(steps.size,30)
+ assert.equal(steps.size,16)
  for(const k of ['r4','r5','r7','r9'])assert.ok(existsSync(storyPlan({...preview(k),condemned:true}).files.sentence))
 })
 
@@ -723,7 +723,7 @@ test('Each printed match plays one exchange. Repeated copies are never collapsed
  const phases=fieldScenes(s).map(battlePlan)
  assert.deepEqual(phases.map(x=>[...x.losses.keys()]),[[2,1],[4,3],[]])
 })
-test('Thirty distinct prisoners have costumes on both steps and scaffold. Footage goes black before the impact',async()=>{
+test('Sixteen French Revolution prisoners have costumes on both steps and scaffold. Footage goes black before the impact',async()=>{
  const {escortPlan,paintEscort}=await import('../story.js')
  const sheets=new Set()
  for(const k of Object.keys(cards).filter(k=>unit({k}))){
@@ -744,7 +744,7 @@ test('Thirty distinct prisoners have costumes on both steps and scaffold. Footag
    assert.equal(frame(2.11),plan.files.blade)
    assert.equal(frame(2.29),'#000')
  }
- assert.equal(sheets.size,30)
+ assert.equal(sheets.size,16)
 })
 
 test('The review covers every printed chapter, painted role, live pairing and winning faction',async()=>{
@@ -758,14 +758,18 @@ test('The review covers every printed chapter, painted role, live pairing and wi
  for(const s of Object.keys(scenarios))for(let i=1;i<=10;i++)assert.ok(pages.some(p=>p.items.length===1&&p.items[0].ids[0]===s+i))
  assert.ok(ids.includes('f8'))
  const casts=query=>[...new Set(all.filter(query).flatMap(p=>p.targets.map(t=>t.k)))].sort()
- for(const k of chiefs)assert.deepEqual(casts(p=>p.key==='command'&&p.source===k),units,k)
+ for(const k of chiefs){
+   const targets=units.filter(t=>!['c1','c5'].includes(k)||!chiefs.includes(t)||t===k)
+   assert.deepEqual(casts(p=>p.key==='command'&&p.source===k),targets,k)
+ }
  for(const direction of [false,true])assert.deepEqual(casts(p=>p.key==='assassin'&&p.mirrored===direction),units)
- for(const key of ['bomb','lance','release','verdict'])assert.deepEqual(casts(p=>p.key===key),units,key)
+ for(const key of ['bomb','lance','release'])assert.deepEqual(casts(p=>p.key===key),units,key)
+ assert.deepEqual(casts(p=>p.key==='verdict'),units.filter(t=>!historic({k:t})||['revolutionary','f3','f6','f7','f9'].includes(t)))
  const battles=all.filter(p=>p.key==='battle')
  assert.deepEqual(new Set(battles.flatMap(p=>p.beats.map(({a,b})=>a.k+'/'+b.k))),new Set(matchups.map(pair=>pair.join('/'))))
  assert.equal(new Set(battles.filter(p=>!p.beats.length).map(p=>p.banner)).size,10)
  assert.equal(new Set(all.filter(p=>p.key==='ending').map(p=>p.movie)).size,12)
- assert.equal(new Set(all.filter(p=>p.key==='escort').map(p=>p.files.stock+'/'+p.tile)).size,30)
+ assert.equal(new Set(all.filter(p=>p.key==='escort').map(p=>p.files.stock+'/'+p.tile)).size,16)
  for(const {items}of pages){
    assert.ok(items.length>=1&&items.length<=4)
    assert.equal(new Set(items.map(t=>t.plan.audio)).size,1)
@@ -773,6 +777,94 @@ test('The review covers every printed chapter, painted role, live pairing and wi
      for(const file of [plan.audio,...Object.values(plan.files),...plan.cuts.map(c=>c.sample)])assert.ok(existsSync(file.split('?')[0]),file)
    }
  }
+})
+
+test('Each historical chapter uses only distinct units that exist in its game',async()=>{
+ const {canTarget,preview,escortPlan}=await import('../story.js')
+ const {review,roster}=await import('../review.js')
+ const core=roster.filter(k=>!historic({k}))
+ const french=[...core,'revolutionary','f3','f6','f7','f9']
+ const italy=[...core,'r1','r4','r5','r7','r9']
+ const germany=[...core,'p1','p3','p5','p9','luther','pope']
+ const war=['armor','artillery','engineer','fighter','infantry','paratrooper']
+ const plans=review().flatMap(p=>p.items.map(t=>t.plan))
+ const choices=(source,expected)=>{
+   assert.deepEqual(roster.filter(k=>canTarget(source,k)).sort(),[...expected].sort(),source)
+   for(const t of roster){
+     if(!expected.includes(t))assert.equal(preview(source,t),null,source+' cannot target '+t)
+     else assert.ok(preview(source,t),source+' should target '+t)
+   }
+ }
+ choices('f4',french)
+ choices('f5',french)
+ choices('f9',french.filter(k=>k!=='f9'))
+ choices('f7',french.filter(k=>k!=='f7'))
+ choices('f10',['f7'])
+ choices('r4',['r1','r5','r7','r9'])
+ choices('r6',italy)
+ for(const k of ['r7','r9'])choices(k,italy.filter(t=>t!==k))
+ choices('r8',['r4','r5','r7','r9'])
+ choices('p4',germany)
+ choices('pope',germany.filter(t=>t!=='pope'&&t!=='p9'))
+ for(const k of ['w1','w3','w5','w7','w9'])choices(k,war)
+ choices('d15',roster.filter(k=>historic({k})))
+ choices('d11',core)
+ choices('d18',['d1','d5','d6','d7','d13','d20'])
+ for(const k of ['d4','d8','d13'])choices(k,roster)
+ assert.equal(escortPlan({k:'armor'}),null)
+ assert.equal(escortPlan({k:'luther'}),null)
+ assert.equal(escortPlan({k:'r1'}),null)
+ assert.deepEqual(preview('f9').moves,[{k:'f3',id:51,i:0,from:3,to:4,via:'f9'}])
+ assert.equal(preview('f9','f6').moves[0].k,'f6')
+ assert.equal(preview('d15').mark.k,'f3')
+ assert.deepEqual(preview('f7','f3').losses.map(x=>x.k),['d9','f3'])
+ assert.equal(preview('d18','d7').kind,'assassin')
+ for(const p of plans){
+   if(p.key!=='story')continue
+   const {source,arrivals,moves,mark,protected:saved,cast,losses}=p.scene
+   const group=source==='luther'||source==='pope'?'p':source[0]
+   const allowed={f:french,r:italy,p:germany,w:[...core,...war]}[group]
+   if(!allowed)continue
+   for(const actor of [mark,saved,...arrivals,...moves,...cast,...losses].filter(Boolean)){
+     assert.ok(allowed.includes(actor.k),source+' with '+actor.k)
+     assert.notEqual(actor.k,source)
+   }
+   if(source==='r4'&&moves.length)assert.equal(moves[0].via,arrivals[0].k)
+ }
+ const sceneList=k=>plans.filter(p=>p.key==='story'&&p.scene.source===k).map(p=>p.scene)
+ const rallies=sceneList('f9')
+ assert.deepEqual(new Set(rallies.flatMap(s=>s.moves.map(x=>x.k))),new Set(french.filter(k=>k!=='f9')))
+ const pairs=new Set(sceneList('f7').filter(s=>s.losses.length===2).map(s=>s.losses.map(x=>x.k).join('/')))
+ for(const a of french)for(const b of french){
+   const allowed=a!=='f7'&&b!=='f7'&&(a!==b||a[0]==='d'||a==='revolutionary')
+   assert.equal(pairs.has(a+'/'+b),allowed,a+' / '+b)
+ }
+})
+
+test('Echo records the copied card and its public targets for both seats',()=>{
+ const picks=['d18','d13','d7','d1','d5','d6','d9','d4','d14','d11']
+ function perform(keys){
+   const g=game('f',players.map(p=>({...p,picks})),0,0,191,{paced:true})
+   for(const k of keys){
+     const {kind,i,opts}=g.prompt,index=opts.findIndex(o=>(kind!=='turn'||o.op==='play')&&o.k===k)
+     assert.notEqual(index,-1,k)
+     assert.ok(g.choose(i,index))
+   }
+   const scene=g.view(0).scene
+   assert.deepEqual(scene,g.view(1).scene)
+   assert.deepEqual(Object.keys(scene.copied).sort(),['i','id','k'])
+   return scene
+ }
+ const shift=perform(['d9','d1','d13','d1','d9','d18','d13','d9'])
+ assert.equal(shift.source,'d18')
+ assert.equal(shift.copied.k,'d13')
+ assert.notEqual(shift.copied.id,shift.sourceId)
+ assert.equal(shift.moves[0].via,'d13')
+ assert.equal(shift.moves[0].k,'d9')
+ const shot=perform(['d7','d9','d18','d7','d9'])
+ assert.equal(shot.kind,'assassin')
+ assert.equal(shot.copied.k,'d7')
+ assert.equal(shot.cast[0].k,'d9')
 })
 
 test('Five exposures per second, one fixed frame at a time and no bleed between poses',async()=>{
@@ -804,7 +896,7 @@ test('All public role films ship with their animation sheets and impact recordin
    const files=[...Object.values(p.files||{}),p.audio,...(p.cuts||[]).map(x=>x.sample)].filter(Boolean)
    for(const path of files){
      assert.ok(existsSync(path.split('?')[0]),path)
-     if(path.includes('/run-'))sheets.add(path)
+     if(path.includes('/run-')||path.includes('/lead-'))sheets.add(path)
      assert.doesNotMatch(path,/hush\.webp|footsteps/i)
    }
    if(p.cuts?.length){
@@ -814,8 +906,9 @@ test('All public role films ship with their animation sheets and impact recordin
      for(const x of synchronized)assert.ok(Number.isFinite(x.at)&&x.at>=0&&x.at<4)
    }
  }
- assert.ok(sheets.size>=86)
- for(const name of ['d1','d2','p2','d7','d10','d14','order-c5','sandglass','safe'])assert.ok(sheets.has('films/story/run-'+name+'.webp'))
+ for(const k of ['f9','d7','d11','d13','d15','r10','r8','r6',...Array.from({length:6},(_,j)=>'order-c'+(j+1))])assert.ok(sheets.has('films/cast/lead-'+k+'.webp'),k)
+ assert.ok(sheets.size>=60,'Missing a chapter or command sheet')
+ for(const name of ['d1','d2','p2','d14','sandglass','safe'])assert.ok(sheets.has('films/story/run-'+name+'.webp'))
 })
 
 test('Time Lance flies alone and the painted tip reaches each target at the fracture origin',async()=>{
@@ -844,4 +937,93 @@ test('Time Lance flies alone and the painted tip reaches each target at the frac
    assert.deepEqual(origins[0],contact(k),k)
    assert.equal(layers.at(-1),shaft)
  }
+})
+
+function traceFrame(plan,paint,t){
+ const draws=[]
+ const images=Object.fromEntries(Object.keys(plan.files).map(name=>[name,{name,width:1664,height:936}]))
+ const noop=()=>{},gradient=()=>({addColorStop:noop})
+ const context=new Proxy({
+   canvas:{width:1280,height:720},createLinearGradient:gradient,createRadialGradient:gradient,
+   drawImage(image,...box){
+     if(!image||!box.every(Number.isFinite))assert.fail('Unbound layer at '+t+'s in '+JSON.stringify(plan.scene||plan.key))
+     draws.push([image.name,...box])
+   }
+ },{get:(obj,k)=>obj[k]??noop})
+ paint(context,plan,images,t)
+ return draws
+}
+
+test('Every archive frame has a real source layer and finite coordinates',async()=>{
+ const {review}=await import('../review.js')
+ const {paintStory,paintEscort}=await import('../story.js')
+ const {paintAction}=await import('../action.js')
+ for(const {items,frames} of review())for(const {plan} of items){
+   if(plan.key==='ending')continue
+   const paint=plan.key==='escort'?paintEscort:['story','battle'].includes(plan.key)?paintStory:paintAction
+   for(let frame=0;frame<frames;frame+=5){
+     const layers=traceFrame(plan,paint,frame/25)
+     if(frame<55)assert.ok(layers.length,plan.scene?.source||plan.key)
+   }
+ }
+})
+
+test('Stasis holds the selected actor on the same set and erasure leaves it empty',async()=>{
+ const {roster}=await import('../review.js')
+ const {storyPlan,preview,paintStory,inScenario}=await import('../story.js')
+ const {actionPlan,paintAction}=await import('../action.js')
+ for(const k of roster)for(const [set,mode] of [...'frpw'].entries()){
+   if(!inScenario(mode,k))continue
+   const p=storyPlan({...preview('d4',k),mode})
+   assert.equal(p.set,set)
+   assert.ok(!p.files.main)
+   let stage,pose
+   for(let i=0;i<17;i++){
+     const layers=traceFrame(p,paintStory,i/5)
+     stage??=layers[0]
+     assert.deepEqual(layers[0],stage)
+     assert.equal(layers[1][0],'act-'+k)
+     if(i>=7){pose??=layers[1];assert.deepEqual(layers[1],pose)}
+   }
+   const erase=actionPlan('assassin',[{k}],false,'d7',{mode})
+   if(erase.targets[0].result!=='glass')continue
+   assert.equal(erase.set,set)
+   assert.equal(erase.files.stage,p.files.stage)
+   const frames=[1.8,2.2,2.4,2.6,2.8,3,3.2,3.4].map(t=>traceFrame(erase,paintAction,t))
+   for(const frame of frames)assert.deepEqual(frame[0],stage)
+   assert.equal(frames[0][1][0],'glass-'+k)
+   assert.deepEqual(frames.at(-1),[stage])
+   assert.ok(new Set(frames.map(f=>f[1]?.slice(1,3).join())).size>=6,k)
+ }
+})
+
+test('Hired Muscle plays separately even when the original event had no target',async()=>{
+ const {storyPlan,paintStory}=await import('../story.js')
+ const {actionPlan,paintAction}=await import('../action.js')
+ let checked=0
+ for(let seed=1;seed<=7;seed++){
+   const g=game('r',players,seed%2,0,seed,{paced:true})
+   let rng=seed
+   for(let tick=0;g.prompt&&tick<210;tick++){
+     const {scene,serial}=g.view(0)
+     if(scene?.after){
+       const a=scene.after
+       assert.deepEqual(a,g.view(1).scene.after)
+       assert.equal(a.kind,'aftermath')
+       assert.ok(a.cast.length)
+       if(scene.kind==='story'){
+         assert.ok(a.cast.every(x=>!scene.losses.some(y=>y.id===x.id)))
+         const initial=storyPlan({...scene,mode:'r'})
+         for(const t of [0,1.6,2.8])traceFrame(initial,paintStory,t)
+       }
+       const after=actionPlan(a.kind,a.cast,false,a.source,{...a,mode:'r'})
+       assert.deepEqual(after.targets.map(x=>x.id),a.cast.map(x=>x.id))
+       traceFrame(after,paintAction,1)
+       checked++
+     }
+     if(g.prompt.kind==='queue')g.advance(serial)
+     else {rng=(Math.imul(1664525,rng)+1013904223)>>>0;g.choose(g.prompt.i,rng%g.prompt.opts.length)}
+   }
+ }
+ assert.ok(checked>0)
 })

@@ -31,7 +31,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* record(x,e,i,iterator){
    if(!paced||cmd(x)||token(x))return yield* iterator
    const previous=recording
-   const film=recording={kind:'story',source:x.k,i,e,cast:[],moves:[],arrivals:[],losses:[],exchanges:[]}
+   const film=recording={kind:'story',source:x.k,sourceId:x.id,i,e,cast:[],moves:[],arrivals:[],losses:[],exchanges:[]}
    const flags=E.map(b=>[...b.flags])
    let complete=false
    try{yield* iterator;complete=true}
@@ -60,7 +60,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
  function remove(x){for(let b of E){rm(b.q,x);rm(b.rows,x);if(b.rows.length){let min=Math.min(...b.rows.map(a=>a.row));if(min>1)for(let a of b.rows)a.row-=min-1}}for(let p of P){rm(p.hand,x);rm(p.deck,x);rm(p.discard,x)}}
  function place(x,e,i){remove(x);x.i=i;x.row=Math.max(0,...here(e,1-i).map(a=>a.row))+1;row(e).push(x)}
- function move(x,e){if(x&&fits(x,e)){recording?.moves.push({...publicUnit(x),from:loc(x),to:e});place(x,e,x.i);log(name(x)+' moves to '+era(e)+'.')}}
+ function move(x,e,via){if(x&&fits(x,e)){recording?.moves.push({...publicUnit(x),from:loc(x),to:e,via});place(x,e,x.i);log(name(x)+' moves to '+era(e)+'.')}}
  function win(i,reason){
    if(mode==="r")g.cast=(i===side?g.ban:us(4,i)).filter(assassin).map(publicUnit)
    if(mode==="w")g.cast=E.filter(b=>b.hold===i).flatMap(b=>b.q.filter(field)).map(publicUnit)
@@ -113,7 +113,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function* shift(i,k,list,targets,skip=false){
    let targetsOf=x=>targets.filter(e=>e!==loc(x)&&fits(x,e)),x=yield* pick(i,'Move a unit',list.filter(x=>targetsOf(x).length),k,skip);
-   if(x){let to=yield* which(i,'Move '+name(x)+' to',targetsOf(x),k);move(x,to)}
+   if(x){let to=yield* which(i,'Move '+name(x)+' to',targetsOf(x),k);move(x,to,k)}
  }
  function* spawn(k,e,i){if(!E[e]||!g.reserve[k])return;g.reserve[k]--;const x=make(k);yield* play(x,e,i);recording?.arrivals.push({...publicUnit(x),e})}
  function* rearrange(i,e,k){
@@ -133,6 +133,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    function scene(kind,tie=false){
      if(!paced||!cast.length)return
      g.scene={kind,i,e,tie,cast}
+     if(recording?.copied)g.scene.copied=recording.copied
      if(kind==='assassin'){
        g.scene.fromRight=fromRight
        fromRight=!fromRight
@@ -160,7 +161,13 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'd13':yield* shift(i,k,units,adj(e));break;
     case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e);if(a&&q.includes(a)){put(a,e);cast.push(publicUnit(a));scene('lance')}break;
     case 'd16':case 'd17':yield* rearrange(i,e,k);break;
-    case 'd18':a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')));if(a)yield* effect(a.k,x,e,i,false,[...echo,a]);break;
+    case 'd18':
+      a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')))
+      if(a){
+        if(recording)recording.copied=publicUnit(a)
+        yield* effect(a.k,x,e,i,false,[...echo,a])
+      }
+      break;
     case 'd19':g.init=i;purge(x);break;
     case 'd20':case 'r3':{
       let l=all().filter(y=>y.i===j&&C[y.k].t==='Legacy'&&(k==='r3'||loc(y)===e)).map(y=>opt(name(y),y,y.k,era(loc(y))));
@@ -415,7 +422,19 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      }
      yield* play(x,to,i,tie)
    }
-   if(C[x.k].t==='Event')for(let y of all().filter(z=>z.k==='d9'))yield* erase(y,y.i)
+   if(C[x.k].t==='Event'){
+     // Hired Muscle resolves after the Event. A bodyguard can replace a
+     // Brute here, too. Never fold this cast into the triggering action.
+     const removed=[],parent=recording
+     recording=null
+     try{
+       for(const y of all().filter(z=>z.k==='d9'))yield* erase(y,y.i,false,removed)
+     }finally{recording=parent}
+     if(paced&&removed.length){
+       const primary=g.scene||parent
+       primary.after={kind:'aftermath',source:'d9',location:x.k,cast:removed,e,i}
+     }
+   }
  }
  const eligible=x=>x&&x.secured!==g.round&&(!['r10','p10'].includes(x.k)||g.cur===4);
  function* resolve(){
@@ -485,4 +504,3 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    get prompt(){return prompt}
  }
 }
-
