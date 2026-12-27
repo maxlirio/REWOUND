@@ -71,6 +71,14 @@ try{
  const opts=(await state(solo)).view.prompt.opts
  const idx=opts.findIndex(o=>o.k==='d3'&&o.op==='play')
  await solo.waitForTimeout(800)
+ await click(solo,'menu')
+ await click(solo,'films:off')
+ assert.equal(await solo.locator('[data-a="films:off"]').getAttribute('aria-pressed'),'true')
+ await click(solo,'speed:fast')
+ await click(solo,'close')
+ await solo.locator('[data-special="deploy"]').click()
+ assert.equal(await solo.locator('.payment .pickcard').count(),5)
+ await click(solo,'close')
  await drag(solo,'[data-special="deploy"]',0)
  await solo.waitForSelector('dialog.payment[open]')
  assert.equal(await solo.locator('.payment .pickcard').count(),5)
@@ -87,7 +95,7 @@ try{
  await solo.locator('.hand .targetable').first().click()
  assert.equal((await state(solo)).view.P[0].hand.length,5)
  await solo.close()
- await click(host,'create');await shot(host,'scenarios');await click(host,'begin');await shot(host,'setup')
+ await click(host,'create');await host.waitForTimeout(700);await shot(host,'scenarios');await click(host,'begin');await host.waitForTimeout(650);await shot(host,'setup')
  await host.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Room open',null,{timeout:20000})
  let code=(await state(host)).code
  await click(guest,'join');await guest.fill('#room',code);await guest.click('#joinform button')

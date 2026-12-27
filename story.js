@@ -1,13 +1,14 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
-import {paintAction,cover,cell,exposure,reaction,actionPlan} from './action.js?v=4'
-import {battlePlan,paintBattle,troops} from './battle.js?v=3'
-import {reactionCells,portrait} from './action.js?v=4'
+import {rollAt,roll} from './cels.js?v=1'
+import {paintAction,cover,cell,exposure,reactCast,actionPlan} from './action.js?v=5'
+import {battlePlan,paintBattle,troops} from './battle.js?v=4'
+import {reactionCells} from './action.js?v=5'
 import {unit,historic,assassin} from './engine.js?v=13'
 const root='films/story/'
 const score={
  x1:'rift',x2:'rift',x3:'rift',x4:'rift',
  f1:'oath',f2:'mob',f3:'army',f4:'gate',f5:'coach',f6:'paris',f7:'denounce',f8:'oath',f9:'march',f10:'upheaval',
- p1:'pray',p2:'hammer',p3:'leaf',p4:'council',p5:'cavalry',p6:'press',p7:'council',p8:'cavalry',p9:'cavalry',p10:'seal',luther:'hammer',pope:'seal',
+ p1:'pray',p2:'hammer',p3:'leaf',p4:'council',p5:'cavalry',p6:'press',p7:'council',p8:'cavalry',p9:'cavalry',p10:'seal',luther:'leaf',pope:'seal',
  r1:'army',r2:'tribute',r3:'tribute',r4:'warning',r5:'stamp',r6:'omen',r7:'march',r8:'warning',r9:'escape',r10:'senate',
  w1:'coast',w3:'tank',w5:'fly',w7:'cloth',w9:'coast',
  d1:'run',d2:'run',d3:'magic',d4:'freeze',d5:'magic',d6:'echo',d7:'run',d8:'rift',d9:'crash',d10:'magic',
@@ -15,14 +16,17 @@ const score={
 }
 export const battlefields=['w2','w4','w6','w8','w10']
 export const chapterKeys=[...Object.keys(score),...battlefields]
-const specific={d2:'runner',d7:'draw',d10:'blow',d14:'shaft',p2:'nailed'}
+const walk=x=>{
+ const [name,tile]=reactionCells[x.k]
+ return {name:'move'+name.slice(8)+'-'+Math.floor(tile/2),offset:(tile%2)*8}
+}
 const rescues=['r4','r5','r7','r9']
 const unique=xs=>xs.filter((x,i)=>xs.findIndex(y=>(x.id!=null&&y.id!=null)?x.id===y.id:x.k===y.k)===i)
 export function storyPlan(scene){
  if(scene.kind==='battle')return battlePlan(scene)
  const k=scene.source
- const name=k[0]==='x'?'clockwork':specific[k]||'folio-'+k
- const files={main:root+name+'.webp'}
+ const name=k[0]==='x'?'sandglass':k==='r10'&&!scene.assassinated?'safe':k
+ const files={main:roll(name)}
  const add=name=>files[name]=root+name+'.webp'
  const victims=(scene.losses||[]).filter(unit)
  const reactions=victims.length?actionPlan('bomb',victims):null
@@ -32,20 +36,11 @@ export function storyPlan(scene){
  }
  const gain=scene.changes?.findLast(x=>x.amount>0)
  const people=unique([scene.mark,scene.protected,...scene.moves||[],...scene.arrivals||[]].filter(x=>x&&unit(x)&&!victims.some(y=>y.id!=null&&y.id===x.id)))
- const art=x=>{files[x.k]='assets/'+x.k+'.webp'}
  if(scene.condemned)add('sentence')
- if(k==='r10'){
-   add('ides')
-   if(scene.assassinated)scene.cast.forEach(art)
-   else art({k:'r2'})
- }
- if(k==='p2'||gain||k==='luther')add('accord')
- if(k==='luther')add('nailed')
- if(k==='d2')art({k})
- if(k[0]==='x'){add('hush');add('sandglass')}
- for(const {k:key} of people){
-   const [name]=reactionCells[key],plate='still'+name.slice(8)
-   add(plate)
+ if(gain)add('accord')
+ for(const x of [...people,...(k==='r10'&&scene.assassinated?scene.cast:[])]){
+    const {name}=walk(x)
+    files[name]=roll(name)
  }
  const begin=people.length?1.83:1.53
  const cuts=reactions?.cuts.map(({target,sample,gain},j)=>{
@@ -76,64 +71,46 @@ export function preview(source,target){
  }
  return base
 }
-const times={
- f1:[.68,1.44,2.15],f2:[.57,1.04,1.53],f3:[.51,1.08,1.87],f4:[.48,.79,1.1],f5:[.46,.98,1.56],
- f6:[.6,1.41,2.22],f7:[.43,.84,1.21],f8:[.54,1.06,1.74],f9:[.49,.94,1.41],f10:[.49,.93,1.33],
- p2:[.91,1.05,1.77],p4:[.43,.84,1.16],p6:[.63,1.12,1.82],p10:[.45,.94,1.51],
- w1:[.5,.97,1.45],w3:[.4,.7,1.15],w5:[.46,.86,1.28],w7:[.5,.81,1.24],w9:[.48,.91,1.35],
- d10:[.56,.855,1.37],d14:[.65,.97,1.38],d7:[.52,.99,1.52]
+// Each pair of rows is one character in motion in the aqueduct set.
+// Keep a wide continuous shot for one person. For several simultaneous
+// targets, expose the same beat in adjacent parts of the frame.
+function accompany(c,cast,m,t,span){
+ const rows=Math.ceil(cast.length/3),height=720/rows
+ cast.forEach((x,i)=>{
+   const {name,offset}=walk(x)
+   const row=Math.floor(i/3),cols=Math.min(3,cast.length-row*3)
+   const w=1280/cols,scale=Math.max(w/1280,height/720)
+   c.save()
+   c.translate(i%3*w,row*height);c.beginPath();c.rect(0,0,w,height);c.clip()
+   c.translate((w-1280*scale)/2,(height-720*scale)/2);c.scale(scale,scale)
+   rollAt(c,m[name],t,span,name,offset,8)
+   c.restore()
+ })
 }
-const feature=(c,m,x)=>cover(c,m[x.k],-1,1.015,.5,['artillery','armor','fighter'].includes(x.k)?.46:.12)
 function paintChapter(c,p,m,t){
  const {scene:s,people,cuts,gain}=p,k=s.source
  if(s.condemned){
-   if(t<1.21)exposure(c,m.main,t,[.33,.67,.94])
+   if(t<2.6)rollAt(c,m.main,t,2.6,k)
    else cell(c,m.sentence,rescues.indexOf(k))
    return
  }
  if(k==='r10'){
-   const who=s.cast||[]
-   if(s.assassinated&&who.length&&t<1.03)feature(c,m,who[Math.floor(t*who.length/1.03)])
-   else if(!s.assassinated&&t>1.82)feature(c,m,{k:'r2'})
-   else if(t<2.13)exposure(c,m.main,t,[1.29,1.53,1.84])
-   else cell(c,m.ides,t<2.55?2:3)
-   return
- }
- if(k==='d2'){
-   if(t<.58)feature(c,m,{k})
-   else cell(c,m.main,Math.floor(t*8)%4)
-   return
- }
- if(k[0]==='x'){
-   const n=Number(k[1])-1
-   if(t<.63)cell(c,m.main,n)
-   else if(t<1.69)exposure(c,m.sandglass,t,[.87,1.08,1.39])
-   else cell(c,m.hush,t<2.31?0:2)
+   const cast=s.assassinated?s.cast||[]:[]
+   const lead=cast.length?1:0
+   if(t<lead)accompany(c,cast,m,t,lead)
+   else rollAt(c,m.main,t-lead,3.2-lead,k)
    return
  }
  if(cuts.length&&t>=cuts[0].start){
-   const cut=cuts.find(x=>t<x.end)||cuts.at(-1)
-   reaction(c,m,cut,t,cut===cuts.at(-1))
+   reactCast(c,m,cuts,t)
    return
  }
- if(k==='p2'||k==='luther'){
-   if(k==='luther'&&t<.71)exposure(c,m.main,t,[.22,.46,.61])
-   else if(t<2.54)exposure(c,k==='p2'?m.main:m.nailed,t,times.p2)
-   else cell(c,m.accord,gain?.k==='bull'?3:2)
-   return
- }
- // Finish on the actual public choices, including rescue, arrival or transfer.
- const seal=gain&&!cuts.length&&['p1','p3','p4','p6','p7','p10','pope'].includes(k)
- const end=cuts[0]?.start||(seal?2.63:3.36)
- const start=cuts.length?1.26:people.length>1?1.66:1.99
+ const seal=gain&&!cuts.length&&['p1','p2','p3','p4','p6','p7','p10','luther','pope'].includes(k)
+ const end=cuts.length?Math.ceil(cuts[0].start*5)/5:seal?2.8:3.4
+ const start=people.length?(cuts.length?1:seal?1.8:2):end
  if(seal&&t>=end)cell(c,m.accord,gain.k==='pam'?2:3)
- else if(people.length&&t>=start)portrait(c,m,people[Math.min(people.length-1,Math.floor((t-start)*people.length/(end-start)))].k)
- else{
-   const beats=times[k]||[.58,1.19,1.89]
-   const limit=cuts.length||people.length?start-.2:3.13
-   const speed=Math.max(1,beats[2]/limit)
-   exposure(c,m.main,t*speed,beats)
- }
+ else if(people.length&&t>=start)accompany(c,people,m,t-start,end-start)
+ else rollAt(c,m.main,t,k==='p2'?3.2:start,k[0]==='x'?'sandglass':k)
 }
 export function paintStory(c,plan,m,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
@@ -148,7 +125,7 @@ export function escortPlan({k}){
  if(['armor','artillery','fighter'].includes(k))return actionPlan('verdict',[{k}])
  const n=prisoners.indexOf(k)
  if(n<0)return null
- return {key:'escort',tile:n%4,targets:[],cuts:[],audio:'films/terror.mp4?v=7',
+ return {key:'escort',tile:n%4,targets:[],cuts:[],audio:'films/terror.mp4?v=8',
   files:{person:'assets/'+k+'.webp',stock:root+'stock'+Math.floor(n/4)+'.webp',pulley:root+'harvest.webp',blade:root+'blade.webp',steps:root+'escort'+Math.floor(n/4)+'.webp'}}
 }
 export function paintEscort(c,p,m,t){

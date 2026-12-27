@@ -1,8 +1,11 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
+import {rollAt,roll} from './cels.js?v=1'
+import {loadRoad,rupture} from './rupture.js?v=1'
+import {impact,impactPath,impactContact} from './battle.js?v=4'
 import {token} from './engine.js?v=13'
 const people=['infantry','revolutionary','engineer','paratrooper']
-const vehicles=['armor','artillery','fighter']
+const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'
 // Chest or hull coordinates in each original painting. Re-check when art changes.
 export const centers={
@@ -37,25 +40,17 @@ function sequence(targets,begin){
    return {target,start,at,end,sample:root+sound+'.mp3',gain:Math.min(.83,.84*Math.sqrt(span))}
  })
 }
-// Every exposure is an actual painting. Never interpolate, warp or split
-// its pixels. The one continuous object is a round cut from the gun plate.
 const stories='films/story/'
 export function actors(targets,files){
  for(const {k,result} of targets){
    const [name]=reactionCells[k],n=name.slice(8)
-   files['still'+n]=stories+'still'+n+'.webp'
-   if(result==='hit'||result==='wreck'){
-     if(result==='hit'){
-       files.fallen=root+'fallen.webp'
-       files.hit=root+'hit.webp'
-     }else{
-       files.wreck=root+'wreck.webp'
-       files.losses=stories+'losses.webp'
-     }
+   if(lethal({result})){
+     files['impact-'+k]=impactPath(k)
    }else{
+     files['still'+n]=stories+'still'+n+'.webp'
      files[name]=stories+name+'.webp'
      files['shock'+n]=stories+'shock'+n+'.webp'
-     files.hush=stories+'hush.webp'
+     loadRoad(k,files)
    }
  }
 }
@@ -65,15 +60,15 @@ export function actionPlan(key,cast,fromRight=false,source='c2'){
  const sound=key==='release'||key==='command'?'command':key==='bomb'?'detonation':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
  const files={}
  actors(targets,files)
- if(key==='assassin')Object.assign(files,{shots:root+'shots.webp',passage:root+'passage.webp',draw:stories+'draw.webp'})
- if(key==='bomb')files.blow=stories+'blow.webp'
- if(key==='lance')files.shaft=stories+'shaft.webp'
- if(key==='verdict')files.order=stories+'folio-f8.webp'
+ if(key==='assassin')Object.assign(files,{shots:root+'shots.webp',passage:root+'passage.webp',draw:roll('d7')})
+ if(key==='bomb')files.blow=roll('d10')
+ if(key==='lance')files.shaft=roll('d14')
+ if(key==='verdict')files.order=roll('f8')
  if(key==='command'){
     files.chief='assets/'+source+'.webp'
-    files.decree=stories+'order-'+source+'.webp'
+    files.decree=roll('order-'+source)
  }
- if(key==='release')files.clock=stories+'clockwork.webp'
+ if(key==='release')files.clock=roll('sandglass')
  const cuts=key==='bomb'?sequence(targets,1.205):['release','command'].includes(key)?sequence(targets,1.04):[]
  const mirrored=key==='assassin'&&fromRight
  return {key,source,targets,files,cuts,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
@@ -98,9 +93,13 @@ export function contact(k){
  return {x:1280*(u-.5)*1.025+640,y:720*(v-.5)*1.025+360}
 }
 export function prepareArt(plan,images){
- for(const {k} of plan.targets){
+ for(const {k,result} of plan.targets){
    const entry=reactionCells[k]
    if(!entry||plan.key==='battle')continue
+   if(lethal({result})){
+     if(!images['impact-'+k])throw Error('Missing impact plate for '+k)
+     continue
+   }
    const [name]=entry,n=name.slice(8)
    if(!images['still'+n])throw Error('Missing intact plate for '+k)
  }
@@ -138,60 +137,93 @@ export function portrait(c,m,k,phase='still'){
  const [name,n]=reactionCells[k]
  cell(c,m[phase+name.slice(8)],n)
 }
+function ready(c,m,target){
+ if(lethal(target))impact(c,m['impact-'+target.k],0,true)
+ else portrait(c,m,target.k)
+}
+function mark(target){
+ return lethal(target)?impactContact(target.k,true):contact(target.k)
+}
 export function aftermath(c,m,{k,result},phase){
  // Purge is physical. Erasure takes the subject out of the landscape.
- if(result==='hit'){
-   const j=people.indexOf(k)
-   if(j!==0){c.save();c.translate(1280,0);c.scale(-1,1)}
-   cell(c,phase<.44?m.hit:m.fallen,j)
-   if(j!==0)c.restore()
- }else if(result==='wreck'){
-   const j=vehicles.indexOf(k)
-   if(phase<.57)cell(c,m.wreck,j)
-   else cell(c,m.losses,[1,3,2][j])
- }else if(phase<.145)portrait(c,m,k,'shock')
- else if(phase<.70)portrait(c,m,k,'fracture')
- else if(result==='queue'){
-   if(phase<.8)cell(c,m.hush,2)
-   else portrait(c,m,k)
- }else cell(c,m.hush,0)
+ if(lethal({result})){
+   impact(c,m['impact-'+k],Math.min(5,1+Math.floor(phase*5)),true)
+ }else rupture(c,m,k,phase,contact(k),cell,state=>portrait(c,m,k,state),result==='queue')
 }
 export function reaction(c,m,cut,t,last=true){
  const {target,start,at,end}=cut
- if(t<at)portrait(c,m,target.k)
+ if(t<at)ready(c,m,target)
  else{
-   const short=end-start<.84,erased=target.result==='glass'
+   // A brief cut still shows the crack before the figure leaves the frame.
    const phase=(t-at)/(end-at)
-   // Protect the reading time of a big group. A single empty view closes it.
-   if(erased&&short)portrait(c,m,target.k,'fracture')
-   else aftermath(c,m,target,erased&&!last?Math.min(.68,phase):phase)
+   const short=end-start<1.3
+   aftermath(c,m,target,short&&target.result==='glass'?.13+.92*phase:phase)
+ }
+}
+// Several simultaneous losses share a screen. Each lane stays on the same
+// target until the figure is gone. Pages follow turn order, including twins.
+export function syncCast(cuts){
+ if(cuts.length<3||!cuts[0].target)return cuts
+ const count=cuts.length,begin=cuts[0].start
+ const rows=Math.ceil(count/9),pages=Math.ceil(count/(3*rows))
+ const span=(cuts.at(-1).end-begin)/pages
+ const grouped=[]
+ for(let page=0;page<pages;page++){
+   const start=begin+page*span,end=start+span
+   const first=Math.round(page*count/pages),stop=Math.round((page+1)*count/pages)
+   const size=stop-first
+   for(let i=first;i<stop;i++){
+     const at=start+span*(.2+(i-first)*.11/size)
+     grouped.push({...cuts[i],start,at,end,gain:cuts[i].gain/Math.sqrt(size)})
+   }
+ }
+ return grouped
+}
+export function reactCast(c,m,cuts,t){
+ if(cuts.length<3){
+   const cut=cuts.find(x=>t<x.end)||cuts.at(-1)
+   reaction(c,m,cut,t,cut===cuts.at(-1))
+   return
+ }
+ const shared=syncCast(cuts)
+ const page=(shared.find(x=>t<x.end)||shared.at(-1)).start
+ const lanes=shared.filter(x=>x.start===page)
+ const height=720/Math.ceil(lanes.length/3)
+ for(const [i,cut] of lanes.entries()){
+   const row=Math.floor(i/3),cols=Math.min(3,lanes.length-3*row)
+   const col=i%3,w=1280/cols,scale=Math.max(w/1280,height/720)
+   const x=Math.min(1280*scale-w,Math.max(0,mark(cut.target).x*scale-w*.5))
+   c.save()
+   c.translate(w*col,height*row)
+   c.beginPath();c.rect(0,0,w,height);c.clip()
+   c.translate(-x,(height-720*scale)*.5);c.scale(scale,scale)
+   reaction(c,m,cut,t)
+   c.restore()
  }
 }
 function montage(c,p,m,t){
  const {cuts,key}=p
  if(t<cuts[0].start){
-   if(key==='bomb')exposure(c,m.blow,t,[.56,.855,1.07])
-   else if(key==='command')exposure(c,m.decree,t,[.34,.58,.81])
-   else cell(c,m.clock,t<.5?3:1)
+   if(key==='bomb')rollAt(c,m.blow,t,1.205,'d10')
+   else if(key==='command')rollAt(c,m.decree,t,1.04,'order-'+p.source)
+   else rollAt(c,m.clock,t,1.04,'sandglass')
    return
  }
- const cut=cuts.find(x=>t<x.end)||cuts.at(-1)
- if(t>=3.48&&cut.target.result==='glass')cell(c,m.hush,0)
- else reaction(c,m,cut,t,cut===cuts.at(-1))
+ reactCast(c,m,cuts,t)
 }
 function gun(c,p,m,t){
  const target=p.targets[0]
- if(t<1.02)exposure(c,m.draw,t,[.23,.43,.79])
+ if(t<1.02)rollAt(c,m.draw,t,1.02,'d7')
  else if(t<1.625){
    const u=(t-1.02)/.605
    cover(c,m.passage,-1,1.18)
    slug(c,m.shots,{x:86+1030*u+358*u**7,y:352-34*u,w:276,angle:-.033})
- }else if(t<2.078){
-   portrait(c,m,target.k)
-   const {x,y}=contact(target.k)
-   const path=projectile(Math.min(t,2.045),x,y)
+ }else if(t<2.045){
+   ready(c,m,target)
+   const {x,y}=mark(target)
+   const path=projectile(t>=2?2.045:t,x,y)
    if(path)slug(c,m.shots,path)
- }else aftermath(c,m,target,(t-2.078)/1.62)
+ }else aftermath(c,m,target,(t-2.045)/1.44)
 }
 export function paintAction(c,p,m,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
@@ -200,15 +232,17 @@ export function paintAction(c,p,m,t){
  else if(p.cuts.length)montage(c,p,m,t)
  else if(p.key==='assassin')gun(c,p,m,t)
  else if(p.key==='lance'){
-   if(t<1.45)exposure(c,m.shaft,t,[.36,.64,1.12])
+   if(t<1.45)rollAt(c,m.shaft,t,1.45,'d14')
    else if(t<2.045)portrait(c,m,p.targets[0].k)
-   else aftermath(c,m,p.targets[0],(t-2.045)/1.66)
- }else if(t<1.43)exposure(c,m.order,t,[.39,.83,1.13])
+   else aftermath(c,m,p.targets[0],(t-2.045)/1.37)
+ }else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')
  else{
-   const n=p.targets.length,span=2.19/n
-   const j=Math.min(n-1,Math.floor((t-1.43)/span))
-   const start=1.43+span*j
-   reaction(c,m,{target:p.targets[j],start,at:start+Math.min(span*.37,.615),end:start+span},t,j===n-1)
+   const span=2.19/p.targets.length
+   const cuts=p.targets.map((target,j)=>{
+     const start=1.43+span*j
+     return {target,start,at:start+Math.min(span*.37,.615),end:start+span}
+   })
+   reactCast(c,m,cuts,t)
  }
  c.restore()
 }

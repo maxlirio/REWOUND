@@ -1,7 +1,7 @@
-import {chapterKeys,preview as previewScene,battlefields} from './story.js?v=3'
-import {matchups,encounter} from './battle.js?v=3'
-import {theater,finale} from './cinema.js?v=7'
-import {mixer} from './sound.js?v=4'
+import {chapterKeys,preview as previewScene,battlefields} from './story.js?v=4'
+import {matchups,encounter} from './battle.js?v=4'
+import {theater,finale} from './cinema.js?v=8'
+import {mixer} from './sound.js?v=5'
 
 import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=13';
@@ -192,10 +192,10 @@ function setup(){
  if(screen==='connecting'){root.innerHTML=header()+'<div class="waiting">'+title(code,'Joining room')+indicator()+btn('leave','Back to menu','outline')+'</div>';updateConnection();return}
  let scroll=window.scrollY;const first=!$('.build')
  const taken=me?guestInfo:sets[1]?.chief;
- const lobby=practice?tag('Practice duel'):'<div class="roomstrip">'+btn('copy',tag('Room')+'<strong>'+code+'</strong>'+icon('copy'),'code',tip('Copy room code'))+btn('link',icon('link')+' Invite link','bare')+indicator()+'</div>';
+ const lobby=practice?tag('Practice'):'<div class="roomstrip">'+btn('copy',tag('Room')+'<strong>'+code+'</strong>'+icon('copy'),'code',tip('Copy room code'))+btn('link',icon('link')+' Invite link','bare')+indicator()+'</div>';
  let objective=mode==='f'?S.f[2]:C[mode+(side===me?'A':'B')].r.at(-1);
  root.innerHTML=header()+'<section class="shell build"><div class="lobby">'+lobby+'<div>'+tag('Opponent')+' <b>'+esc(names[other()]||'Waiting for player…')+'</b> '+(taken?icon('check'):'')+'</div></div>'+
- (!practice&&!me?'<p class="roomtip">Share the code or invite link with one friend. Keep this tab open until the duel ends.</p>':'')+
+ (!practice&&!me?'<p class="roomtip">Share the room code or invite link. Keep this tab open.</p>':'')+
  '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
 
  '<div class="bench"><section class="captain"><div class="sectionhead"><h3>Commander</h3></div><div class="biography">'+captain()+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<span>'+C[k].n.split(' ')[0]+'</span>','chief '+(k===chief?'picked':''),tip(C[k].n+(k===taken?' · Opponent’s Commander':''))+' aria-pressed="'+(k===chief)+'" '+disabled(mine||k===taken))).join('')+'</div></section>'+
@@ -375,6 +375,7 @@ function slideCards(before,processed){
 function refresh(v){
  clearLook()
  suspendDrag(false)
+ const previousPower=view?.E.map(b=>b.power)
  const old=view,changed=!old||v.serial!==old.serial||v.win!==old.win
  const animate=changed&&motion()&&!document.hidden&&v.win===null
  const before=animate&&old?cardPlaces():new Map()
@@ -398,7 +399,14 @@ function refresh(v){
  }
  if(screen!=='battle')window.scrollTo(0,0)
  screen='battle';document.body.className='battle';board(old?.cur!==v.cur||!!old?.resolution&&!v.resolution)
- particles(0)
+ if(animate&&previousPower){
+   for(const lane of root.querySelectorAll('.occupied')){
+     const e=Number(lane.closest('.era').dataset.era),i=Number(lane.dataset.seat)
+     if(previousPower[e]?.[i]!==v.E[e].power[i]){
+       lane.querySelector('strong').animate([{scale:.86},{scale:1.28,filter:'brightness(1.8)',offset:.32},{scale:1}],{duration:470,easing:'ease-out'})
+     }
+   }
+ }
  if(animate){
    slideCards(before,new Set(effects.map(f=>f.id)))
    const ids=new Set(old?.P[me].hand.map(x=>x.id)||[])
@@ -536,8 +544,8 @@ function showOptions(){
 function player(i){
  let p=view.P[i],mine=i===me;
  const history=!mine&&p.historicalInHand?btn('piles:'+i,historicalBack()+p.historicalInHand+' Historical','history-count',tip(p.historicalInHand+' Historical in hand · View card backs')):''
- return '<div class="profile '+color(i)+'">'+btn('detail:'+p.chief.k,pic(p.chief.k),'avatar',tip(C[p.chief.k].n))+'<div><b>'+label(i)+(mine?' · You':'')+(view.init===i?' <em title="Initiative">◆</em>':'')+'</b><small>'+C[p.chief.k].n+' · '+(p.zone?'Command Zone':p.deployed<0?'In Queue':era(p.deployed))+'</small>'+history+'</div>'+
- btn('piles:'+i,icon('cards')+(mine?p.hand.length:p.hand)+' · '+p.deck+' · '+p.discard.length,'bare piles',tip('Hand · Deck · Discard'))+'</div>'
+ return '<div class="profile '+color(i)+'">'+btn('detail:'+p.chief.k,pic(p.chief.k),'avatar',tip(C[p.chief.k].n))+'<div><b>'+label(i)+(mine?' · You':'')+(view.init===i?' <em title="Initiative">◆</em>':'')+'</b><small>'+C[p.chief.k].n+' · '+(p.zone?'Ready':p.deployed<0?'In Queue':era(p.deployed))+'</small>'+history+'</div>'+
+ btn('piles:'+i,icon('cards')+(mine?p.hand.length:p.hand),'bare piles',tip('View piles · '+p.deck+' in deck · '+p.discard.length+' discarded'))+'</div>'
 }
 function pile(i){
  const p=view.P[i]
@@ -602,8 +610,8 @@ function showPiece(id){
 }
 function dropShelf(){
  const p=view.P[me],r=view.cur
- const cmd=p.zone?btn('detail:'+p.chief.k,face(p.chief.k)+'<small>Deploy</small>','stock','data-special="deploy"'):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
- const rewind=p.rew.includes(r)?btn('detail:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"'):''
+ const cmd=p.zone?btn('pay:deploy:'+p.chief.k,face(p.chief.k)+'<small>Deploy</small>','stock','data-special="deploy"'):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
+ const rewind=p.rew.includes(r)?btn('pay:rewind:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"'):''
  return '<div class="stocks">'+cmd+rewind+cardStacks(me)+'</div>'
 }
 
@@ -618,7 +626,7 @@ function handDetail(id){
 }
 function board(focusEra=false){
  const v=view,p=v.prompt,active=p?.i===me,current=v.cur,over=v.win!==null
- const left=focusEra?undefined:$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0
+ const previousLeft=$('.timeline')?.scrollLeft,handScroll=$('.hand')?.scrollLeft||0
  const heads='<div class="matchhead">'+btn('objective',icon('flag')+S[mode][0],'bare')+(practice?'':btn('copy',code+icon('copy'),'bare'))+indicator()+'</div>'
  const pick=active&&p.kind!=='turn'
  const watch=active&&!pick&&p.opts.some(keepingWatch)
@@ -627,7 +635,8 @@ function board(focusEra=false){
  const r=v.resolution,stepping=atStep()
  const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
  const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):watch?'Tap the glowing Informant to move your Commander for free.':active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag to an Era or tap a card.':''
- root.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
+ const shell=document.createElement('template')
+ shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
  (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
@@ -635,9 +644,31 @@ function board(focusEra=false){
  btn('menu',icon('tune')+'<span>Menu</span>','bare',tip('Duel menu'))+'</div>'+
  '<div class="lower'+(stepping?' resolving':'')+'">'+dropShelf()+(stepping?queuePanel(r):'')+
  '<div class="hand">'+(v.P[me].hand.map(handCard).join('')||(stepping?'':'<p>Hand empty</p>'))+'</div></div></div>'
+ // Preserve the chrome, live art and scroll position when a turn changes.
+ // Leave cards with engine choices fresh so an old drop or target cannot survive.
+ const next=shell.content
+ const activeControl=root.contains(document.activeElement)?document.activeElement?.dataset.a:null
+ const currentHeader=$('header')
+ if(currentHeader&&$('.table')){
+   const head=next.querySelector('header')
+   if(head.querySelector('.matchhead').children.length===currentHeader.querySelector('.matchhead')?.children.length){
+     head.replaceWith(currentHeader)
+   }
+ }
+ const previous=root.querySelector('.roundbar'),bar=next.querySelector('.roundbar')
+ if(previous&&previous._key===bar.innerHTML)bar.replaceWith(previous)
+ else bar._key=bar.innerHTML
+ root.replaceChildren(next)
+ if(activeControl&&/^(?:pace:|hand:|piece:|menu$|sound$)/.test(activeControl)&&!dlg.open){
+   const same=root.querySelector('[data-a="'+CSS.escape(activeControl)+'"]')
+   same?.focus({preventScroll:true})
+ }
  updateConnection();updatePace()
  const tl=$('.timeline')
- tl.scrollLeft=left??(tl.children[current].offsetLeft-(tl.clientWidth-tl.children[current].offsetWidth)/2)
+ const center=n=>tl.children[n].offsetLeft-(tl.clientWidth-tl.children[n].offsetWidth)/2
+ tl.scrollLeft=previousLeft??center(current)
+ if(!stepping&&focusEra&&previousLeft!=null)tl.scrollTo({left:center(current),behavior:motion()?'smooth':'instant'})
+
  if(spent)tl.querySelector('.watching')?.scrollIntoView({block:'nearest',inline:'nearest'})
  if(r){
    const col=tl.children[r.e]
@@ -645,7 +676,7 @@ function board(focusEra=false){
    const marker=col.querySelector('[data-card="'+r.id+'"]')||document.querySelector('.table [data-piece="'+r.id+'"]')
    marker?.classList.add('resolving-card')
    if(stepping){
-     tl.scrollLeft=col.offsetLeft-(tl.clientWidth-col.offsetWidth)/2
+     tl.scrollTo({left:center(r.e),behavior:motion()?'smooth':'instant'})
      const panel=$('.queue-step')
      panel.querySelector('.queue-time').style.animationDuration=delayFor(r)+'ms'
      if(panel.getBoundingClientRect().bottom>innerHeight)panel.scrollIntoView({block:'nearest'})
@@ -896,7 +927,8 @@ function aim(d){
    d.target?.classList.remove('under');el?.classList.add('under');d.target=el
  }
  const move=el&&d.moves.find(o=>o.index===Number(el.dataset.drop))
- d.message.textContent=move?move.label:'Drop on a highlighted space'
+ const label=move?move.label:'Drop on a highlighted space'
+ if(label!==d.message.textContent)d.message.textContent=label
 }
 function dragMove(event){
  const d=drag
@@ -915,6 +947,13 @@ function dragMove(event){
  d.ghost.style.transform='translate3d('+(d.cx-d.w*.5)+'px,'+(d.cy-d.w*(d.touch?1.03:.68))+'px,0) rotate('+Math.max(-7,Math.min(7,dx*.022))+'deg)'
  aim(d)
 }
+function payment(moves,move){
+ const picks=moves.filter(o=>o.e===move.e).map(o=>{
+   const h=view.P[me].hand.find(x=>x.id===o.hand)
+   return btn('choose:'+o.index,face(h.k,h.o)+'<span>'+esc(C[h.k].n)+'</span>','pickcard')
+ })
+ dialog(title(esc(move.label),'Choose a card to discard')+'<div class="spread options">'+picks.join('')+'</div>'+btn('detail:'+move.k,icon('eye')+' Inspect '+C[move.k].n,'bare'),'large payment')
+}
 function release(event){
  const d=drag
  if(!d||event.pointerId!==d.pointer)return
@@ -924,12 +963,7 @@ function release(event){
  const ok=move&&d.serial===view?.serial&&(d.cost?legalMoves()[move.index]?.op===d.cost:legalMoves()[move.index]?.hand===d.id)&&(practice||status==='Connected')
  if(ok&&d.cost){
    suspendDrag(false)
-   const picks=d.moves.filter(o=>o.e===move.e).map(o=>{
-     const h=view.P[me].hand.find(x=>x.id===o.hand)
-     return btn('choose:'+o.index,face(h.k,h.o)+'<span>'+esc(C[h.k].n)+'</span>','pickcard')
-   })
-   dialog(title(esc(move.label),'Choose a card to discard')+'<div class="spread options">'+picks.join('')+'</div>','large payment')
-   return
+   return payment(d.moves,move)
  }
  if(ok)dropOrigin={id:d.id,x:d.cx,y:d.cy,serial:d.serial}
  suspendDrag(!ok)
@@ -1017,6 +1051,11 @@ installControls(root,dlg,b=>{
  case 'era':inspectEra(+k);break;
  case 'piece':showPiece(+k);break;
  case 'hand':handDetail(+k);break;
+ case 'pay':{
+   const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>o.op===k)
+   if(moves.length)payment(moves,moves[0]);else detail(arg)
+   break
+ }
  case 'pace':pace(k,view.serial);break;
  case 'examine':
    if(!paused)pace('pause',view.serial)
@@ -1033,7 +1072,7 @@ window.addEventListener('beforeunload',e=>{if(!practice&&view&&view.win===null&&
 window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,view});
 const canvas=$('#dust'),ctx=canvas.getContext('2d')
 function particles(){
- if(!['home','battle'].includes(screen))return
+ if(screen!=='home')return
  canvas.width=innerWidth;canvas.height=innerHeight
  if(screen==='battle')return
  if(motion()){

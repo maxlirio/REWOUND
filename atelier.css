@@ -221,3 +221,67 @@ dialog fieldset button.selected{background:#ecd09a;color:#14181a}
 @keyframes turnLight{to{box-shadow:0 0 17px 2px #61cec4}}
 @keyframes stepIn{from{opacity:.42;translate:0 4px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.home .shelf button.bare{border:0;box-shadow:none}
+.battle .matchhead .bare,.battle .eventbar>button.bare{border:none;background:transparent}
+.battle .matchhead .bare:hover,.battle .eventbar>button.bare:hover,.home .shelf button.bare:hover{color:var(--gold);filter:brightness(1.13)}
+.battle .avatar img{object-fit:cover}
+.battle .matchhead .bare:first-child{font:1.25rem SerifTitle;color:#f6ecd7}
+.battle .matchhead .bare:first-child svg{color:var(--brass)}
+.battle .eventbar aside.targeting h3{text-wrap:balance}
+.battle .stocks .stock[data-special] small{color:#ffe1a4}
+.battle .stock[data-special]:hover .face{box-shadow:0 2px 10px #edc57e77}
+.battle .era.current .lane{background:linear-gradient(90deg,color-mix(in srgb,var(--team) 10%,#00141b50),transparent)}
+.battle .hand .handcard{scroll-snap-align:start}
+.battle .eventbar .source,.battle .reopen,.battle .eventbar aside .choice,.battle .piles{min-height:2.5rem}
+.selecting .scenario>div{padding-top:4rem}
+.battle .matchhead,.battle .eventbar{min-width:0}
+@media(min-width:1101px){
+ .battle .profile{gap:1rem}
+ .battle .rival{margin-left:0}
+ .battle .roundbar{grid-template-columns:minmax(0,1fr) minmax(8rem,11vw) auto minmax(8rem,11vw) minmax(0,1fr);gap:1.65vw}
+}
+@media(max-width:750px){
+ .battle .matchhead .bare:first-child{font:1.05rem SerifTitle;padding-inline:.3rem;max-width:46vw}
+ .battle .table .roundbar{padding:.35rem .65rem;min-height:58px}
+ .battle .roundbar .profile{display:flex;flex-wrap:wrap;gap:.2rem .45rem;align-items:center;min-width:0}
+ .battle .roundbar .profile small{display:none}
+ .battle .roundbar .profile:last-child{justify-content:flex-start}
+ .battle .roundbar .profile button.piles{display:inline-flex;width:auto;gap:.3rem;margin:0;padding:.18rem .2rem;min-height:2.25rem}
+ .battle .profile .history-count{min-height:1.65rem}
+ .battle .eventbar{margin-top:.1rem}
+ .battle .timeline{padding-block:.37rem}
+ .battle .table .hand{gap:.6rem;padding:.72rem .85rem .7rem}
+ .battle .table .handcard{min-width:clamp(83px,25vw,118px)}
+ .battle .era .lane{padding:.2rem}
+ .battle .table .queue{padding-block:.2rem .38rem}
+ .battle .eventbar .choice{font-size:.84rem}
+ .battle .queue-step{padding:.6rem}
+ .battle .roster .deck-toggle{width:2.25rem;height:2.25rem}
+ .battle .table .profile b{max-width:27vw;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-height:760px) and (max-width:750px){
+ .battle .timeline .era .lane{min-height:41px}
+ .battle .erahead{height:29px}
+ .battle .table .queue{min-height:0}
+ .battle .timeline .era .lane strong{font-size:.92rem}
+ .battle .table .handcard{min-width:clamp(80px,13svh,108px)}
+}
+@media(min-width:751px) and (max-height:835px){
+ .bench .sectionhead{margin:.4rem 0}
+ .build .mission img{height:5.8rem}
+ .roster .deck-slot{min-height:clamp(57px,9.32svh,78px)}
+ .build .portrait{height:24svh}
+ .bench .chief img{height:8.8svh}
+ .bench .ability{font-size:.94rem}
+ .battle .table .hand{padding:.96rem .5rem 1.33rem}
+ .battle .eventbar{min-height:3.2rem;padding-block:.18rem}
+ .battle .era .lane{min-height:clamp(43px,7.6svh,75px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .home .tools button,.home .shelf button{transition:color .25s,transform .25s var(--ease)}
+ .home .tools button:hover,.home .shelf button:hover{transform:translateY(-2px)}
+ .home .hero .maker img{animation:markGlow 4s ease-in-out alternate infinite}
+ .battle .erahead span:first-child{transition:color .2s}
+ .battle .profile .piles:hover,.battle .erahead:hover span:first-child{color:#ffd788}
+}
+@keyframes markGlow{to{filter:drop-shadow(0 2px 8px #ecb356a3) brightness(1.12)}}
