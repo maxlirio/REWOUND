@@ -2,7 +2,7 @@ import {chapterKeys,preview as previewScene,battlefields} from './story.js?v=3'
 import {matchups,encounter} from './battle.js?v=3'
 import {theater,finale} from './cinema.js?v=7'
 import {mixer} from './sound.js?v=4'
-import {drawGlass} from './glass.js'
+
 import {cards as C} from './cards.js';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=13';
 import {roomCode,connect} from './room.js?v=2';
@@ -10,6 +10,10 @@ import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
+ film:'M3 8h18v13H3zM3 8l-1-4 18-3 1 4zM8 3l3 3m4-4 3 3M10 12l5 3-5 3z',
+ tune:'M2 7h9m5 0h6M2 17h4m5 0h11M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+ crest:'M12 2l8 3v7q0 5-8 10-8-5-8-10V5zM8 7h8l-7 9h6z',
+
  add:'M12 4v16M4 12h16',door:'M13 3h7v18h-7M3 12h13m-6-6 6 6-6 6',
  bot:'M3 3l5 1 12 12-4 4L4 8zM14 18l4-4m-1 3 5 5M21 3l-5 1-3 3m-6 6-3 3 4 4 3-3M2 22l5-5m-2-3 5 5',
  book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
@@ -54,13 +58,30 @@ let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0
 const other=()=>1-me, label=i=>esc(names[i]||['Blue','Red'][i]), role=i=>mode==='f'?'Revisionist':C[mode+(side===i?'A':'B')].n;
 const settings=()=>btn('sound',icon(muted?'mute':'sound'),'bare',tip(muted?'Enable sounds':'Mute sounds'))+btn('full',icon('full'),'bare',tip('Fullscreen (F)'));
 const header=(extra='')=>'<header>'+btn('home','<img src="mark.svg" alt=""> Rewound','brand')+extra+'<div class="tools">'+btn('guide',icon('book')+'<span>How to play</span>','bare',tip('How to play'))+settings()+'</div></header>';
+
+let films=['all','end','off'].includes(prefs.get('rwFilms'))?prefs.get('rwFilms'):'all'
+let quick=prefs.get('rwQuick')==='1'
+function preferences(){
+ const option=(key,label,on)=>btn(key,label,on?'selected':'','aria-pressed="'+on+'"')
+ return '<fieldset><legend>Films during play</legend>'+['all','end','off'].map((key,i)=>option('films:'+key,['All','Finales','Off'][i],films===key)).join('')+'</fieldset>'+
+  (practice||!me?'<fieldset><legend>Queue speed</legend>'+option('speed:normal','Standard',!quick)+option('speed:fast','Quick',quick)+'</fieldset>':'')
+}
+function settingsMenu(){
+ dialog(title('Settings','Rewound')+preferences()+btn('close','Done','gold wide'),'game-settings')
+}
+function enter(){
+ if(!motion())return
+ const items=root.querySelectorAll('.hero h1,.hero .motto,.play-row,.scenario,.captain,.roster')
+ items.forEach((el,i)=>el.animate([{opacity:0,translate:'0 9px'},{opacity:1,translate:'0 0'}],{duration:410,easing:'cubic-bezier(.2,.7,.2,1)',fill:'backwards',delay:Math.min(6,i)*48}))
+}
 function home(){
  screen='home';document.body.className='home';particles(0)
- root.innerHTML='<div class="border"><i></i><i></i><i></i><i></i></div><div class="topbar">'+btn('guide',icon('book')+' How to play','bare')+btn('archive',icon('cards')+' Card archive','bare')+btn('gallery',icon('eye')+' Cinema','bare films')+'<div class="tools">'+settings()+'</div></div>'+
- '<section class="hero"><div class="seal"><i></i><img alt="" src="mark.svg"><i></i></div><h1>Rewound</h1><div class="subtitle">History belongs to the victor.</div><div class="buttons">'+
- btn('create',icon('add')+'Create room','gold','id="create"')+btn('join',icon('door')+'Join room','outline','id="join"')+
- btn('practice',icon('bot')+'Practice against AI','bare practice','id="practice"')+
- '</div></section><footer><span>Two players</span><b>◆</b><span>Four scenarios</span><b>◆</b><span>Five eras</span></footer>';
+ const action=(key,symbol,text)=>btn(key,icon(symbol)+'<span>'+text+'</span>'+icon('arrow'),'play-row','id="'+key+'"')
+ root.innerHTML='<div class="topbar"><div class="tools">'+btn('settings',icon('tune'),'bare',tip('Settings'))+settings()+'</div></div>'+
+ '<section class="hero"><div class="maker"><img alt="" src="mark.svg"><i></i></div><h1>Rewound</h1><div class="motto">History belongs to the victor.</div><nav aria-label="Play">'+
+ action('create','crest','Create room')+action('join','door','Join room')+action('practice','bot','Practice against AI')+
+ '</nav></section><nav class="shelf" aria-label="Explore">'+btn('guide',icon('book')+'How to play','bare')+btn('archive',icon('cards')+'Card archive','bare')+btn('gallery',icon('film')+'Cinema','bare films')+'</nav>'
+ enter()
 }
 function nameField(){return '<label>Display name<input id="name" maxlength="18" placeholder="Revisionist" autocomplete="nickname" value="'+esc(prefs.get('rwName')||'')+'"></label>'}
 function joinForm(c=''){
@@ -70,10 +91,11 @@ function joinForm(c=''){
 }
 function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','Red'][i];prefs.set('rwName',$('#name').value.trim()?names[i]:null)}
 function scenarios(ai){
- screen='scenarios';practice=ai;document.body.className='inner';
- root.innerHTML=header()+'<section class="shell"><div class="pagehead">'+title('Choose a scenario',ai?'Practice · Single player':'Create room · Online duel')+'</div><div class="scenarios">'+
- Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,'<img class="vista" alt="" src="assets/scene-'+k+'.webp">'+'<div>'+tag(date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''))).join('')+
+ screen='scenarios';practice=ai;document.body.className='inner selecting';
+ root.innerHTML=header()+'<section class="shell"><div class="pagehead">'+title('Choose a scenario',ai?'Practice':'Play online')+'</div><div class="scenarios">'+
+ Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,'<i class="scenario-index">'+['I','II','III','IV'][i]+'</i><img class="vista" alt="" src="assets/scene-'+k+'.webp">'+'<div>'+tag(date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''),'aria-pressed="'+(mode===k)+'"')).join('')+
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
+ enter()
 }
 function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 function startRoom(k,i){
@@ -118,7 +140,7 @@ function receive(m){
    mine=m.ready;screen='setup';setup()
   }
   if(m.type==='state'&&m.v){
-    paused=!!m.paused
+    paused=!!m.paused;quick=!!m.quick
     if(roundId===m.id&&view?.serial===m.v.serial&&view.win===m.v.win&&offer===m.offer){updatePace();return}
     roundId=m.id;offer=m.offer;mode=m.v.mode;side=m.v.side;names=m.v.P.map(p=>p.name);refresh(m.v)
   }
@@ -126,7 +148,7 @@ function receive(m){
 }
 function sync(){
  if(!net||me)return;
- net.send(engine?{type:'state',id:roundId,v:engine.view(1),offer,paused}:{type:'lobby',id:roundId,side,init,mode,name:names[0],joined:!!names[1],ready:!!sets[1],chief:sets[0]?.chief})
+ net.send(engine?{type:'state',id:roundId,v:engine.view(1),offer,paused,quick}:{type:'lobby',id:roundId,side,init,mode,name:names[0],joined:!!names[1],ready:!!sets[1],chief:sets[0]?.chief})
 }
 function updateConnection(){const el=$('#connection');if(el){el.textContent=status;el.classList.toggle('online',status==='Connected'||practice||status==='Room open')}}
 const indicator=()=>'<span id="connection" class="tag"></span>';
@@ -146,25 +168,42 @@ function togglePick(k){
    dialog(title('Replace a card','Adding '+esc(C[k].n))+'<p>Choose a card to take out of your deck.</p><div class="swaps">'+picks.map(old=>btn('swap:'+k+':'+old,pic(old)+esc(C[old].n),'swap')).join('')+'</div>','swapmenu')
    return
  }
- dlg.close();setup()
+ dlg.close();redrawPicks()
+}
+function redrawPicks(){
+ const poolEl=$('.pool')
+ if(!poolEl)return setup()
+ for(const k of pool){
+   const el=poolEl.querySelector('[data-a="quick:'+k+'"]')
+   if(el?.getAttribute('aria-pressed')===String(picks.includes(k)))continue
+   const node=el.parentNode,focus=el===document.activeElement
+   node.outerHTML=deckTile(k)
+   if(focus)poolEl.querySelector('[data-a="quick:'+k+'"]').focus({preventScroll:true})
+ }
+ $('.deck-count').outerHTML=deckSummary()
+ $('[data-a="ready"]').disabled=!!(mine||picks.length!==10||me&&status!=='Connected')
+}
+function captain(){
+ return '<div class="portrait">'+pic(chief)+'<div>'+tag(C[chief].r[0].split(' / ')[1])+'<h3>'+C[chief].n+'</h3></div></div><p class="ability">'+C[chief].r[1]+'</p>'
 }
 function setup(){
  clearLook()
  document.body.className='inner';
  if(screen==='connecting'){root.innerHTML=header()+'<div class="waiting">'+title(code,'Joining room')+indicator()+btn('leave','Back to menu','outline')+'</div>';updateConnection();return}
- let scroll=window.scrollY;
+ let scroll=window.scrollY;const first=!$('.build')
  const taken=me?guestInfo:sets[1]?.chief;
  const lobby=practice?tag('Practice duel'):'<div class="roomstrip">'+btn('copy',tag('Room')+'<strong>'+code+'</strong>'+icon('copy'),'code',tip('Copy room code'))+btn('link',icon('link')+' Invite link','bare')+indicator()+'</div>';
  let objective=mode==='f'?S.f[2]:C[mode+(side===me?'A':'B')].r.at(-1);
  root.innerHTML=header()+'<section class="shell build"><div class="lobby">'+lobby+'<div>'+tag('Opponent')+' <b>'+esc(names[other()]||'Waiting for player…')+'</b> '+(taken?icon('check'):'')+'</div></div>'+
  (!practice&&!me?'<p class="roomtip">Share the code or invite link with one friend. Keep this tab open until the duel ends.</p>':'')+
  '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
- '<div class="sectionhead"><h3>Choose a Commander</h3>'+tag('01 / 02')+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<strong>'+C[k].n+'</strong><span>'+(k===taken?'Chosen by opponent':C[k].r[0].split(' / ')[1])+'</span>','chief '+(k===chief?'picked':''),disabled(mine||k===taken))).join('')+'</div>'+
- '<p class="ability"><b>'+C[chief].n+' · </b>'+C[chief].r[1]+'</p>'+
- '<div class="sectionhead"><h3>Build your deck</h3>'+btn('preset',icon('time')+' Reset to starter deck','bare',disabled(mine))+tag('02 / 02')+'</div><p>Choose 10 cards. Tap the artwork to inspect a card or use + to swap it in.'+(mode==='p'?' '+C[me===side?'luther':'pope'].n+' joins as your eleventh card.':'')+'</p>'+
- '<div class="pool">'+pool.map(deckTile).join('')+'</div></section>'+
+
+ '<div class="bench"><section class="captain"><div class="sectionhead"><h3>Commander</h3></div><div class="biography">'+captain()+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<span>'+C[k].n.split(' ')[0]+'</span>','chief '+(k===chief?'picked':''),tip(C[k].n+(k===taken?' · Opponent’s Commander':''))+' aria-pressed="'+(k===chief)+'" '+disabled(mine||k===taken))).join('')+'</div></section>'+
+ '<section class="roster"><div class="sectionhead"><h3>Starting deck</h3>'+btn('preset',icon('time')+' Starter deck','bare',disabled(mine))+'</div><p>'+(mode==='p'?C[me===side?'luther':'pope'].n+' joins as your eleventh card.':'Choose ten cards. Use + to swap in a new card.')+'</p>'+
+
+ '<div class="pool">'+pool.map(deckTile).join('')+'</div></section></div></section>'+
  '<div class="ready">'+deckSummary()+btn('ready',mine?'Waiting for opponent…':practice?'Start duel '+icon('arrow'):'Ready up '+icon('check'),'gold',disabled(mine||picks.length!==10||me&&status!=='Connected'))+'</div>';
- updateConnection();window.scrollTo(0,scroll)
+ updateConnection();window.scrollTo(0,scroll);if(first)enter()
 }
 function ready(){
  if(mine||picks.length!==10)return;
@@ -186,19 +225,27 @@ function checkStart(){
 // late button presses from skipping another card or answering a decision.
 let queueTimer,paused=false
 const atStep=()=>view?.prompt?.kind==='queue'
-const delayFor=r=>r.stage==='reveal'?1800:3500
+const delayFor=r=>r.stage==='reveal'?(quick?760:1450):(quick?1200:2500)
+function followFilm(next,delay,id=roundId,serial=view.serial){
+ // Revalidate at both edges. A skipped film, rematch or reconnect can change the turn.
+ if(id!==roundId||view?.serial!==serial||view.win!==null)return
+ if(cinema.playing)return setTimeout(()=>followFilm(next,delay,id,serial),85)
+ return setTimeout(()=>{if(id===roundId&&view?.serial===serial&&view.win===null)next()},delay)
+}
 function scheduleQueue(){
  clearTimeout(queueTimer)
  if(me||!atStep()||paused||!practice&&status!=='Connected')return
  const serial=view.serial,id=roundId
+ if(cinema.playing){
+   queueTimer=setTimeout(()=>{if(view?.serial===serial&&id===roundId)scheduleQueue()},90)
+   return
+ }
+ const panel=$('.queue-time')
+ if(panel&&panel.style.animationPlayState==='paused')panel.style.animationPlayState=''
  queueTimer=setTimeout(()=>{
-   function resume(){
-     if(id!==roundId||view?.serial!==serial||paused)return
-     if(cinema.playing){queueTimer=setTimeout(resume,160);return}
-     pace('next',serial)
-   }
-   resume()
- },delayFor(view.resolution)+(view.scene?4000:0))
+   if(id!==roundId||view?.serial!==serial||paused)return
+   pace('next',serial)
+ },delayFor(view.resolution))
 }
 function pace(action,serial){
  if(!atStep()||view.serial!==serial)return
@@ -238,11 +285,11 @@ function publish(){
  if(next.phase!=='Resolve')paused=false
  refresh(next);sync();scheduleQueue()
  if(practice&&view.prompt?.i===1){
-   clearTimeout(botTimer);botTimer=setTimeout(()=>{
+   clearTimeout(botTimer);botTimer=followFilm(()=>{
      let opts=engine.prompt.opts;
      const score=o=>o.score+Math.random()*1.8+(o.op==='play'&&['f7','f10','r4','r5','r7','r9','pope','luther'].includes(o.k)?6:0)+(o.op==='move'&&mode==='w'&&view.E[o.e].hold!==1?4:0);
      let best=opts.map((o,i)=>[score(o),i]).sort((a,b)=>b[0]-a[0])[0][1];act(1,best)
-   },view.scene?4390:740)
+   },view.scene?330:590)
  }
 }
 // Animate public movement without delaying the game engine or exposing either deck.
@@ -344,7 +391,7 @@ function refresh(v){
    dropOrigin=null
    if(dlg.open)dlg.close()
    document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
-   if(!v.scene&&v.win===null){
+   if((!v.scene||films!=='all')&&v.win===null){
      if(old&&v.effects.length)mix.effects(v.effects)
      else if(!old||v.round!==old.round)sound(true)
    }
@@ -381,11 +428,13 @@ function refresh(v){
  }
  const autoplay=changed&&motion()&&!document.hidden
  if(v.win!==null){
-   if(autoplay&&finale(v))cinema.play(finale(v),v.cast,result)
+   if(autoplay&&films!=='off'&&finale(v))cinema.play(finale(v),v.cast,result)
    else if(!cinema.playing)result()
- }else if(autoplay&&v.scene){
+ }else if(autoplay&&films==='all'&&v.scene){
    const {kind,tie,cast,fromRight,source}=v.scene
-   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,undefined,fromRight,source,v.scene)
+   const timer=$('.queue-time')
+   if(timer)timer.style.animationPlayState='paused'
+   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,()=>{if(timer)timer.style.animationPlayState=''},fromRight,source,v.scene)
  }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
@@ -416,7 +465,7 @@ function finish(i,what){
 function leave(){
  document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
  suspendDrag(false);dropOrigin=null;
- net?.close();net=null;clearTimeout(botTimer);dlg.close();names=['',''];resetLobby();practice=false;me=0;code='';roundId=0;history.replaceState(null,'',location.pathname);home()
+ net?.close();net=null;clearTimeout(botTimer);dlg.close();names=['',''];resetLobby();practice=false;me=0;quick=prefs.get('rwQuick')==='1';code='';roundId=0;history.replaceState(null,'',location.pathname);home()
 }
 
 
@@ -507,11 +556,11 @@ function timeline(b,n){
      return btn(watch>=0?'choose:'+watch:'piece:'+x.id,face(x.k,x.o)+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),watch>=0?'piece watching':'piece',tip(C[x.k].n+' · '+label(i)+hint)+' data-piece="'+x.id+'" data-card="'+x.id+'"')
    }).join('')
    const flags=b.flags[i]?btn('detail:'+(i===side?'pam':'bull'),'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'"'):''
-   return '<div class="lane '+color(i)+'" data-seat="'+i+'"><strong>'+b.power[i]+'</strong><div class="units">'+pieces+'</div>'+flags+'</div>'
+   return '<div class="lane '+color(i)+(row.length||b.power[i]?' occupied':' vacant')+'" data-seat="'+i+'"><strong>'+b.power[i]+'</strong><div class="units">'+pieces+'</div>'+flags+'</div>'
  }
  const q=b.q.map((x,j)=>btn('era:'+n,queueFace(x,j),'queued','data-card="'+x.id+'" data-queue="'+x.id+'" '+tip((j+1)+' · '+C[x.k].n))).join('')
  return '<section class="era '+(n===view.cur?'current':'')+'" data-era="'+n+'">'+
- btn('era:'+n,'<span>'+era(n)+'</span>'+(n===view.cur?tag('Current'):b.hold!=null?'<span class="'+color(b.hold)+'">'+icon('flag')+'</span>':icon('eye')),'erahead',tip('Inspect '+era(n)+' · '+b.q.length+' in Queue'))+
+ btn('era:'+n,'<span>'+era(n)+'</span>'+(b.hold!=null?'<span class="'+color(b.hold)+'">'+icon('flag')+'</span>':''),'erahead',tip('Inspect '+era(n)+' · '+b.q.length+' in Queue'))+
  lane(other())+'<div class="queue'+(b.q.length>2?' deep':'')+'">'+(q||btn('era:'+n,'Queue empty','empty'))+'</div>'+lane(me)+'</section>'
 }
 function cardStacks(i){
@@ -577,18 +626,18 @@ function board(focusEra=false){
  const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&!keepingWatch(o)?choice(o,i,false):'').join(''):''
  const r=v.resolution,stepping=atStep()
  const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
- const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):watch?'Tap the glowing Informant to move your Commander for free.':active&&!pick?'Drag a card to an Era or tap it for actions.':''
- root.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase">'+tag('Round '+String(v.round).padStart(2,'0')+'  ·  '+v.phase)+'<b>'+era(current)+'</b></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
+ const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):watch?'Tap the glowing Informant to move your Commander for free.':active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag to an Era or tap a card.':''
+ root.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
  (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
  '<aside class="'+(active?'active':'')+'" aria-live="polite">'+(p?.source?btn('detail:'+p.source,icon('info'),'bare source',tip(C[p.source].n)):'')+'<div><h3>'+info+'</h3><small>'+hint+'</small></div>'+opts+'</aside>'+
- btn('objective',icon('flag')+'<span>'+role(me)+'</span>','bare',tip('Objective'))+btn('menu','Menu','bare')+'</div>'+
+ btn('menu',icon('tune')+'<span>Menu</span>','bare',tip('Duel menu'))+'</div>'+
  '<div class="lower'+(stepping?' resolving':'')+'">'+dropShelf()+(stepping?queuePanel(r):'')+
  '<div class="hand">'+(v.P[me].hand.map(handCard).join('')||(stepping?'':'<p>Hand empty</p>'))+'</div></div></div>'
  updateConnection();updatePace()
  const tl=$('.timeline')
- tl.scrollLeft=left??(tl.children[current].offsetLeft-tl.offsetLeft)
+ tl.scrollLeft=left??(tl.children[current].offsetLeft-(tl.clientWidth-tl.children[current].offsetWidth)/2)
  if(spent)tl.querySelector('.watching')?.scrollIntoView({block:'nearest',inline:'nearest'})
  if(r){
    const col=tl.children[r.e]
@@ -693,7 +742,7 @@ function result(){
 }
 function menu(){
  if(view.win!==null)return result();
- dialog(title('Duel menu',practice?'Practice':code)+btn('guide','How to play','outline wide')+btn('archive','Card archive','outline wide')+btn('end:draw',offer===me?'Draw offered':'Offer a draw','outline wide')+btn('confirm','Concede','outline wide')+btn('leave','Leave room','bare wide'))
+ dialog(title('Duel menu',practice?'Practice':code)+preferences()+btn('guide','How to play','outline wide')+btn('archive','Card archive','outline wide')+btn('end:draw',offer===me?'Draw offered':'Offer a draw','outline wide')+btn('confirm','Concede','outline wide')+btn('leave','Leave room','bare wide'))
 }
 function logbook(){dialog(title('Duel history','Newest first')+'<ol>'+view.log.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>')}
 async function copy(link){let text=link?location.origin+location.pathname+'?room='+code:code;try{await navigator.clipboard.writeText(text);toast(link?'Invite link copied':'Room code copied')}catch{dialog(title('Share room','Invite a friend')+'<input readonly value="'+esc(text)+'">');dlg.querySelector('input').select()}}
@@ -919,10 +968,17 @@ installControls(root,dlg,b=>{
  switch(a){
  case 'home':if(screen==='battle')menu();else if(['setup','connecting'].includes(screen))dialog(title('Leave this room?','Return to menu')+btn('leave','Leave room','gold wide'));else leave();break;
  case 'leave':leave();break;
+ case 'settings':settingsMenu();break;
+ case 'films':case 'speed':{
+   if(a==='films'){films=k;prefs.set('rwFilms',k)}
+   else {quick=k==='fast';prefs.set('rwQuick',quick?'1':'0');if(atStep()){const el=$('.queue-time');el.style.animationDuration=delayFor(view.resolution)+'ms';scheduleQueue();sync()}}
+   for(const el of b.parentNode.querySelectorAll('button')){el.classList.toggle('selected',el===b);el.setAttribute('aria-pressed',el===b)}
+   break
+ }
  case 'sound':toggleSound();sound();break;
  case 'full':fullscreen();break;
  case 'create':case 'practice':scenarios(a==='practice');break;
- case 'scenario':mode=k;document.querySelectorAll('.scenario').forEach(x=>x.classList.toggle('picked',x===b));break;
+ case 'scenario':mode=k;document.querySelectorAll('.scenario').forEach(x=>{x.classList.toggle('picked',x===b);x.setAttribute('aria-pressed',x===b)});break;
  case 'begin':rememberName(0);window.scrollTo(0,0);startRoom(practice?'':roomCode(),0);break;
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
@@ -936,9 +992,19 @@ installControls(root,dlg,b=>{
  case 'read':dialog(preview(k)+btn('archive','Back to archive','outline wide'),'detail');break;
  case 'detail':detail(k,arg===undefined?me:+arg);break;
  case 'quick':case 'toggle':togglePick(k);break;
- case 'swap':if(!mine&&pool.includes(k)&&!picks.includes(k)&&picks.includes(arg)){picks[picks.indexOf(arg)]=k;dlg.close();setup()}break;
- case 'chief':chief=k;setup();break;
- case 'preset':if(!mine){picks=[...starter];setup()}break;
+ case 'swap':if(!mine&&pool.includes(k)&&!picks.includes(k)&&picks.includes(arg)){picks[picks.indexOf(arg)]=k;dlg.close();redrawPicks()}break;
+ case 'chief':{
+   if(k===chief)break
+   chief=k
+   for(const el of document.querySelectorAll('.chiefs button')){
+     el.classList.toggle('picked',el===b);el.setAttribute('aria-pressed',el===b)
+   }
+   $('.biography').innerHTML=captain()
+   if(motion())$('.portrait img').animate([{opacity:.6,scale:1.035},{opacity:1,scale:1}],{duration:320,easing:'ease-out'})
+   redrawPicks()
+   break
+ }
+ case 'preset':if(!mine){picks=[...starter];redrawPicks()}break;
  case 'ready':ready();break;
  case 'copy':case 'link':copy(a==='link');break;
  case 'piles':pile(+k);break;
@@ -969,7 +1035,15 @@ const canvas=$('#dust'),ctx=canvas.getContext('2d')
 function particles(){
  if(!['home','battle'].includes(screen))return
  canvas.width=innerWidth;canvas.height=innerHeight
- if(screen==='battle')drawGlass(ctx,innerWidth,innerHeight,0,view?.cur,true)
+ if(screen==='battle')return
+ if(motion()){
+   ctx.fillStyle='#ffe8a4'
+   for(let j=1;j<=78;j++){
+     ctx.globalAlpha=.12+(j%6)*.08;ctx.beginPath()
+     ctx.arc((j*.618034%1)*innerWidth,(j*j*.2351%1)*innerHeight,j%4*.37+.35,0,7)
+     ctx.fill()
+   }
+ }
 }
 window.advanceTime=particles
 window.addEventListener('resize',particles)
