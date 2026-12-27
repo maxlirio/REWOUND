@@ -40,3 +40,9 @@ Serve this directory with `python3 -m http.server 4371 --bind 127.0.0.1` and vis
 Run `npm test` with Node.js 22 for rules checks. The **Live duel check** workflow runs those tests and uses Playwright to play a round between two browser contexts through the room service.
 
 The game uses the Legacies card art and rules. PeerJS and the Cinzel, Cormorant Garamond, IBM Plex Mono and Manrope font files are served locally. Their licenses are in `vendor/`.
+
+## Cinema
+
+Use **Cinema** on the title screen to watch any of the 13 films. In a duel, the ending follows the winner’s Commander in Paris and the winning faction in other scenarios. Reign of Terror shows warrants for the actual units lost. The title-screen preview uses example units. Skip closes the film locally. Reduced motion turns autoplay off. **Replay ending** is available after an objective victory.
+
+For all new or revised artwork, use the previous paintings as references. Follow the [continuity notes](ART-DIRECTION.md) and check the [sound credits](audio/CREDITS.md).

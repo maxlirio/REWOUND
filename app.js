@@ -362,10 +362,11 @@ function refresh(v){
      }
    }
  }
- if(changed&&motion()&&!document.hidden){
-   if(v.win!==null&&finale(v))cinema.play(finale(v),v.cast)
-   else if(v.scene?.kind==='terror')cinema.play('terror',v.scene.cast)
- }
+ const autoplay=changed&&motion()&&!document.hidden
+ if(v.win!==null){
+   if(autoplay&&finale(v))cinema.play(finale(v),v.cast,result)
+   else if(!cinema.playing)result()
+ }else if(autoplay&&v.scene?.kind==='terror')cinema.play('terror',v.scene.cast)
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
    setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects[0]?.kind==='secure'?1190:effects.length?520:0)
@@ -587,7 +588,6 @@ function board(focusEra=false){
  }
  if(active&&!pick&&p.opts.some(o=>o.op==='move'))$('[data-piece="'+v.P[me].chief.id+'"]')?.classList.add('movable')
  if(pick)lightTargets(p)
- if(over&&!cinema.playing)result()
 }
 
 function gallery(){
@@ -840,7 +840,7 @@ installControls(root,dlg,b=>{
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
  case 'film':cinema.play(k,k==='terror'?[{k:'f3',i:0},{k:'revolutionary',i:1}]:[]);break;
- case 'replay':cinema.play(finale(view),view.cast);break;
+ case 'replay':dlg.close();cinema.play(finale(view),view.cast,result);break;
  case 'guide':guide();break;
  case 'objective':objective();break;
  case 'close':dlg.close();break;
