@@ -418,7 +418,8 @@ function refresh(v){
  const origins=effects.map(f=>{
    const query=f.kind==='secure'?'[data-queue="'+Number(f.id)+'"]':f.kind==='play'||f.kind==='discard'?'[data-a="hand:'+Number(f.id)+'"]':'[data-piece="'+Number(f.id)+'"]'
    if(dropOrigin&&dropOrigin.serial===old.serial&&f.id===dropOrigin.id)return {...dropOrigin,released:true}
-   const el=$(query)
+   // The Theses travel from their Era to the other player’s discard.
+   const el=$(query)||(f.kind==='discard'&&$('[data-piece="'+Number(f.id)+'"]'))
    return el?point(el,innerWidth/2,innerHeight*.35):null
  })
  view=v;
@@ -533,7 +534,7 @@ function guide(){
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
  ['Change the past','Rewind one Era using its matching single-use card. Later rows return to their Queues in play order. Tokens sent to a Queue always enter it. You cannot purge them instead. Inspect an Era anytime to view its Queue and both sides.'],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
- ].map(([n,t],i)=>'<div><b>0'+(i+1)+'</b><section><h3>'+n+'</h3><p>'+t+'</p></section></div>').join('')+'</div><a class="outline wide" href="rules.pdf" target="_blank" rel="noopener">Open full rulebook ↗</a>','large')
+ ].map(([n,t],i)=>'<div><b>0'+(i+1)+'</b><section><h3>'+n+'</h3><p>'+t+'</p></section></div>').join('')+'</div><p>The tabletop PDF predates the latest card changes. For current abilities, use the Card archive.</p><a class="outline wide" href="rules.pdf" target="_blank" rel="noopener">Earlier tabletop rulebook ↗</a>','large')
 }
 function archive(){
  let groups={Deck:pool,Commanders:chiefs,Rewinds:['x1','x2','x3','x4'],France:['f','revolutionary'],Rome:['r'],WWII:['w','infantry','armor','engineer','artillery','paratrooper','fighter'],Reformation:['p','luther','pope','pam','bull']},ids=groups[filter];
@@ -640,10 +641,17 @@ function showPiece(id){
  const opts=view.prompt?.i===me?view.prompt.opts:[]
  const actions=opts.map((o,i)=>o.op==='action'&&o.actionId===id?btn('choose:'+i,face(view.P[me].hand.find(h=>h.id===o.hand).k,me)+'<span>Discard</span>','pickcard'):'').join('')
  if(!actions){
-   if(!passage(x.k)||x.i!==me||view.prompt?.i!==me||view.prompt.kind!=='turn')return detail(x.k,x.o)
+   const blocked={
+     d11:'This Queue has no non-Historical cards to erase.',
+     d15:'You need a friendly Historical unit in this Era to transfer.',
+     p2:'There are no tokens in this Era to flip.',
+     p6:'You need a friendly token here and a legal placement or flip in an adjacent Era.'
+   }
+   if((!passage(x.k)&&!blocked[x.k])||x.i!==me||view.prompt?.i!==me||view.prompt.kind!=='turn')return detail(x.k,x.o)
    const reason=x.acted===view.round?'Action already used this round.':x.muted?'Silenced this round.':
+     opts.some(o=>o.op==='end')?'You already spent your card this turn.':
      !opts.some(o=>o.op==='discard')?'No cards available to discard.':
-     'No eligible units '+(x.k==='c2'?'after '+era(view.cur):'before '+era(view.P[me].deployed))+'.'
+     blocked[x.k]||'No eligible units '+(x.k==='c2'?'after '+era(view.cur):'before '+era(view.P[me].deployed))+'.'
    return dialog(preview(x.k,x.o)+'<p class="unavailable">'+reason+'</p>','detail')
  }
  const ability=opts.find(o=>o.op==='action'&&o.actionId===id)
