@@ -229,7 +229,7 @@ const delayFor=r=>r.stage==='reveal'?(quick?760:1450):(quick?1200:2500)
 function followFilm(next,delay,id=roundId,serial=view.serial){
  // Revalidate at both edges. A skipped film, rematch or reconnect can change the turn.
  if(id!==roundId||view?.serial!==serial||view.win!==null)return
- if(cinema.playing)return setTimeout(()=>followFilm(next,delay,id,serial),85)
+ if(cinema.playing)return setTimeout(()=>{botTimer=followFilm(next,delay,id,serial)},85)
  return setTimeout(()=>{if(id===roundId&&view?.serial===serial&&view.win===null)next()},delay)
 }
 function scheduleQueue(){
@@ -267,6 +267,9 @@ function updatePace(){
  toggle.textContent=paused?'Resume':'Pause'
  toggle.dataset.a=paused?'pace:resume':'pace:pause'
  el.classList.toggle('stopped',paused||!practice&&status!=='Connected')
+ const meter=el.querySelector('.queue-time')
+ const span=delayFor(view.resolution)+'ms'
+ if(meter&&meter.style.animationDuration!==span)meter.style.animationDuration=span
 }
 function queuePanel(r){
  const reveal=r.stage==='reveal'
@@ -1074,7 +1077,6 @@ const canvas=$('#dust'),ctx=canvas.getContext('2d')
 function particles(){
  if(screen!=='home')return
  canvas.width=innerWidth;canvas.height=innerHeight
- if(screen==='battle')return
  if(motion()){
    ctx.fillStyle='#ffe8a4'
    for(let j=1;j<=78;j++){

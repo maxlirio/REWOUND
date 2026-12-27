@@ -19,5 +19,3 @@ export function rollAt(c,img,t,duration=3.2,key,first=0,length=16){
  const at=Math.min(ticks-1,exposureAt(t))
  drawCel(c,img,first+Math.round((length-1)*at/(ticks-1)),key)
 }
-
-

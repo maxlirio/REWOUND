@@ -731,3 +731,46 @@ test('The review covers every printed chapter, painted role, live pairing and wi
    }
  }
 })
+
+test('Five exposures per second, one fixed frame at a time and no bleed between poses',async()=>{
+ const {fps,exposureAt,rollAt}=await import('../cels.js')
+ assert.equal(fps,5)
+ const image={width:1672,height:941}
+ for(const key of ['d1','d13','p2','sandglass']){
+   const points=new Set()
+   for(let index=0;index<16;index++){
+     const t=index/5
+     assert.equal(exposureAt(t),index)
+     assert.equal(exposureAt(t+.199),index)
+     const c={drawImage(img,x,y,w,h){
+       assert.equal(img,image)
+       assert.ok(x>=0&&y>=0&&x+w<=img.width&&y+h<=img.height)
+       points.add(x+','+y)
+     }}
+     rollAt(c,image,t,3.2,key)
+     rollAt(c,image,t+.199,3.2,key)
+   }
+   assert.equal(points.size,16)
+ }
+})
+test('All public role films ship with their animation sheets and impact recordings',async()=>{
+ const {review}=await import('../review.js')
+ const {syncCast}=await import('../action.js')
+ const sheets=new Set()
+ for(const p of review().flatMap(row=>row.items.map(x=>x.plan))){
+   const files=[...Object.values(p.files||{}),p.audio,...(p.cuts||[]).map(x=>x.sample)].filter(Boolean)
+   for(const path of files){
+     assert.ok(existsSync(path.split('?')[0]),path)
+     if(path.includes('/run-'))sheets.add(path)
+     assert.doesNotMatch(path,/hush\.webp|footsteps/i)
+   }
+   if(p.cuts?.length){
+     const synchronized=syncCast(p.cuts)
+     assert.equal(synchronized.length,p.cuts.length)
+     assert.deepEqual(synchronized.map(x=>x.target?.id),p.cuts.map(x=>x.target?.id))
+     for(const x of synchronized)assert.ok(Number.isFinite(x.at)&&x.at>=0&&x.at<4)
+   }
+ }
+ assert.ok(sheets.size>=86)
+ for(const name of ['d1','d2','p2','d7','d10','d14','order-c5','sandglass','safe'])assert.ok(sheets.has('films/story/run-'+name+'.webp'))
+})

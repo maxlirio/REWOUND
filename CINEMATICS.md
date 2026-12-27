@@ -80,6 +80,12 @@ Each optional Attrition or Barrage choice creates a separate scene before the fl
 
 The archive has 31 directed matchups at printed Power. The rules allow equal or lower targets, including Armor attacking a weaker token. A weaker token cannot attack Armor at its full 2 Power. The game records Power after modifiers and plays the actual exchanges.
 
+## Motion and sound
+
+A full-length action sheet holds 16 consecutive paintings. The game samples the media clock in [cels.js](cels.js) at five frames per second and draws only when the exposure changes. The review uses the same painters. Film times come from the media, so holding the last pose does not delay the next turn.
+
+The run-move sheets pair two units from each row of the table’s series. The upper two rows contain the first unit’s stride and the lower two contain the second. The scene plan selects by the public card ID. A neutral pose, a shock, a painted break and a matching empty road provide the inputs for each fracture. For tokens, a physical hit replaces the fracture. Time Lance restores the displaced unit. A four-person Roman cast uses a two-by-two layout.
+
 ## Review catalogue
 
 [review.js](review.js) builds 611 screens with 1884 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, twelve endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.

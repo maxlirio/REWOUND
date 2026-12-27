@@ -75,13 +75,16 @@ export function preview(source,target){
 // Keep a wide continuous shot for one person. For several simultaneous
 // targets, expose the same beat in adjacent parts of the frame.
 function accompany(c,cast,m,t,span){
- const rows=Math.ceil(cast.length/3),height=720/rows
+ const across=cast.length===4?2:3
+ const rows=Math.ceil(cast.length/across),height=720/rows
+ // Antialiasing at a fractional pixel boundary needs opaque backing.
+ c.fillStyle='#08151a';c.fillRect(0,0,1280,720)
  cast.forEach((x,i)=>{
    const {name,offset}=walk(x)
-   const row=Math.floor(i/3),cols=Math.min(3,cast.length-row*3)
+   const row=Math.floor(i/across),cols=Math.min(across,cast.length-row*across)
    const w=1280/cols,scale=Math.max(w/1280,height/720)
    c.save()
-   c.translate(i%3*w,row*height);c.beginPath();c.rect(0,0,w,height);c.clip()
+   c.translate(i%across*w,row*height);c.beginPath();c.rect(0,0,w,height);c.clip()
    c.translate((w-1280*scale)/2,(height-720*scale)/2);c.scale(scale,scale)
    rollAt(c,m[name],t,span,name,offset,8)
    c.restore()

@@ -13,13 +13,13 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 
 ## At the table
 
-- Drop a hand card on your discard pile to discard it, or on your Commander or Rewind to pay for that action. You can also drag a Commander or Rewind directly to a legal Era and choose your payment.
+- Drop a hand card on your discard pile to discard it, or on your Commander or Rewind to pay for that action. You can also tap Deploy or Rewind to choose the discard directly, or drag a Commander or Rewind to a legal Era.
 - Select a highlighted unit, hand card, Queue card, token or Era to resolve an effect. **Choices** shows the alternatives together. Select a unit marked ✦ to use its Action.
 - Historical cards show their scenario backs in the opposing hand. Select the fan or hand count to see all backs, grouped by type. Card faces and hand order stay hidden.
 - Each face-up Queue is numbered from the top. Select an Era heading to see all its cards. On small screens, swipe across the hand and timeline, or hold a dragged card near the timeline edge to scroll.
 - With reduced motion enabled the clock and card animations are still. Opponents see committed moves. They never receive a preview of a hand card being dragged.
 
-During resolution each card is highlighted for 1.8 seconds, followed by a 3.5-second result. Required choices wait for the player. Either player can **Pause** the Queue, use **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
+The host sets Queue speed in Settings or the Duel menu. Standard gives each card 1.45 seconds to reveal and 2.5 seconds to show the result. Quick uses 0.76 and 1.2 seconds. When a film plays, the host’s countdown waits for it to finish or be skipped. Required choices wait for the player. Either player can **Pause** the Queue, use **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
 
 Tokens sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
 
@@ -45,9 +45,9 @@ The game uses the Legacies card art and rules. PeerJS and the Cinzel, Cormorant 
 
 Open **Cinema** from the title screen. Search for a card or choose a chapter. Select a target above the gallery to change the cast. Open **Cast & battlefield options** to select a Commander, a capture flag or a token matchup before a capture. **Flag only** is the default.
 
-Each of the four scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Reduced motion turns off autoplay.
+Each of the four scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.
 
 - Assassin alternates directions. The projectile meets the painted target. Erased units fracture with the surrounding landscape. Purged tokens fall or are wrecked. Time Lance shows the fracture and the intact returning unit.
-- Time Bomb opens on the device in place and follows every affected unit in order. Reign of Terror follows the selected prisoner to the scaffold or shows the units erased on an Initiative tie.
+- Time Bomb opens on the device in place. Large groups break side by side in resolution order. Reign of Terror follows the selected prisoner to the scaffold or shows the units erased on an Initiative tie.
 - Each chosen Attrition or Barrage exchange plays before the capture. The flag belongs to the winning Objective and flies over the battlefield you just took. Capturing without exchanges plays the flag alone.
 - Paris uses the winning Commander. The other endings follow the winning faction. See [the scene catalogue](CINEMATICS.md) and [audio credits](audio/CREDITS.md).
