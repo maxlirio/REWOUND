@@ -1,10 +1,10 @@
-import {glass} from './action.js?v=1'
-import {theater,finale} from './cinema.js?v=3'
+import {glass} from './action.js?v=2'
+import {theater,finale} from './cinema.js?v=4'
 import {mixer} from './sound.js?v=2'
 import {timeGate,shards} from './timefx.js?v=2'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=10';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=11';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -392,8 +392,8 @@ function refresh(v){
    if(autoplay&&finale(v))cinema.play(finale(v),v.cast,result)
    else if(!cinema.playing)result()
  }else if(autoplay&&v.scene){
-   const {kind,tie,cast,fromRight}=v.scene
-   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,undefined,fromRight)
+   const {kind,tie,cast,fromRight,source}=v.scene
+   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,undefined,fromRight,source)
  }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
@@ -627,6 +627,7 @@ const examples={
  assassin:['d7','Assassin · Erasure','d2'],
  shot:['d7','Assassin · Infantry','infantry'],
  wreck:['d7','Assassin · Fighter','fighter'],
+ command:['c2','Commander · Erasure','d7'],
  bomb:['d10','Time Bomb','d6','revolutionary','d2'],
  lance:['d14','Time Lance','d9'],
  verdict:['f8','Reign of Terror · Tie','f3','d9'],
@@ -884,7 +885,7 @@ installControls(root,dlg,b=>{
  case 'begin':rememberName(0);window.scrollTo(0,0);startRoom(practice?'':roomCode(),0);break;
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
- case 'film':cinema.play(['shot','wreck'].includes(k)?'assassin':k,(examples[k]||[]).slice(2).map(k=>({k})));break;
+ case 'film':cinema.play(['shot','wreck'].includes(k)?'assassin':k,(examples[k]||[]).slice(2).map(k=>({k})),undefined,undefined,k==='command'?'c2':undefined);break;
  case 'replay':dlg.close();cinema.play(finale(view),view.cast,result);break;
  case 'guide':guide();break;
  case 'objective':objective();break;

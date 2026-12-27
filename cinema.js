@@ -1,5 +1,5 @@
-import {actionPlan,prepareArt,paintAction} from './action.js?v=1'
-const actions=new Set(['assassin','bomb','lance','verdict'])
+import {actionPlan,prepareArt,paintAction} from './action.js?v=2'
+const actions=new Set(['assassin','bomb','lance','verdict','command'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
  return new Promise((resolve,reject)=>{
@@ -28,16 +28,53 @@ function warrants(layer,cast){
    layer.append(sheet)
  }
 }
+// Separate impact cues let the number, order and type of casualties vary.
+// Schedule against the media clock, and disconnect immediately on skip.
+let context
+const samples=new Map()
+function impacts(cuts){
+ if(!cuts.length||!window.AudioContext)return null
+ try{
+   context??=new AudioContext()
+   context.resume().catch(()=>{})
+   const bus=context.createGain()
+   bus.connect(context.destination)
+   const cues=cuts.map(({sample,at,gain})=>{
+     if(!samples.has(sample)){
+       samples.set(sample,fetch(sample).then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
+     }
+     return {at,gain,sample}
+   })
+   let index=0,stopped=false
+   return {
+     tick(t,muted){
+       bus.gain.value=muted?0:1
+       while(index<cues.length&&cues[index].at<=t+.025){
+         const {at,gain,sample}=cues[index++]
+         const when=context.currentTime+at-t
+         samples.get(sample).then(buffer=>{
+           if(stopped||!buffer||when<context.currentTime-.14)return
+           const src=context.createBufferSource(),level=context.createGain()
+           src.buffer=buffer;level.gain.value=gain
+           src.connect(level).connect(bus);src.start(Math.max(when,context.currentTime))
+         })
+       }
+     },
+     stop(){stopped=true;bus.disconnect()}
+   }
+ }catch{return null}
+}
 export function theater({muted,toggle,failed}){
  const box=document.createElement('dialog')
  box.className='theater'
  box.setAttribute('aria-label','Cinematic')
  document.body.append(box)
- let done=null,frame,watch
+ let done=null,frame,watch,trackFX
  function stop(notify=false){
    if(!done)return
    const exit=done
    done=null
+   trackFX?.stop();trackFX=null
    clearTimeout(watch)
    cancelAnimationFrame(frame)
    const film=box.querySelector('video')
@@ -50,7 +87,7 @@ export function theater({muted,toggle,failed}){
  }
  box.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
  let previewRight=false
- function play(key,cast=[],exit=()=>{},fromRight){
+ function play(key,cast=[],exit=()=>{},fromRight,source){
    stop()
    const action=actions.has(key)
    if(action?!cast.length||cast.some(x=>!Object.hasOwn(C,x.k)):!clips.has(key))return exit()
@@ -58,7 +95,8 @@ export function theater({muted,toggle,failed}){
      fromRight=previewRight
      previewRight=!previewRight
    }
-   const plan=action?actionPlan(key,cast,fromRight):null,images={}
+   const plan=action?actionPlan(key,cast,fromRight,source):null,images={}
+   if(plan)trackFX=impacts(plan.cuts)
 
    done=exit
    box.innerHTML='<video playsinline preload="auto" disablepictureinpicture></video><div class="cast"></div><div class="transport"><button type="button" class="volume"></button><button type="button" class="skip">Skip ›</button></div>'
@@ -90,6 +128,7 @@ export function theater({muted,toggle,failed}){
    function track(){
      if(!active())return
      const t=film.currentTime
+     trackFX?.tick(t,film.muted)
      if(ctx)paintAction(ctx,plan,images,t)
      box.classList.toggle('blackout',t>=cut)
      layer.classList.toggle('entered',t>=(terror?.08:2.16)&&t<(terror?1.52:5.43))

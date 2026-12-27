@@ -342,9 +342,15 @@ for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
    assert.deepEqual(g.prompt.opts.map(o=>o.cardId),[target])
    assert.ok(g.choose(0,0))
    assert.equal(g.view(0).P[1].zone,true)
+   const scene=g.view(0).scene
+   assert.equal(scene.kind,'command')
+   assert.equal(scene.source,chief)
+   assert.deepEqual(scene.cast,[{id:target,k:'c3',i:1}])
+   assert.deepEqual(scene,g.view(1).scene)
    assert.equal(g.prompt.opts[0].label,'Move')
    assert.ok(g.choose(0,0))
    assert.equal(g.view(0).P[0].deployed,eraBefore)
+   assert.equal(g.view(0).scene,undefined)
  })
 }
 
@@ -486,7 +492,7 @@ test('Both seats agree on the shots, the alternating angle and the actual outcom
    let rng=seed
    for(let n=0;n<limit&&g.prompt;n++){
      const v=g.view(0)
-     if(v.scene){
+     if(v.scene&&v.scene.kind!=='command'){
        assert.deepEqual(v.scene,g.view(1).scene)
        const {kind,cast,fromRight}=v.scene
        const plan=actionPlan(kind,cast,fromRight)
@@ -519,5 +525,38 @@ test('Token deaths and vehicles never use the glass track, including mirrored sh
        for(const path of [...Object.values(plan.files),plan.audio])assert.ok(existsSync(path),path)
      }
    }
+ }
+})
+
+test('All unit paintings have impact anchors and both Assassin shots meet them',async()=>{
+ const {centers,projectile,contact,actionPlan}=await import('../action.js')
+ for(const k of Object.keys(cards).filter(k=>unit({k}))){
+   assert.ok(centers[k]?.every(v=>v>0&&v<1),k)
+   const {x,y}=contact(k)
+   assert.ok(projectile(1.73,x,y).x<projectile(1.94,x,y).x)
+   assert.deepEqual([projectile(2.045,x,y).x,projectile(2.045,x,y).y],[x,y])
+   assert.equal(projectile(2.06,x,y),null)
+   for(const fromRight of [true,false]){
+     assert.equal(actionPlan('assassin',[{k}],fromRight).mirrored,fromRight)
+   }
+ }
+})
+test('Time Bomb cuts show every resolved target in order, even repeated tokens',async()=>{
+ const {actionPlan}=await import('../action.js')
+ for(const n of [1,2,3,6,14,25]){
+   const cast=Array.from({length:n},(_,id)=>({id,k:['d6','infantry','fighter','d9'][id%4]}))
+   const plan=actionPlan('bomb',cast)
+   assert.deepEqual(plan.cuts.map(c=>c.target.id),cast.map(x=>x.id))
+   for(const [j,c] of plan.cuts.entries()){
+     assert.ok(c.start>=1.2&&c.start<c.at&&c.at<c.end&&c.end<3.75)
+     if(j)assert.ok(Math.abs(c.start-plan.cuts[j-1].end)<1e-6)
+     assert.ok(existsSync(c.sample))
+     assert.equal(c.sample.includes('split'),c.target.result==='glass')
+   }
+ }
+ for(const source of ['c1','c2','c3','c4','c5','c6']){
+   const plan=actionPlan('command',[{k:'d2'}],false,source)
+   assert.equal(plan.files.chief,'assets/'+source+'.webp')
+   assert.equal(plan.cuts[0].target.result,'glass')
  }
 })

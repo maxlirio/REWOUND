@@ -186,23 +186,32 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function passageTargets(x,i){
    return all().filter(y=>unit(y)&&okErase(y,i)&&(x.k==='c2'?loc(y)>g.cur:loc(y)<loc(x)))
  }
+ // Capture the real victim, including any protector that replaced the selection.
+ // Each new player decision starts a fresh step, so never replay a prior erasure.
+ function* commandErase(target,i,source){
+   const cast=[],e=target?loc(target):-1
+   const removed=yield* erase(target,i,false,cast)
+   if(paced&&cast.length&&unit(cast[0]))g.scene={kind:'command',source,i,e,cast}
+   return removed
+ }
  function* action(x,i){
    let e=loc(x),k=x.k,a,t,j=1-i;
    const own=us(e,i),foe=us(e,j).filter(y=>okErase(y,i)),select=(s,l,skip=false)=>pick(i,s,l,k,skip);
    x.acted=g.round;log(who(i)+' activates '+name(x)+'.');
+   const commanded=target=>commandErase(target,i,k)
    switch(k){
     case 'c1':
-      a=yield* select('Archive a friendly unit',all().filter(y=>unit(y)&&y.i===i&&loc(y)<g.cur),true);if(a){t=loc(a);yield* erase(a,i);yield* erase(yield* select('Archive a second unit',us(t,i),true),i)}break;
+      a=yield* select('Archive a friendly unit',all().filter(y=>unit(y)&&y.i===i&&loc(y)<g.cur),true);if(a){t=loc(a);yield* commanded(a);yield* commanded(yield* select('Archive a second unit',us(t,i),true))}break;
     case 'c2':case 'c6':
       a=yield* select(name(x)+' · Erase a friendly or opposing unit',passageTargets(x,i))
       if(a){
-        t=loc(a);yield* erase(a,i)
+        t=loc(a);yield* commanded(a)
         if(loc(x)>=0&&fits(x,t)&&(yield* yes(i,'Move '+name(x)+' to '+era(t)+'?','Move','Stay',k)))move(x,t)
       }
       break;
-    case 'c3':yield* erase(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))),i);break;
-    case 'c4':if(yield* erase(yield* select('Erase a friendly unit',own),i))yield* erase(yield* select('Erase an opponent as well?',foe,true),i);break;
-    case 'c5':yield* erase(yield* select('Erase a friendly card',all().filter(y=>y.i===i)),i);break;
+    case 'c3':yield* commanded(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))));break;
+    case 'c4':if(yield* commanded(yield* select('Erase a friendly unit',own)))yield* commanded(yield* select('Erase an opponent as well?',foe,true));break;
+    case 'c5':yield* commanded(yield* select('Erase a friendly card',all().filter(y=>y.i===i)));break;
     case 'd11':a=yield* select('Remove a non-Historical card',E[e].q.filter(y=>!historic(y)));if(a)yield* dest(a,i);break;
     case 'd15':a=yield* select('Transfer a Historical unit · subtract twice its Power',own.filter(historic));
       if(a){
@@ -374,7 +383,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      if(ce<0)continue;
      while(us(ce,i).length){
        let x=yield* ask(i,'Cleanup · erase friendly units in '+era(ce)+'?', [opt('Finish cleanup',null,null,'Keep remaining units',10),...us(ce,i).map(x=>opt('Erase '+name(x),x,x.k))]);
-       if(!x)break;yield* erase(x,i)
+       if(!x)break;yield* commandErase(x,i,P[i].chief.k)
      }
    }
    if(e<4&&(!E[e].q.length||E[e].q.some(x=>field(x)&&x.secured===g.round))){

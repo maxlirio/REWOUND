@@ -1,22 +1,47 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {token} from './engine.js?v=10'
+import {token} from './engine.js?v=11'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const vehicles=['armor','artillery','fighter']
 const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
 const root='films/action/'
-export function actionPlan(key,cast,fromRight=false){
+// Chest or hull coordinates in each original painting. Re-check when art changes.
+export const centers={
+ d1:[.4,.31],d2:[.53,.36],d5:[.5,.32],d6:[.51,.39],d7:[.52,.36],d9:[.5,.31],
+ c1:[.5,.3],c2:[.55,.39],c3:[.45,.33],c4:[.44,.41],c5:[.44,.43],c6:[.49,.33],
+ f3:[.6,.31],f6:[.46,.34],f7:[.45,.32],f9:[.48,.33],revolutionary:[.45,.32],
+ r1:[.51,.32],r4:[.43,.31],r5:[.47,.3],r7:[.48,.28],r9:[.49,.29],
+ infantry:[.49,.32],armor:[.52,.55],fighter:[.55,.45],artillery:[.42,.50],
+ paratrooper:[.37,.47],engineer:[.45,.32],d11:[.47,.48],d12:[.44,.58],d13:[.32,.4],
+ d15:[.39,.42],d18:[.58,.46],d20:[.49,.43],luther:[.49,.33],pope:[.43,.34],
+ p5:[.44,.29],p9:[.45,.26],p1:[.49,.33],p3:[.42,.33]
+}
+// Compress the cuts, never the list. A long cast gets a shorter shot per unit.
+function sequence(targets,begin){
+ const span=(3.61-begin)/targets.length
+ return targets.map((target,j)=>{
+   const start=begin+span*j,at=start+Math.min(.68,span*.42)
+   const end=start+span
+   const sound=target.result==='hit'?'collapse':target.result==='wreck'?'destroy':'split'+j%3
+   return {target,start,at,end,sample:root+sound+'.mp3',gain:Math.min(.83,.84*Math.sqrt(span))}
+ })
+}
+export function actionPlan(key,cast,fromRight=false,source='c2'){
  const sheets=['shots']
+ if(key==='assassin')sheets.push('passage')
  if(key==='bomb'||key==='lance')sheets.push('events')
  const targets=cast.map(x=>({...x,result:key==='lance'?'queue':!token(x)?'glass':people.includes(x.k)?'hit':'wreck'}))
  const kinds=new Set(targets.map(x=>x.result))
  if(kinds.has('hit'))sheets.push('hit','fallen')
  if(kinds.has('wreck'))sheets.push('wreck')
- const sound=key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
+ const sound=key==='bomb'?'detonation':key==='command'?'command':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
  const files=Object.fromEntries(sheets.map(s=>[s,root+s+'.webp']))
  for(const {k} of key==='verdict'?[...cast,{k:'f8'}]:cast)files[k]='assets/'+k+'.webp'
+
+ if(key==='command')files.chief='assets/'+source+'.webp'
+ const cuts=key==='bomb'?sequence(targets,1.205):key==='command'?sequence(targets,1.04):[]
  const mirrored=key==='assassin'&&fromRight
- return {key,targets,files,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
+ return {key,source,targets,files,cuts,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
 }
 function cover(c,img,n,z=1,x=.5,y=.5,dx=0,dy=0,w=1280,h=720){
  const a=img.width/(n<0?1:2),b=img.height/(n<0?1:2)
@@ -36,17 +61,25 @@ function veil(c,color,a){
 // Split a continuous texture along radial fractures, then tumble whole
 // polygons around local axes. Each piece retains its part of the painting.
 const rim=[[-.79,-.84],[-.37,-.96],[.31,-1],[.72,-.76],[.86,-.55],[.78,.29],[.66,.92],[.28,1],[-.51,.97],[-.94,.71],[-.88,.33],[-.91,-.42]]
-const mid=rim.map(([x,y],j)=>[x*(.37+.16*Math.sin(j*4))+.06,y*(.4+.13*Math.cos(j*3))-.1])
-const pieces=rim.flatMap((a,j)=>{
+const meshes=new Map()
+function fractureMesh(k){
+ if(meshes.has(k))return meshes.get(k)
+ const [ox,oy]=(centers[k]||[.525,.42]).map(v=>2*v-1)
+ const mid=rim.map(([x,y],j)=>[ox+(x-ox)*(.42+.14*Math.sin(j*4)),oy+(y-oy)*(.44+.11*Math.cos(j*3))])
+ const pieces=rim.flatMap((a,j)=>{
  const k=(j+1)%rim.length
- return [[[.05,-.16],mid[j],mid[k]],[mid[j],a,rim[k],mid[k]]]
+ return [[[ox,oy],mid[j],mid[k]],[mid[j],a,rim[k],mid[k]]]
 }).map((p,j)=>{
  const x=p.reduce((s,v)=>s+v[0],0)/p.length,y=p.reduce((s,v)=>s+v[1],0)/p.length
- const d=Math.hypot(x,y+.16),speed=1.15+.47*Math.sin(43*j)
- return {p,x,y,vx:(x-.05)/d*speed,vy:(y+.16)/d*speed,spin:Math.cos(j*21)*3,tilt:Math.sin(j*34)*5}
+ const d=Math.hypot(x-ox,y-oy),speed=1.15+.47*Math.sin(43*j)
+ return {p,x,y,vx:(x-ox)/d*speed,vy:(y-oy)/d*speed,spin:Math.cos(j*21)*3,tilt:Math.sin(j*34)*5}
 })
-export function glass(c,img,time){
- const u=Math.max(0,time),f=.065*(1-Math.exp(-u*34))+u*.72+u*u*.55
+ meshes.set(k,pieces)
+ return pieces
+}
+export function glass(c,img,time,k){
+ const pieces=fractureMesh(k)
+ const u=Math.max(0,time-.023),f=.065*(1-Math.exp(-u*34))+u*.72+u*u*.55
  for(const {p,x,y,vx,vy,spin,tilt} of pieces){
    c.save()
    c.translate(x+vx*f,y+vy*f-.57*u+1.47*u*u)
@@ -64,7 +97,7 @@ export function glass(c,img,time){
    c.save();c.clip()
    c.drawImage(img,-1,-1,2,2)
    const shine=Math.pow(Math.abs(Math.sin(tilt*u+spin*.6)),10)
-   c.globalAlpha=alpha*(.14+.69*shine)
+   c.globalAlpha=alpha*(.06+.68*shine)*clamp(.21+u*7)
    const g=c.createLinearGradient(x-.31,y-.27,x+.28,y+.22)
    g.addColorStop(0,'#27637e');g.addColorStop(.46,'#cefaff');g.addColorStop(.5,'#ffffff');g.addColorStop(.58,'#7ad4ec');g.addColorStop(1,'#113652')
    c.fillStyle=g;c.fillRect(-1,-1,2,2)
@@ -103,7 +136,7 @@ export function prepareArt(plan,images,canvas){
      c.fillStyle=g;c.fillRect(0,0,720,720)
    }
    images[k+'-soft']=sheet
-   if(plan.targets.length>1&&['hit','wreck'].includes(result)){
+   if(!plan.cuts.length&&plan.targets.length>1&&['hit','wreck'].includes(result)){
      const vehicle=result==='wreck',index=(vehicle?vehicles:people).indexOf(k)
      for(const down of [false,true]){
        const source=images[vehicle?'wreck':down?'fallen':'hit']
@@ -134,6 +167,96 @@ function wake(c,t){
  glow(c,-16,0,145,'#39ccff',1)
  c.restore()
 }
+// The nose of the painted round and the fracture mesh share the same point.
+export function contact(k){
+ const [u,v]=centers[k]||[.525,.42],r=720*.52*(1+.09*(2.045-1.57))
+ return {x:640+(u*2-1)*r*(k==='engineer'?-1:1),y:360+(v*2-1)*r}
+}
+export function projectile(t,x,y){
+ if(t<1.69||t>2.045)return null
+ const u=(t-1.69)/.355,span=x+115
+ return {x:x-span*(1-u),y:y+41*(1-u)-u*(1-u)*19,w:113-47*u,angle:Math.atan2(-60+38*u,span)}
+}
+function slug(c,art,{x,y,w,angle}){
+ c.save();c.translate(x,y);c.rotate(angle)
+ // The sprite has its origin at the leading edge. Leave the original sky
+ // outside the clipping path and rebuild the brush trails at flight speed.
+ const len=380+w*2.4
+ const g=c.createLinearGradient(-len-w,0,-w*.85,0)
+ g.addColorStop(0,'#4abaff00');g.addColorStop(.55,'#5cbcff8c');g.addColorStop(1,'#dcffff')
+ c.fillStyle=g
+ for(let j=0;j<26;j++){
+   const phase=x*.008+j*3.7
+   const spread=w*(.06+.19*Math.sin(j*47))
+   c.globalAlpha=.22+.2*Math.sin(j*13)
+   c.beginPath();c.moveTo(-w*.82,spread)
+   c.quadraticCurveTo(-w-len*.31,spread*.53+11*Math.sin(phase),-w-len*(.85+.15*Math.cos(phase)),spread*1.68)
+   c.lineTo(-w*.91,spread+w*.065);c.closePath();c.fill()
+ }
+ c.globalAlpha=1;glow(c,-w,0,w*.56,'#89deff',.85)
+ c.scale(w/97,w/97)
+ c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-11,-16,-40,-23,-94,-23)
+ c.quadraticCurveTo(-100,0,-94,23);c.bezierCurveTo(-55,23,-11,16,0,0)
+ c.clip()
+ c.drawImage(art,595,668,97,47,-97,-23,97,47)
+ c.restore()
+}
+function flash(c,x,y,dt,warm,power){
+ const a=Math.exp(-dt*14)*power
+ glow(c,x,y,520,warm?'#ffb464':'#6adeff',1.48*a)
+ veil(c,warm?'#fff2d4':'#ddffff',.59*a*a)
+}
+function montage(c,plan,images,t){
+ const bomb=plan.key==='bomb',first=plan.cuts[0]
+ if(t<first.start){
+   if(bomb){
+     const dt=t-.855
+     if(dt<0)cover(c,images.events,0,1.03+.31*t*t,.53+.008*Math.sin(49*t),.48)
+     else cover(c,images.events,1,1.03+1.68*dt,.48,.41)
+     glow(c,634,320,730,'#75f3ff',dt<0?.54*Math.exp(dt*9):.96*Math.exp(-dt*5))
+     if(dt>=0){
+       veil(c,'#ddffff',.94*Math.exp(-dt*17))
+       shock(c,dt)
+     }
+   }else{
+     // The spell starts at the Commander's book, globe, fan, glyph, dial or lantern.
+     const anchors={c1:[.51,.36],c2:[.24,.215],c3:[.715,.23],c4:[.77,.55],c5:[.70,.173],c6:[.34,.61]}
+     const [u,v]=anchors[plan.source],z=1.04+.25*t*t
+     const x=1280*(z*u-(z-1)*.49),y=1280*(z*v-(z-.5625)*.19)
+     cover(c,images.chief,-1,z,.49,.19)
+     const a=clamp((t-.12)*1.11)
+     c.save();c.translate(x,y);c.scale(71,71)
+     c.globalAlpha=a*.88;rift(c,t*.68)
+     c.restore()
+     glow(c,x,y,45+250*a*a,'#68efff',a)
+     if(t>.78)shock(c,t-.78,x,y)
+     veil(c,'#bdf8ff',.5*a**8)
+   }
+   return
+ }
+ const idx=plan.cuts.findIndex(cut=>t<cut.end)
+ const {start,at,end,target}=plan.cuts[idx<0?plan.cuts.length-1:idx]
+ const dt=t-at,span=end-start,progress=clamp((t-start)/span)
+ cover(c,images.shots,3,1.23-.17*progress,.3+.38*progress,.55)
+ // Every painting gets a clean close-up, a point of contact and then
+ // a burst. Keep the final pieces in flight until the cut to black.
+ const local=dt<0?2.045-.48*clamp(-dt/(at-start)):2.045+dt*Math.max(1,1.07/(end-at))
+ impact(c,images,target,local,640,360,1280,720,true)
+ const {x,y}=contact(target.k)
+ if(dt>=0)flash(c,x,y,local-2.045,target.result!=='glass',Math.min(.7,span*.71))
+ else{
+   const focus=clamp(1+dt/Math.min(.3,span*.35))
+   glow(c,x,y,34+75*focus,'#a4f7ff',.61*focus*focus)
+ }
+}
+function shock(c,dt,x=633,y=316){
+ if(dt<=0)return
+ const r=dt*2350
+ c.save();c.translate(x,y);c.scale(1,.71)
+ const g=c.createRadialGradient(0,0,r*.45,0,0,r)
+ g.addColorStop(0,'#1cbaff00');g.addColorStop(.83,'#67cff868');g.addColorStop(.95,'#e9ffffcf');g.addColorStop(1,'#58c9dd00')
+ c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);c.restore()
+}
 function impact(c,images,target,t,x,y,w,h,solo){
  const {k,result}=target,dt=t-2.045
  c.save();c.translate(x,y)
@@ -152,7 +275,7 @@ function impact(c,images,target,t,x,y,w,h,solo){
    if(vehicle)glow(c,k==='fighter'?w*.17:0,0,w*.32,'#ff7520',.54*Math.exp(-dt*3)+.11+.045*Math.sin(41*dt))
    c.restore();return
  }
- const radius=Math.min(w*.5,h*.52)*(1+.09*(t-1.57))
+ const radius=Math.min(w/2,h*.52)*(1+.09*(Math.min(t,2.045)-1.57))
  c.scale(result==='hit'&&k==='engineer'?-radius:radius,radius)
  if(result==='queue'){
    const s=clamp(dt/1.02),z=1-.99*s*s
@@ -161,7 +284,7 @@ function impact(c,images,target,t,x,y,w,h,solo){
    c.rotate(-s*s*.54);c.scale(z,z);c.globalAlpha*=clamp((1-s)*3)
    c.drawImage(images[k+'-soft'],-1,-1,2,2)
  }else if(dt<0)c.drawImage(images[k+'-soft'],-1,-1,2,2)
- else glass(c,images[k],dt)
+ else glass(c,images[k],dt,k)
  c.restore()
 }
 export function paintAction(c,plan,images,t){
@@ -170,7 +293,9 @@ export function paintAction(c,plan,images,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
  // Flip the whole shot, from the muzzle to the fall, never the UI.
  if(plan.mirrored){c.translate(1280,0);c.scale(-1,1)}
- if(!intro){
+ if(plan.cuts.length){
+   montage(c,plan,images,t)
+ }else if(!intro){
    cover(c,shots,3,1.12-.04*(t-1.62))
    const n=targets.length,rows=Math.ceil(n/5),cols=Math.ceil(n/rows),h=720/rows,w=1280/cols
    for(let j=0;j<n;j++){
@@ -180,25 +305,15 @@ export function paintAction(c,plan,images,t){
    }
    const dt=t-2.045
    if(key==='lance')wake(c,t)
-   if(key==='bomb'&&dt>-.36&&dt<.23){
-     const r=(dt+.36)*1590
-     c.save();c.translate(640,328);c.scale(1,.61)
-     const g=c.createRadialGradient(0,0,r*.36,0,0,r)
-     g.addColorStop(0,'#1cbaff00');g.addColorStop(.85,'#67cff868');g.addColorStop(.94,'#e9ffffcf');g.addColorStop(1,'#58c9dd00')
-     c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);c.restore()
-   }
-   if(key==='assassin'&&dt<0){
-     const x=640+dt*3950
-     const g=c.createLinearGradient(x-540,0,x,0)
-     g.addColorStop(0,'#63deff00');g.addColorStop(1,'#ecffff')
-     c.fillStyle=g;c.fillRect(x-540,303,540,5)
-     glow(c,x,305,60,'#71eaff',.98)
-   }
-   if(dt>=0){
-     const warm=targets.every(v=>['hit','wreck'].includes(v.result))
-     glow(c,640,300,654,warm?'#ffc672':'#6adeff',1.5*Math.exp(-dt*13))
-     veil(c,warm?'#fff2d4':'#ddffff',.8*Math.exp(-dt*22))
-   }
+   if(key==='assassin'){
+     const {x,y}=contact(targets[0].k)
+     const path=projectile(t,x,y)
+     if(path)slug(c,shots,path)
+     if(dt>=0){
+       if(dt<.034)slug(c,shots,{x,y,w:66,angle:0})
+       flash(c,x,y,dt,targets[0].result!=='glass',.8)
+     }
+   }else if(dt>=0)flash(c,640,300,dt,targets.every(v=>['hit','wreck'].includes(v.result)),.75)
    if(key==='lance')glow(c,640,355,420,'#62dcff',1-Math.abs(dt-.98)*7)
  }else if(key==='assassin'){
    if(t<.79)cover(c,shots,0,1.02+t*.125,.71,.39)
@@ -208,15 +323,9 @@ export function paintAction(c,plan,images,t){
      veil(c,'#fff6da',.92*Math.exp(-23*(t-.79)))
    }else{
      const u=(t-1.02)/.605
-     cover(c,shots,2,1.63-.46*u,1-u*u,.48)
-     glow(c,952+u*120,338,93,'#a8f7ff',.27)
+     cover(c,images.passage,-1,1.91-.26*u,u,.53-u*.14)
+     slug(c,shots,{x:110+845*u+439*u**7,y:352-45*u+18*u*u,w:278+44*Math.sin(u*Math.PI),angle:-.038+.02*u})
    }
- }else if(key==='bomb'){
-   const d=t-1.29
-   if(d<0)cover(c,events,0,1.02+.16*t*t,.55+.015*Math.sin(48*t),.48)
-   else cover(c,events,1,1.04+d*1.45,.48,.41)
-   glow(c,674,309,750,'#72eaff',d<0?.48*Math.exp(d*7):.96*Math.exp(-d*6))
-   veil(c,'#ddffff',d<0?0:.94*Math.exp(-d*19))
  }else if(key==='lance'){
    if(t<.77)cover(c,events,2,1.29-t*.31,.98-t,.1+t)
    else cover(c,events,3,1.72-.76*(t-.77),.995-.37*(t-.77),.04+.3*(t-.77))

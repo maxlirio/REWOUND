@@ -229,7 +229,11 @@ try{
  await click(guest,'options')
  await guest.locator('dialog .pickcard').click()
  await advanceBoth(before.serial+1)
- await guest.waitForSelector('dialog.decision[open] .choice',{timeout:3500})
+ for(const page of peers){
+   assert.equal((await state(page)).view.scene.source,'c2')
+   await page.waitForSelector('.theater[open] canvas',{timeout:2400})
+ }
+ await guest.waitForSelector('dialog.decision[open] .choice',{timeout:7000})
  await guest.waitForTimeout(350);await shot(guest,'idris-move')
  assert.equal(await guest.locator('dialog .choice').count(),2)
  assert.equal(await guest.locator('dialog .pickcard,dialog .face,.reading-card').count(),0)
