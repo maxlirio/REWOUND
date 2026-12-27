@@ -1,4 +1,4 @@
-import {theater,finale} from './cinema.js'
+import {theater,finale} from './cinema.js?v=2'
 import {mixer} from './sound.js'
 import {timeGate,shards} from './timefx.js?v=2'
 import {drawGlass} from './glass.js'

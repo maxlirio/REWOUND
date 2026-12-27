@@ -79,7 +79,7 @@ export function theater({muted,toggle,failed}){
    function timeout(){if(active()){clearTimeout(watch);watch=setTimeout(fail,9500)}}
    film.ontimeupdate=timeout
    timeout()
-   film.src='films/'+key+'.mp4'
+   film.src='films/'+key+'.mp4?v=2'
    film.play().catch(()=>{
      if(!active())return
      film.muted=true
