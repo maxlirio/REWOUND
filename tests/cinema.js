@@ -18,22 +18,19 @@ try{
  for(const key of keys){
    await click(key)
    await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.08,null,{timeout:6000})
-   const seek=t=>p.evaluate(t=>new Promise(resolve=>{
-     const video=document.querySelector('video')
-     video.onseeked=()=>resolve()
-     video.currentTime=t
-   }),t)
+   // Watch in real time. The CI static server has no range support.
+   const watch=t=>p.waitForFunction(t=>document.querySelector('video')?.currentTime>=t,t,{timeout:16000})
    if(key==='film:c5'){
-     await seek(7.55)
+     await watch(7.55)
      await p.waitForTimeout(250);await shot('noor')
-     await seek(10.31)
+     await watch(10.31)
      await p.waitForSelector('.blackout',{timeout:900})
      await shot('blackout')
      await p.waitForSelector('.theater',{state:'hidden',timeout:3500})
      continue
    }
    if(key==='film:terror'){
-     await seek(1.35)
+     await watch(1.35)
      await p.waitForTimeout(920)
      assert.equal(await p.locator('.entered .warrant').count(),2)
      await shot('warrants')
