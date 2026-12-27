@@ -1,13 +1,13 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan,physical} from './action.js?v=7'
-import {battlePlan,paintBattle,troops} from './battle.js?v=4'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan,physical} from './action.js?v=8'
+import {battlePlan,paintBattle,troops} from './battle.js?v=5'
 import {rupture} from './rupture.js?v=2'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=1'
 import {paintStasis} from './stasis.js?v=1'
-import {reactionCells} from './action.js?v=7'
-import {cards} from './cards.js'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=14'
+import {reactionCells} from './action.js?v=8'
+import {cards} from './cards.js?v=2'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=15'
 const root='films/story/'
 const score={
  x1:'rift',x2:'rift',x3:'rift',x4:'rift',

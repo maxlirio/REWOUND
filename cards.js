@@ -5,7 +5,7 @@ export const cards = {
   "p": 1,
   "r": [
    "ON PLAY / RETURN TO SENDER",
-   "Erase one friendly Event in this Era."
+   "Erase one Event in this Era."
   ]
  },
  "d2": {
@@ -147,7 +147,7 @@ export const cards = {
   "p": 2,
   "r": [
    "ACTION / BREAK RANKS",
-   "Erase one friendly unit in this Era. You may also erase one opposing unit in this Era."
+   "Erase one friendly unit in this Era. If you do, you may also erase one opposing unit in this Era."
   ]
  },
  "c5": {
@@ -293,7 +293,7 @@ export const cards = {
   "p": null,
   "r": [
    "PASSIVE / ABSOLUTE POWER",
-   "You have +1 Power in the Era directly after this Era."
+   "You have +1 Power in the Era directly after this Era. You may erase this card at any time on your turn."
   ]
  },
  "r3": {
@@ -365,7 +365,7 @@ export const cards = {
   "p": null,
   "r": [
    "PASSIVE / INEVITABILITY",
-   "If an effect would cause this card to be removed from the bottom of the Era V Queue, prevent that effect. This card can only be Secured while Era V is the Current Era."
+   "Prevent any effect that would remove this card from the bottom of the Era V Queue. This card can only be Secured while Era V is the Current Era."
   ]
  },
  "rA": {
@@ -573,7 +573,7 @@ export const cards = {
   "p": 1,
   "r": [
    "ACTION / CUT THE THREAD",
-   "Erase one non-Historical card in this Era’s Queue."
+   "Erase one non-Historical card in this Era’s Queue. You may activate this ability any number of times each round."
   ]
  },
  "d12": {
@@ -609,7 +609,7 @@ export const cards = {
   "p": 1,
   "r": [
    "ACTION / DOUBLE AGENT",
-   "Your opponent gains control of one friendly Historical unit in this Era. Until the end of this round, subtract twice its Power from their total instead of adding it."
+   "Your opponent gains control of one friendly Historical unit in this Era. Your opponent discards one card. You may activate this ability any number of times each round."
   ]
  },
  "d16": {
@@ -618,7 +618,7 @@ export const cards = {
   "p": null,
   "r": [
    "ON PLAY",
-   "Rearrange the top cards of this Era’s Queue and each adjacent Era’s Queue."
+   "Remove the top card of this Era's Queue and each adjacent Era's Queue. Place them back in any order."
   ]
  },
  "d17": {
@@ -653,8 +653,8 @@ export const cards = {
   "t": "Unit",
   "p": 1,
   "r": [
-   "ON PLAY / BREAK THE SEAL",
-   "Erase one opposing Legacy in this Era."
+   "ON PLAY / NEVER HAPPENED",
+   "Erase one Legacy in this Era."
   ]
  },
  "luther": {
@@ -672,7 +672,7 @@ export const cards = {
   "p": null,
   "r": [
    "ACTION / OPEN DEBATE",
-   "Flip one token in this Era. If you do, draw one card."
+   "Flip one token in this Era. If you do, draw one card. Discard this card into your opponent's discard."
   ]
  },
  "pope": {
@@ -708,7 +708,7 @@ export const cards = {
   "p": null,
   "r": [
    "ACTION / IN THE VERNACULAR",
-   "If you control a token in this Era, choose one adjacent Era. In that Era, place one Protestant Pamphlet (Reformation) or flip one opposing token (Holy See)."
+   "If you control a token in this Era, choose one adjacent Era. In that Era, place one Protestant Pamphlet (if you have the Reformation Objective) or flip one opposing token (if you have the Holy See objective)."
   ]
  },
  "p7": {
@@ -740,11 +740,11 @@ export const cards = {
  },
  "p10": {
   "n": "Peace of Augsburg",
-  "t": "Event",
+  "t": "Legacy",
   "p": null,
   "r": [
    "PASSIVE / RELIGIOUS PEACE",
-   "If an effect would remove this card from the bottom of the Era V Queue, prevent that effect. This card may only be secured when Era V is the Current Era. Place 1 Protestant Pamphlet or Papal Bull in any Era when secured."
+   "Prevent any effect that would remove this card from the bottom of the Era V Queue. This card may only be secured when Era V is the Current Era. Place 1 Protestant Pamphlet or Papal Bull in any Era when secured."
   ]
  },
  "pA": {
@@ -753,9 +753,9 @@ export const cards = {
   "p": null,
   "r": [
    "PASSIVE / THE PRINTING PRESS",
-   "Shuffle Martin Luther into your starting deck. When you Secure a Historical card, place one Protestant Pamphlet in that Era.",
+   "Shuffle Martin Luther into your starting deck. Once per Era, when you Secure a Historical card, place one Protestant Pamphlet in that Era. You control all Protestant Pamphlets.",
    "VICTORY / SOLA SCRIPTURA",
-   "When Peace of Augsburg resolves, you win if you have a token majority in at least three Eras."
+   "When Peace of Augsburg resolves, you win if you have more friendly tokens in at least 3 Eras."
   ]
  },
  "pB": {
@@ -764,7 +764,7 @@ export const cards = {
   "p": null,
   "r": [
    "PASSIVE / PAPAL AUTHORITY",
-   "Shuffle Pope Leo X into your starting deck. When you Secure a Historical card, place one Papal Bull in that Era.",
+   "Shuffle Pope Leo X into your starting deck. Once per Era, when you Secure a Historical card, place one Papal Bull in that Era. You control all Papal Bulls.",
    "VICTORY / ONE CHURCH",
    "When Peace of Augsburg resolves, you win if you have a token majority in at least three Eras."
   ]
@@ -784,7 +784,7 @@ export const cards = {
   "p": null,
   "r": [
    "PASSIVE / BY PAPAL SEAL",
-   "When this Era ends, flip one opposing token in the next Era after all Mass Production effects resolve."
+   "When this Era ends, flip one opposing token in this Era after all Mass Production effects resolve."
   ]
  },
  "p1": {

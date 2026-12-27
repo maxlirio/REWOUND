@@ -1,4 +1,4 @@
-import {cards as C} from './cards.js'
+import {cards as C} from './cards.js?v=2'
 // A capture is the flag at the actual site. Combat comes only from the
 // chosen exchanges. Nothing fires automatically when the flag changes.
 

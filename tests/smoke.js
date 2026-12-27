@@ -44,6 +44,20 @@ let host,guest
 try{
  host=await tab(1440,900);guest=await tab(390,844)
  await host.waitForTimeout(850);await shot(host,'home');await shot(guest,'phone')
+ // A revised face must also be visible to a returning player with the old images cached.
+ await click(host,'archive')
+ for(const [section,keys] of Object.entries({Deck:['d1','d11','d15','d16','d20'],Commanders:['c4'],Rome:['r2','r10'],Reformation:['bull','p2','p6','p10','pA','pB']})){
+   await click(host,'filter:'+section)
+   for(const key of keys){
+     const img=host.locator('.library [data-a="read:'+key+'"] img')
+     assert.equal(await img.getAttribute('src'),'faces/'+key+'.webp?v=2')
+     await img.evaluate(face=>face.decode())
+   }
+ }
+ await click(host,'read:p10')
+ await host.waitForSelector('dialog.detail img.face')
+ await host.waitForTimeout(250);await shot(host,'peace-of-augsburg')
+ await click(host,'close')
  await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await click(guest,'ready')
  await shot(guest,'solo');assert.equal((await state(guest)).view.P[0].deck,6)
  await click(guest,'menu');await click(guest,'leave')
@@ -266,4 +280,3 @@ try{
  for(let [i,p] of [host,guest].entries())if(p){console.log((await state(p))?.status);await shot(p,'error'+i)}
  throw err
 }finally{await browser.close()}
-

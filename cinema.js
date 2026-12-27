@@ -1,7 +1,7 @@
-import {fieldScenes} from './battle.js?v=4'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=6'
+import {fieldScenes} from './battle.js?v=5'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=7'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=7'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=8'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -12,7 +12,7 @@ function loadPainting(path){
    img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
-import {cards as C} from './cards.js'
+import {cards as C} from './cards.js?v=2'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null

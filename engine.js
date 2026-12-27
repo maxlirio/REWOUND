@@ -1,4 +1,4 @@
-import {cards as C} from './cards.js';
+import {cards as C} from './cards.js?v=2';
 export const eras=['I','II','III','IV','V'], nums=[0,1,2,3,4], sides=[0,1];
 export const scenarios={
  f:['The French Revolution','1789 – 1794','Control Robespierre and erase him with Fall of Robespierre in the same Era.','f2'],
@@ -8,6 +8,7 @@ export const scenarios={
 };
 export const pool=Array.from({length:20},(_,i)=>'d'+(i+1)), chiefs=pool.slice(0,6).map(k=>k.replace('d','c')), starter=[2,3,4,6,7,8,9,13,14,19].map(i=>'d'+i);
 export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k), rev=x=>cmd(x)||pool.includes(x.k)&&unit(x), historic=x=>!cmd(x)&&!pool.includes(x.k)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper'].includes(x.k);
+const repeatable=x=>x.k==='d11'||x.k==='d15';
 const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let i=a.indexOf(x);if(i>=0)a.splice(i,1)}, total=a=>a.reduce((s,v)=>s+v,0);
 export function validSet(c){return c&&chiefs.includes(c.chief)&&Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))}
 export function game(mode,players,side,init,seed,{paced=false}={}){
@@ -22,7 +23,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:{},serial:0};
  const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
  const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
- const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))*(x.spy===g.round?-2:1)};
+ const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))};
  const power=(e,i)=>total(us(e,i).map(val))+here(e-1,i).filter(x=>['f1','r2'].includes(x.k)).length+2*here(e,i).filter(x=>x.bonus>=g.round).length;
  const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
  // A public scene is assembled after the last nested choice, never from
@@ -75,7 +76,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(cmd(x)){if(to==='Queue'&&(yield* yes(x.o,'Rewind '+name(x)+' into '+era(e)+'?','Join Queue','Command Zone',x.k)))put(x,e,true);return}
    if(to==='Queue')put(x,e,true);else if(to==='hand')P[i].hand.push(x);else if(to==='deck')P[i].deck.unshift(x);else P[x.o??i].discard.push(x)
  }
- function flag(e,i){if(E[e]&&total(E.map(b=>total(b.flags)))<15)E[e].flags[i]++}
+ // A token may change hands or be returned to the supply without
+ // refreshing either player's once-per-Era Objective. Rewinds preserve both.
+ const claimed=nums.map(()=>[false,false])
+ const available=()=>total(E.map(b=>total(b.flags)))<15
+ function flag(e,i){
+   if(!E[e]||!available())return false
+   E[e].flags[i]++
+   return true
+ }
  function flip(e,i){if(E[e]?.flags[i]){E[e].flags[i]--;E[e].flags[1-i]++}}
  const publicUnit=({id,k,i})=>({id,k,i})
  const okErase=(x,i)=>!(x.k==='r5'&&x.i!==i&&!muted(x));
@@ -141,7 +150,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }
    const own=us(e,i),foe=us(e,j),units=row(e).filter(unit),targets=foe.filter(y=>okErase(y,i)),take=(s,l,skip=false)=>pick(i,s,l,k,skip),eraseOne=function*(list,skip=false){return yield* erase(yield* take('Choose a unit to erase',list,skip),i)},lose=()=>dest(x,i),army=l=>l.filter(token);
    switch(k){
-    case 'd1':yield* erase(yield* take('Recover a friendly Event',here(e,i).filter(z=>C[z.k].t==='Event')),i);break;
+    case 'd1':yield* erase(yield* take('Erase an Event in '+era(e),row(e).filter(z=>C[z.k].t==='Event')),i);break;
     case 'd3':case 'f6':draw(i,2);a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'));if(a)yield* dest(a,i,k==='d3'?'deck':'discard');if(k==='d3')yield* lose();break;
     case 'd4':a=yield* take('Set opposing Power to zero',foe);if(a){a.zero=g.round;if(recording)recording.mark=publicUnit(a)};yield* lose();break;
     case 'd5':if(q.length&&!fixed(q[0])){
@@ -170,13 +179,22 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       break;
     case 'd19':g.init=i;purge(x);break;
     case 'd20':case 'r3':{
-      let l=all().filter(y=>y.i===j&&C[y.k].t==='Legacy'&&(k==='r3'||loc(y)===e)).map(y=>opt(name(y),y,y.k,era(loc(y))));
-      if(b.flags[j])l.push({...opt('Remove opposing token','token',j===side?'pam':'bull'),flag:e+'-'+j});
-      if(k==='r3')l.push(opt('+2 Power through next round','bonus',k,'',3));
-      a=yield* ask(i,'Choose a Legacy or effect',l,k);if(a==='bonus')x.bonus=g.round+1;else if(a==='token'){
-        b.flags[j]--;
-        log((j===side?'Protestant Pamphlet':'Papal Bull')+' erased and returned to the reserve.')
-      }else if(a)yield* erase(a,i);break}
+      const options=(k==='d20'?row(e):all().filter(y=>y.i===j))
+        .filter(y=>C[y.k].t==='Legacy')
+        .map(y=>opt(name(y),y,y.k,era(loc(y))+' · '+who(y.i),y.i===i?0:2))
+      if(k==='r3')options.push(opt('+2 Power through next round','bonus',k,'',3))
+      else for(const seat of sides)if(b.flags[seat]){
+        const key=seat===side?'pam':'bull'
+        options.push({...opt('Erase '+C[key].n,seat,key,who(seat),seat===i?0:2),flag:e+'-'+seat})
+      }
+      a=yield* ask(i,k==='d20'?'Erase a Legacy in '+era(e):'Choose a Legacy or effect',options,k)
+      if(a==='bonus')x.bonus=g.round+1
+      else if(typeof a==='number'){
+        b.flags[a]--
+        log((a===side?'Protestant Pamphlet':'Papal Bull')+' erased and returned to the reserve.')
+      }else if(a)yield* erase(a,i)
+      break
+    }
     case 'f2':yield* spawn('revolutionary',e,i);yield* spawn('revolutionary',e,i);yield* dest(x,j);break;
     case 'revolutionary':if(q.length>1&&!fixed(q[0])&&(yield* yes(i,'Move '+name(q[0])+' to the bottom?','Move card','Keep on top',k)))put(q[0],e);break;
     case 'f4':yield* eraseOne(targets);if(e===4)purge(x);else put(x,e+1,true);break;
@@ -212,6 +230,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
 
  function* spread(i,es,k){
+   if(i===side&&!available())return
    let e=yield* which(i,'Choose an Era for '+(i===side?'a Pamphlet':'a conversion'),es.filter(e=>i===side||E[e].flags[1-i]),k);
    if(e!=null)i===side?flag(e,i):flip(e,1-i)
  }
@@ -228,10 +247,19 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(paced&&cast.length&&unit(cast[0]))g.scene={kind:'command',source,i,e,cast}
    return removed
  }
+ // Validate these repeatable Actions at payment time and use the same
+ // target list when the card resolves. Each use still costs a discard.
+ function actionTargets(x,i){
+   const e=loc(x)
+   if(x.k==='d11')return E[e].q.filter(y=>!historic(y))
+   if(x.k==='d15')return us(e,i).filter(historic)
+   return passageTargets(x,i)
+ }
  function* action(x,i){
    let e=loc(x),k=x.k,a,t,j=1-i;
    const own=us(e,i),foe=us(e,j).filter(y=>okErase(y,i)),select=(s,l,skip=false)=>pick(i,s,l,k,skip);
-   x.acted=g.round;log(who(i)+' activates '+name(x)+'.');
+   if(!repeatable(x))x.acted=g.round
+   log(who(i)+' activates '+name(x)+'.')
    const commanded=target=>commandErase(target,i,k)
    switch(k){
     case 'c1':
@@ -246,21 +274,41 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'c3':yield* commanded(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))));break;
     case 'c4':if(yield* commanded(yield* select('Erase a friendly unit',own)))yield* commanded(yield* select('Erase an opponent as well?',foe,true));break;
     case 'c5':yield* commanded(yield* select('Erase a friendly card',all().filter(y=>y.i===i)));break;
-    case 'd11':a=yield* select('Remove a non-Historical card',E[e].q.filter(y=>!historic(y)));if(a){
+    case 'd11':a=yield* select('Erase a non-Historical card',actionTargets(x,i));if(a){
        if(recording)recording.losses.push({...publicUnit(a),kind:'erase'})
        yield* dest(a,i)
      }break;
-    case 'd15':a=yield* select('Transfer a Historical unit · subtract twice its Power',own.filter(historic));
+    case 'd15':
+      a=yield* select('Transfer a friendly Historical unit',actionTargets(x,i))
       if(a){
-        place(a,e,j);a.spy=g.round;if(recording)recording.mark=publicUnit(a);
-        log(who(j)+' gains control of '+name(a)+'. It counts as '+val(a)+' Power this round.')
-      }break;
+        place(a,e,j)
+        if(recording)recording.mark=publicUnit(a)
+        log(who(j)+' gains control of '+name(a)+'.')
+        const discard=yield* pick(j,'Discard one card',P[j].hand.filter(y=>y.k!=='f7'),k)
+        if(discard){
+          yield* dest(discard,j)
+          show('discard',discard,j,e)
+          log(who(j)+' discards '+name(discard)+'.')
+        }
+      }
+      break
     case 'paratrooper':yield* shift(i,k,[x],nums.filter(n=>!us(n,i).length));break;
     case 'p6':if(E[e].flags[i])yield* spread(i,adj(e),k);break;
     case 'p2':case 'pope':{
      let opts=sides.filter(v=>E[e].flags[v]).map(v=>({...opt('Flip '+(v===side?'Pamphlet':'Bull'),v,v===side?'pam':'bull','',v===i?0:2),flag:e+'-'+v}));
      if(k==='pope')for(let y of foe)opts.push(opt('Erase '+name(y),y,y.k));
-     a=yield* ask(i,'Choose a target',opts,k);if(typeof a==='number'){flip(e,a);if(k==='p2')draw(i,1)}else if(a)yield* erase(a,i);break}
+     a=yield* ask(i,'Choose a target',opts,k)
+     if(typeof a==='number'){
+       flip(e,a)
+       if(k==='p2'){
+         draw(i,1)
+         yield* dest(x,j)
+         show('discard',x,j,e)
+         log(name(x)+' goes to '+who(j)+'’s discard.')
+       }
+     }else if(a)yield* erase(a,i)
+     break
+    }
    }
  }
  function* rewind(i){
@@ -273,10 +321,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* turn(i){
    const p=P[i],cc=p.chief,cur=g.cur;
    let used=new Set(),spent=false;
-   const free=()=>all().filter(x=>x.i===i&&!used.has(x)&&((x.k==='d6'&&!muted(x)&&loc(cc)>=0&&loc(cc)!==loc(x)&&fits(cc,loc(x)))||(x.k==='fighter'&&!spent&&!muted(x)&&x.flew!==g.round)));
+   const free=()=>all().filter(x=>x.i===i&&!used.has(x)&&!muted(x)&&(
+     x.k==='r2'||x.k==='d6'&&loc(cc)>=0&&loc(cc)!==loc(x)&&fits(cc,loc(x))||
+     x.k==='fighter'&&!spent&&x.flew!==g.round))
    while(!spent||free().length){
-     let options=[],ce=loc(cc);
-     for(let a of free())options.push({...opt(a.k==='fighter'?'Air support':'Move Commander to '+era(loc(a)),{a,op:'free'},a.k,'Free · '+name(a),0.3),free:true,actionId:a.id});
+     let options=[],ce=loc(cc)
+     for(const a of free()){
+       const label=a.k==='fighter'?'Air support':a.k==='r2'?'Erase '+name(a):'Move Commander to '+era(loc(a))
+       options.push({...opt(label,{a,op:'free'},a.k,'Free · '+name(a),0.3),op:'free',free:true,actionId:a.id})
+     }
      if(spent)options.push({...opt('End turn',{op:'end'},null,'',3),op:'end'});
      else for(let h of p.hand){
        let push=(label,op,score,e,a,sub='')=>options.push({...opt(label,{h,op,e,a},a?.k||h.k,sub,score),hand:h.id,e,op,actionId:a?.id});
@@ -288,7 +341,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        if(ce>=0)for(let e of adj(ce).filter(e=>fits(cc,e)))push('Move Commander to '+era(e),'move',e===cur?6:1,e,cc);
        for(let a of all().filter(y=>y.i===i&&!muted(y)&&y.acted!==g.round&&C[y.k].r.some(r=>r.startsWith('ACTION')))){
          const passage=a.k==='c2'||a.k==='c6'
-         if(passage&&!passageTargets(a,i).length)continue
+         if((passage||repeatable(a))&&!actionTargets(a,i).length)continue
+         if(a.k==='p2'&&!E[loc(a)].flags.some(Boolean))continue
+         if(a.k==='p6'&&(!E[loc(a)].flags[i]||!(i===side?available():adj(loc(a)).some(n=>E[n].flags[side]))))continue
          const ability=C[a.k].r.find(r=>r.startsWith('ACTION')).split(' / ').at(-1)
          push('Use '+name(a),'action',1,loc(a),a,passage?'Erase a friendly or opposing unit '+(a.k==='c2'?'after '+era(g.cur):'before '+era(loc(a))):ability)
        }
@@ -297,9 +352,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        push('Discard only','discard',0)
      }
      if(!options.some(o=>o.hand)&&!spent)options.push(opt('Pass · no legal play',{op:'end'}));
-     let {h,op,e,a}=yield* ask(i,spent?'Keeping Watch':'Choose a card to play or discard',options,null,'turn');
+     let {h,op,e,a}=yield* ask(i,spent?'Free abilities':'Choose a card to play or discard',options,null,'turn');
      if(op==='end')break;
-     if(op==='free'){used.add(a);if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}else{log(who(i)+' uses Keeping Watch.');move(cc,loc(a))}continue}
+     if(op==='free'){
+       used.add(a)
+       if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}
+       else if(a.k==='r2')yield* erase(a,i)
+       else{log(who(i)+' uses Keeping Watch.');move(cc,loc(a))}
+       continue
+     }
      spent=true;
      if(op==='play'){show('play',h,i,e);log(who(i)+' plays '+name(h)+' in '+era(e)+'.');yield* record(h,e,i,play(h,e,i))}
      else{
@@ -404,15 +465,17 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    show('secure',x,i,e);x.secured=g.round;log(who(i)+' Secures '+name(x)+' · '+era(e)+(x.o!=null?' · owner':tie?' · Initiative':' · '+v[0]+'–'+v[1]));
    if(historic(x)){
      for(let y of here(e-1,i).filter(z=>z.k==='f1'))yield* dest(y,1-i);
-     if(mode==='p')flag(e,i)
+     if(mode==='p'&&!claimed[e][i]&&flag(e,i))claimed[e][i]=true
    }
    if(field(x)){yield* battle(x,e,i);return}
    if(x.k==='r10'){
      if(i!==side&&us(e,i).filter(assassin).length>=2)win(i,'Two Historical Assassins controlled the Ides.');return
    }
    if(x.k==='p10'){
-     let v=yield* ask(i,'Peace of Augsburg · place one token',[opt('Protestant Pamphlet',side,'pam','',i===side?4:0),opt('Papal Bull',1-side,'bull','',i!==side?4:0)],x.k);
-     flag(yield* which(i,'Place the token',nums,x.k),v);
+     if(available()){
+       const tokenSide=yield* ask(i,'Peace of Augsburg · place one token',[opt('Protestant Pamphlet',side,'pam','',i===side?4:0),opt('Papal Bull',1-side,'bull','',i!==side?4:0)],x.k)
+       flag(yield* which(i,'Place the token',nums,x.k),tokenSide)
+     }
      for(let j of sides)if(E.filter(b=>b.flags[j]>b.flags[1-j]).length>=3)win(j,'Token majorities in three Eras at the Peace of Augsburg.')
    }else{
      let to=e;
@@ -460,7 +523,10 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      }
      if(mode==='p'){
        for(let n=0;n<E[e].flags[side];n++)flag(next,side);
-       for(let n=0;n<E[e].flags[1-side];n++)flip(next,side)
+       // Snapshot the Bulls in the closing Era before flipping. A new
+       // Bull never triggers a second conversion during the same closing.
+       const bulls=E[e].flags[1-side]
+       for(let n=0;n<bulls;n++)flip(e,side)
      }
      for(let a of row(e).filter(x=>x.k==='d2'))move(a,next);
      g.cur=next

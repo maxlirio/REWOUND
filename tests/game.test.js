@@ -87,40 +87,257 @@ test('Each physical card can be Secured only once in a round',()=>{
 });
 
 
-test('Double Agent transfers control, subtracts twice the unit’s Power, then expires',()=>{
-  const decks=players.map(p=>({...p,picks:['d15',...starter.slice(1)]}))
-  // Both players draw Manipulator and their starting Historical unit.
-  const g=game('p',decks,0,0,32)
-  const step=(op,k)=>{
-    const {opts,i}=g.prompt
-    const n=opts.findIndex(o=>o.op===op&&(!k||o.k===k))
-    assert.ok(n>=0,op+' '+k)
-    assert.ok(g.choose(i,n))
-  }
-  step('play','d15');step('play','d15')
-  step('play','luther');step('play','pope')
-  assert.deepEqual(g.view(0).E[0].power,[2,3])
-  step('action','d15')
-  step(undefined,'luther')
-  assert.deepEqual(g.view(1).E[0].power,[1,1])
-  step('action','d15')
-  step(undefined,'pope')
-  function checkTransfers(round,pope,luther){
-    for(const seat of [0,1]){
-      const s=g.view(seat), b=s.E[0]
-      assert.equal(s.round,round)
-      for(const [k,controller,power] of [['pope',0,pope],['luther',1,luther]]){
-        const x=b.rows.find(y=>y.k===k)
-        assert.equal(x.i,controller)
-        assert.equal(x.power,power)
-      }
-    }
-  }
-  checkTransfers(1,-4,-2)
-  assert.deepEqual(g.view(0).E[0].power,[-3,-1])
-  for(let n=0;n<4;n++)step('discard')
-  checkTransfers(2,2,1)
-  assert.ok(g.view(0).E[0].rows.some(x=>x.k==='p1'&&x.i===1))
+// Drive ordinary plays in both seats. The tests never modify a hidden deck,
+// an actor, or a public snapshot to manufacture a position.
+function match(mode,seed,init=0){
+ const picks=['d11','d14','d9','d2','d15','d1','d17','d20','d4','d8']
+ const g=game(mode,players.map((p,i)=>({...p,chief:i?'c2':'c4',picks})),0,init,seed,{paced:true})
+ const choose=match=>{
+   const {i,title,opts}=g.prompt
+   const ix=opts.findIndex(match)
+   assert.notEqual(ix,-1,title+' · '+opts.map(o=>o.label).join(', '))
+   assert.ok(g.choose(i,ix))
+ }
+ const step=(op,k,e)=>choose(o=>o.op===op&&(!k||o.k===k)&&(e==null||o.e===e))
+ const rounds=(n=1,onStep=()=>{})=>{
+   const end=g.view(0).round+n
+   for(let steps=0;g.prompt&&g.view(0).round<end;steps++){
+     assert.ok(steps<n*100,'Round should finish')
+     const s=g.view(0)
+     onStep(s)
+     if(g.prompt.kind==='queue')assert.ok(g.advance(s.serial))
+     else{
+       const {i,opts}=g.prompt
+       const j=opts.findIndex(o=>o.op==='discard'||o.op==='end'||['Skip','Finish cleanup','Decline','Keep on top'].includes(o.label))
+       assert.ok(g.choose(i,Math.max(0,j)))
+     }
+   }
+ }
+ return {g,choose,step,rounds}
+}
+
+test('Double Agent transfers normal Power, forces a private discard and can be paid for again',()=>{
+ const {g,choose,step}=match('p',85)
+ step('play','d15');step('play','d15')
+ assert.ok(!g.prompt.opts.some(o=>o.op==='action'&&o.k==='d15'))
+ step('play','luther');step('play','pope')
+ assert.deepEqual(g.view(0).E[0].power,[2,3])
+ for(const [i,k,power]of [[0,'luther',[1,4]],[1,'pope',[3,2]],[0,'pope',[1,4]]]){
+   const j=1-i
+   assert.equal(g.prompt.i,i)
+   const before=g.view(i).P[i].hand
+   step('action','d15')
+   assert.equal(g.view(i).P[i].hand.length,before.length-1)
+   step(undefined,k)
+   const state=g.view(i),b=state.E[0]
+   assert.deepEqual(b.power,power)
+   const unit=b.rows.find(x=>x.k===k)
+   assert.equal(unit.i,j)
+   assert.equal(unit.power,cards[k].p)
+   assert.equal(b.rows.find(x=>x.i===i&&x.k==='d15').acted,undefined)
+   assert.deepEqual(state.prompt,{i:j})
+   const hand=g.view(j).P[j].hand
+   assert.equal(g.prompt.source,'d15')
+   assert.deepEqual(g.prompt.opts.map(o=>o.cardId),hand.map(h=>h.id))
+   const picked=hand.at(-1)
+   choose(o=>o.cardId===picked.id)
+   for(const seat of [0,1]){
+     const v=g.view(seat)
+     assert.ok(v.P[j].discard.some(x=>x.id===picked.id))
+     assert.equal(v.scene.mark.id,unit.id)
+     assert.equal(v.scene.mark.i,j)
+     assert.equal(v.scene.source,'d15')
+   }
+ }
+ assert.deepEqual(g.view(0).stats.map(x=>x.action),[2,1])
+ assert.equal(g.prompt.kind,'queue')
+})
+
+test('The Pruner can erase both queued cards in two separate paid actions',()=>{
+ const {g,step}=match('r',194)
+ step('play','d9');step('play','d9')
+ for(let n=0;n<2;n++){step('play','d14');step(undefined,'d9')}
+ step('play','d11')
+ for(let left=2;left>0;left--){
+   step('discard')
+   const before=g.view(0)
+   step('action','d11')
+   assert.equal(g.view(0).P[0].hand.length,before.P[0].hand.length-1)
+   assert.deepEqual(g.prompt.opts.map(o=>o.k),Array(left).fill('d9'))
+   step(undefined,'d9')
+   const b=g.view(0).E[0]
+   assert.equal(b.rows.find(x=>x.k==='d11').acted,undefined)
+   assert.equal(b.q.filter(x=>x.k==='d9').length,left-1)
+ }
+ assert.equal(g.view(0).stats[0].action,2)
+})
+
+test('Pruner and Manipulator cannot spend a hand card when there is no valid target',()=>{
+ const {g,step}=match('p',4)
+ step('play','d15');step('play','d11')
+ assert.ok(!g.prompt.opts.some(o=>o.op==='action'&&o.k==='d15'))
+ step('discard')
+ assert.ok(!g.prompt.opts.some(o=>o.op==='action'&&o.k==='d11'))
+})
+
+test('Double Agent still transfers a unit when the opponent has no legal discard',()=>{
+ const {g,step}=match('p',85,1)
+ step('discard');step('play','d15')
+ step('discard');step('play','luther')
+ for(let j=0;j<5;j++)step('discard')
+ assert.equal(g.view(1).P[1].hand.length,0)
+ step('action','d15');step(undefined,'luther')
+ assert.equal(g.prompt.kind,'queue')
+ assert.equal(g.view(1).E[0].rows.find(x=>x.k==='luther').i,1)
+})
+
+test('Courier can erase an opposing Event in the same Era',()=>{
+ const {g,step}=match('f',2)
+ step('play','d17');step(undefined,'f1')
+ step('play','d1')
+ const event=g.view(0).E[0].rows.find(x=>x.k==='d17')
+ assert.equal(event.i,0)
+ assert.deepEqual(g.prompt.opts.map(o=>o.cardId),[event.id])
+ step(undefined,'d17')
+ assert.ok(g.view(0).P[0].discard.some(x=>x.id===event.id))
+})
+
+for(const target of ['p2','pam'])test('Iconoclast can erase a friendly '+cards[target].n,()=>{
+ const {g,step,rounds}=match('p',0)
+ step('deploy');rounds()
+ step('discard');step('play','d20',0)
+ assert.deepEqual(g.prompt.opts.map(o=>o.k),['p2','pam'])
+ assert.equal(g.prompt.opts[1].flag,'0-0')
+ step(undefined,target)
+ const s=g.view(0)
+ assert.deepEqual(s.E[0].flags,[Number(target!=='pam'),0])
+ assert.equal(s.P[0].discard.some(x=>x.k==='p2'),target==='p2')
+})
+
+for(const timing of ['before','after'])test('Dictator for Life erases itself for free '+timing+' spending a card',()=>{
+ const {g,step,rounds}=match('r',0)
+ rounds()
+ const before=g.view(0),legacy=before.E[0].rows.find(x=>x.k==='r2')
+ assert.equal(before.E[1].power[0],1)
+ assert.equal(g.prompt.i,1)
+ assert.ok(!g.prompt.opts.some(o=>o.k==='r2'))
+ step('discard')
+ if(timing==='after')step('discard')
+ const ability=g.prompt.opts.find(o=>o.free&&o.k==='r2')
+ assert.equal(ability.actionId,legacy.id)
+ assert.equal(ability.op,'free')
+ assert.equal(ability.hand,undefined)
+ step('free','r2')
+ const now=g.view(0)
+ assert.equal(now.P[0].hand.length,before.P[0].hand.length-Number(timing==='after'))
+ assert.ok(now.P[0].discard.some(x=>x.id===legacy.id))
+ assert.equal(now.E[1].power[0],0)
+ assert.equal(now.scene,undefined)
+ assert.equal(now.stats[0].action,0)
+ assert.equal(g.prompt.i,timing==='before'?0:1)
+})
+
+for(const protect of [false,true])test('Soren can erase a rival only when the friendly unit is erased · protection '+protect,()=>{
+ const {g,step,rounds,choose}=match('f',10)
+ rounds(2)
+ step('deploy');step('deploy')
+ step('move','c4',1);step('move','c2',1)
+ step('action','c4');step(undefined,'c4')
+ choose(o=>o.label===(protect?'Erase Lafayette':'Decline'))
+ assert.equal(g.view(0).P[0].zone,!protect)
+ assert.equal(g.prompt.title==='Erase an opponent as well?',!protect)
+})
+
+test('Open Debate flips and draws once, then transfers the Theses into the opposing discard',()=>{
+ const {g,step,rounds}=match('p',10)
+ rounds()
+ const before=g.view(0)
+ assert.deepEqual(before.E[0].flags,[1,0])
+ step('discard');step('action','p2');step(undefined,'pam')
+ for(const i of [0,1]){
+   const v=g.view(i)
+   assert.equal(g.view(0).P[0].hand.length,before.P[0].hand.length)
+   assert.equal(v.P[0].deck,before.P[0].deck-1)
+   assert.deepEqual(v.E[0].flags,[0,1])
+   assert.equal(v.P[1].discard.at(-1).k,'p2')
+   assert.ok(!v.E[0].rows.some(x=>x.k==='p2'))
+ }
+})
+
+test('A Bull flips a Pamphlet in the closing Era only after its production in the next Era',()=>{
+ const {g,step,rounds}=match('p',7,1)
+ step('deploy');step('play','luther');step('discard')
+ step('erase');step(undefined,'luther')
+ let closing
+ rounds(1,s=>{if(s.resolution?.k==='p2'&&s.resolution.stage==='result')closing=s.E.map(b=>b.flags)})
+ assert.deepEqual(closing.slice(0,2),[[1,1],[1,0]])
+ assert.deepEqual(g.view(0).E.slice(0,2).map(b=>b.flags),[[0,2],[2,0]])
+ step('discard');step('play','d20',0);step(undefined,'bull')
+ assert.deepEqual(g.view(1).E[0].flags,[0,1])
+})
+
+test('Each side claims a Historical bonus only once per Era, even after a Rewind',()=>{
+ const {g,step,rounds}=match('p',10)
+ rounds(2)
+ const prior=g.view(0)
+ assert.deepEqual(prior.E[0].flags,[1,0])
+ assert.deepEqual(prior.E[1].flags,[0,2])
+ assert.deepEqual(prior.E[2].flags,[1,0])
+ // Era III has not resolved yet. Advance to IV, rewind to III, then
+ // place both III cards back in the Queue by rewinding again.
+ rounds()
+ assert.deepEqual(g.view(0).E[2].flags,[2,0])
+ step('rewind');step('rewind')
+ assert.equal(g.view(0).cur,1)
+ assert.ok(g.view(0).E[2].q.some(x=>x.k==='p5'))
+ rounds(2)
+ assert.deepEqual(g.view(0).E[2].flags,[2,0])
+})
+
+test('Peace of Augsburg remains in the Queue as a Legacy and never triggers Hired Muscle',()=>{
+ const {g,step,rounds}=match('p',2)
+ assert.equal(cards.p10.t,'Legacy')
+ rounds(4)
+ step('play','d9')
+ while(g.prompt.kind==='turn')step('discard')
+ while(g.prompt.kind==='queue')g.advance(g.view(0).serial)
+ assert.equal(g.prompt.source,'p10')
+ step(undefined,'bull')
+ step(undefined,undefined,0)
+ const s=g.view(0)
+ assert.equal(s.resolution.stage,'result')
+ assert.equal(s.resolution.winner,undefined)
+ assert.equal(s.E[4].q.at(-1).k,'p10')
+ assert.ok(s.E[4].rows.some(x=>x.k==='d9'))
+ assert.equal(s.scene.after,undefined)
+ assert.deepEqual(s.E[0].flags,[1,1])
+})
+
+for(const init of [0,1])test('German New Testament obeys the '+(init?'Holy See':'Reformation')+' Objective',()=>{
+ const {g,step,rounds}=match('p',10,init)
+ rounds(3)
+ step('discard')
+ const previous=g.view(0).E[3].flags
+ step('action','p6')
+ if(g.prompt.source==='p6')step(undefined,undefined,3)
+ assert.deepEqual(g.view(0).E[3].flags,init?[previous[0]-1,previous[1]+1]:[previous[0]+1,previous[1]])
+})
+
+test('With all 15 tokens in play Peace of Augsburg skips placement and still scores',()=>{
+ const {g,step,rounds}=match('p',4)
+ step('play','luther');step('discard');step('erase');step(undefined,'luther')
+ let counted=false
+ rounds(5,s=>{
+   const total=s.E.flatMap(b=>b.flags).reduce((a,b)=>a+b,0)
+   assert.ok(total<=15)
+   if(s.resolution?.k==='p10'){
+     assert.equal(total,15)
+     assert.equal(g.prompt.kind,'queue')
+     counted=true
+   }
+ })
+ assert.ok(counted)
+ assert.equal(g.view(0).win,0)
 })
 
 function startTokenRound(mode){
@@ -439,7 +656,7 @@ for(const [mode,seed] of [['r',0],['p',3]]){
      assert.ok(s.E[2].rows.some(x=>x.k==='d2'))
      if(mode==='p'){
        assert.deepEqual(s.E[1].flags,[0,0])
-       assert.deepEqual(s.E[2].flags,[4,0])
+       assert.deepEqual(s.E[2].flags,[1,0])
      }
    }
    step(o=>o.op==='rewind'&&o.e===1)
