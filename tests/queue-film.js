@@ -132,11 +132,20 @@ try{
   assert.ok(advanced.E[1].rows.some(x=>x.id===advanced.scene.sourceId))
   assert.match(await pursuit.locator('.film-title').textContent(),/Stalker · I → II/)
   assert.match(await pursuit.locator('video').getAttribute('src'),/pursuit\.mp3/)
+  // Snapshot the turn at the actual end of the film. A remote WebKit
+  // selector poll can arrive after the bot's 330 ms thinking time.
+  await pursuit.locator('video').evaluate(video=>{
+    video.addEventListener('ended',()=>{
+      window.pursuitEnd={serial:JSON.parse(window.render_game_to_text()).view.serial,time:video.currentTime}
+    },{capture:true,once:true})
+  })
   await page.waitForFunction(()=>document.querySelector('.queue-film video')?.currentTime>1.36)
   await shot('pursuit')
-  // The bot waits until Relentless Pursuit finishes before spending its card.
+  await page.waitForFunction(()=>window.pursuitEnd)
+  const end=await page.evaluate(()=>window.pursuitEnd)
+  assert.equal(end.serial,advanced.serial)
+  assert.ok(end.time>3)
   await page.waitForSelector('.queue-film[aria-label^="Relentless"]',{state:'detached'})
-  assert.equal((await view()).serial,advanced.serial)
   await page.waitForSelector('.queue-film')
   const media=await page.locator('.queue-film video').elementHandle()
   await act('menu')
