@@ -41,6 +41,7 @@ dialog.epilogue[open]{animation:none}
 
 /* A film takes over just the Queue. Leave the cards in the grid so the
    Era keeps its height, even for a single card or an empty Queue. */
+.battle .timeline:has(.queue-film){scroll-snap-type:none}
 .battle .queue:has(>.queue-film)>button{visibility:hidden;pointer-events:none}
 .battle .queue>.queued:only-of-type{grid-column:1/-1;width:50%;justify-self:center}
 .battle .queue:has(>.queue-film){min-height:118px}

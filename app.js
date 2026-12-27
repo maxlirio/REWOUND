@@ -385,6 +385,18 @@ function slideCards(before,processed){
 function drawNotice(){
  return offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':''
 }
+function frameQueue(queue){
+ const track=queue.closest('.timeline'),column=queue.closest('.era')
+ const r=queue.getBoundingClientRect(),bounds=track.getBoundingClientRect()
+ // With "nearest" a partial swipe can snap back to the previous Era on
+ // touch screens. Center the playing column only if it isn't fully visible.
+ if(r.left<bounds.left||r.right>bounds.right){
+   track.scrollLeft=column.offsetLeft-(track.clientWidth-column.offsetWidth)/2
+ }
+ if(r.top<0||r.bottom>innerHeight){
+   window.scrollBy({top:r.top-(innerHeight-r.height)/2,behavior:'instant'})
+ }
+}
 function refresh(v){
  clearLook()
  suspendDrag(false)
@@ -465,10 +477,13 @@ function refresh(v){
    const queue=$('.timeline').children[e]?.querySelector('.queue')
    const timer=$('.queue-time')
    if(timer)timer.style.animationPlayState='paused'
-   queue?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
    cinema.playQueue(v.scene,queue,()=>{
      if(timer)timer.style.animationPlayState=''
    })
+   if(cinema.inline){
+     frameQueue(queue)
+     requestAnimationFrame(()=>{if(queue.isConnected&&cinema.inline)frameQueue(queue)})
+   }
  }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){

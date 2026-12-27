@@ -37,6 +37,8 @@ async function checkFilm(source,e){
   const location='.era[data-era="'+e+'"] .queue'
   const film=page.locator(location+' .queue-film')
   await film.waitFor({state:'visible'})
+  const coords=await film.evaluate(el=>el.getBoundingClientRect().toJSON())
+  console.log(source,e,coords.left,coords.right,coords.top,coords.bottom)
   await page.waitForFunction(selector=>{
     const box=document.querySelector(selector)
     if(!box||!(box.querySelector('video')?.currentTime>.57))return false
@@ -75,7 +77,14 @@ try{
   await page.waitForTimeout(850)
   await spend('d8','deploy',0)
   await spend('d13','move',1)
-  await skip(await checkFilm('d9',0))
+  const first=await checkFilm('d9',0)
+  const audio=first.locator('video')
+  const muted=await audio.evaluate(v=>v.muted)
+  await press(first.locator('.volume'))
+  assert.equal(await audio.evaluate(v=>v.muted),!muted)
+  await act('sound')
+  assert.equal(await audio.evaluate(v=>v.muted),muted)
+  await skip(first)
   await spend('d2','play',1)
   await checkFilm('d2',1)
   assert.equal((await view()).cur,0)
