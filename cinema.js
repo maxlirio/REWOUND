@@ -1,4 +1,5 @@
-import {actionPlan,prepareArt,paintAction} from './action.js?v=2'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js'
+import {actionPlan,prepareArt,paintAction} from './action.js?v=3'
 const actions=new Set(['assassin','bomb','lance','verdict','command'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -87,21 +88,22 @@ export function theater({muted,toggle,failed}){
  }
  box.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
  let previewRight=false
- function play(key,cast=[],exit=()=>{},fromRight,source){
+ function play(key,cast=[],exit=()=>{},fromRight,source,scene){
    stop()
-   const action=actions.has(key)
-   if(action?!cast.length||cast.some(x=>!Object.hasOwn(C,x.k)):!clips.has(key))return exit()
+   const action=actions.has(key),chapter=key==='story'||key==='battle'
+   const escort=key==='terror'&&cast.length===1&&escortPlan(cast[0])
+   if(action?!cast.length||cast.some(x=>!Object.hasOwn(C,x.k)):chapter?!chapterKeys.includes(source):!clips.has(key))return exit()
    if(key==='assassin'&&fromRight===undefined){
      fromRight=previewRight
      previewRight=!previewRight
    }
-   const plan=action?actionPlan(key,cast,fromRight,source):null,images={}
+   const plan=escort||(chapter?storyPlan(scene||preview(source)):action?actionPlan(key,cast,fromRight,source):null),images={}
    if(plan)trackFX=impacts(plan.cuts)
 
    done=exit
    box.innerHTML='<video playsinline preload="auto" disablepictureinpicture></video><div class="cast"></div><div class="transport"><button type="button" class="volume"></button><button type="button" class="skip">Skip ›</button></div>'
    const film=box.querySelector('video'),volume=box.querySelector('.volume'),layer=box.querySelector('.cast')
-   const stage=action?surface(1280,720):null
+   const stage=plan?surface(1280,720):null
    if(stage)film.after(stage)
    const ctx=stage?.getContext('2d')
    const active=()=>box.contains(film)
@@ -116,7 +118,7 @@ export function theater({muted,toggle,failed}){
      film.play().catch(fail)
    }
    box.querySelector('.skip').onclick=()=>stop(true)
-   if(!action&&cast.length){
+   if(!plan&&cast.length){
      warrants(layer,cast)
      const count=layer.childElementCount
      layer.style.setProperty('--cols',Math.min(6,count>6?Math.ceil(count/2):count))
@@ -124,12 +126,12 @@ export function theater({muted,toggle,failed}){
    }
    // Drive overlays from decoded media time so slow connections cannot
    // leave a portrait or button on screen after the hard cut to black.
-   const terror=key==='terror',cut=action?3.58:terror?2.28:key.startsWith('c')?10.2:6.05
+   const terror=key==='terror',cut=chapter?3.28:action?3.58:terror?2.28:key.startsWith('c')?10.2:6.05
    function track(){
      if(!active())return
      const t=film.currentTime
      trackFX?.tick(t,film.muted)
-     if(ctx)paintAction(ctx,plan,images,t)
+     if(ctx)(escort?paintEscort:chapter?paintStory:paintAction)(ctx,plan,images,t)
      box.classList.toggle('blackout',t>=cut)
      layer.classList.toggle('entered',t>=(terror?.08:2.16)&&t<(terror?1.52:5.43))
      frame=requestAnimationFrame(track)
@@ -152,7 +154,7 @@ export function theater({muted,toggle,failed}){
      track()
    }
    if(plan){
-     film.hidden=true
+     film.hidden=!escort
      volume.disabled=true
      film.src=plan.audio
      Promise.all(Object.entries(plan.files).map(async([name,path])=>{

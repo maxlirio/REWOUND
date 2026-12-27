@@ -492,7 +492,7 @@ test('Both seats agree on the shots, the alternating angle and the actual outcom
    let rng=seed
    for(let n=0;n<limit&&g.prompt;n++){
      const v=g.view(0)
-     if(v.scene&&v.scene.kind!=='command'){
+     if(['assassin','lance','bomb'].includes(v.scene?.kind)){
        assert.deepEqual(v.scene,g.view(1).scene)
        const {kind,cast,fromRight}=v.scene
        const plan=actionPlan(kind,cast,fromRight)
@@ -559,4 +559,58 @@ test('Time Bomb cuts show every resolved target in order, even repeated tokens',
    assert.equal(plan.files.chief,'assets/'+source+'.webp')
    assert.equal(plan.cuts[0].target.result,'glass')
  }
+})
+
+test('Every chapter and alternative outcome has local art and a soundtrack',async()=>{
+ const {storyPlan,preview,chapterKeys,escortPlan}=await import('../story.js')
+ const {cmd}=await import('../engine.js')
+ const expected=Object.keys(cards).filter(k=>/^(?:[fprwd]\d+|luther|pope)$/.test(k))
+ assert.deepEqual([...chapterKeys].sort(),expected.sort())
+ function files(plan){
+   for(const file of [plan.audio,...Object.values(plan.files),...plan.cuts.map(b=>b.sample)])assert.ok(existsSync(file.split('?')[0]),file)
+ }
+ for(const k of chapterKeys)files(storyPlan(preview(k)))
+ for(const k of Object.keys(cards)){
+   if(!unit({k})||cmd({k})||k==='f7')continue
+   files(escortPlan({k}))
+ }
+ const safe=storyPlan({...preview('r10'),assassinated:false})
+ files(safe)
+ assert.notEqual(safe.audio,storyPlan(preview('r10')).audio)
+})
+test('Battle film uses the actual roster and exact attrition, cancellations, barrage and victory',async()=>{
+ const {storyPlan}=await import('../story.js')
+ const seen=new Set()
+ for(let seed=0;seed<25;seed++){
+   const g=game('w',players,seed%2,0,seed,{paced:true})
+   let rng=seed
+   for(let step=0;step<410&&g.prompt;step++){
+     const v=g.view(0),s=v.scene
+     if(s?.kind==='battle'){
+       const p=storyPlan(s)
+       assert.deepEqual(s,g.view(1).scene)
+       const b=v.E[s.e]
+       assert.equal(b.hold,p.victor)
+       assert.deepEqual(p.survivors.map(x=>x.id),b.rows.filter(unit).map(x=>x.id))
+       assert.deepEqual([...p.losses.keys()],s.losses.map(x=>x.id))
+       assert.ok(s.losses.every(x=>x.kind==='purge'))
+       if(!s.exchanges.length)seen.add('peace')
+       if(v.resolution?.winner!=null)seen.add('victory')
+       for(const beat of p.beats){
+         assert.equal(beat.a.i,s.i)
+         assert.notEqual(beat.b.i,s.i)
+         assert.equal(beat.mutual,beat.a.k!=='artillery')
+         assert.ok(p.losses.has(beat.b.id))
+         assert.equal(p.losses.has(beat.a.id),beat.mutual)
+         seen.add(beat.mutual?'attrition':'barrage')
+       }
+     }
+     if(g.prompt.kind==='queue')g.advance(v.serial)
+     else{
+       rng=(Math.imul(1664525,rng)+1013904223)>>>0
+       g.choose(g.prompt.i,rng%g.prompt.opts.length)
+     }
+   }
+ }
+ assert.deepEqual([...seen].sort(),['attrition','barrage','peace','victory'])
 })

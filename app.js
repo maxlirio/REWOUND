@@ -1,10 +1,11 @@
 import {glass} from './action.js?v=2'
-import {theater,finale} from './cinema.js?v=4'
+import {chapterKeys} from './story.js'
+import {theater,finale} from './cinema.js?v=5'
 import {mixer} from './sound.js?v=2'
 import {timeGate,shards} from './timefx.js?v=2'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=11';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=12';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -393,7 +394,7 @@ function refresh(v){
    else if(!cinema.playing)result()
  }else if(autoplay&&v.scene){
    const {kind,tie,cast,fromRight,source}=v.scene
-   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,undefined,fromRight,source)
+   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,undefined,fromRight,source,v.scene)
  }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
@@ -638,7 +639,12 @@ function gallery(){
    const [art,label]=examples[k]||[k,C[k].n]
    return btn('film:'+k,pic(art)+esc(label))
  }).join('')+'</div>'
- dialog(title('Cinema','The archive')+tag('In play')+cards(Object.keys(examples))+tag(S.f[0])+cards(chiefs)+tag('Other endings')+cards(['rA','rB','pA','pB','wA','wB']),'gallery')
+ const sections=[...Object.keys(S),'d'].map(s=>{
+   const group=chapterKeys.filter(k=>!['f8','d7','d10','d14'].includes(k)&&(k[0]===s||s==='p'&&['luther','pope'].includes(k)))
+   group.sort((a,b)=>(Number(a.slice(1))||99)-(Number(b.slice(1))||99))
+   return tag(s==='d'?'Revisionists':S[s][0])+cards(group)
+ }).join('')
+ dialog(title('Cinema','The archive')+tag('In play')+cards(Object.keys(examples))+sections+tag('French Revolution endings')+cards(chiefs)+tag('Other endings')+cards(['rA','rB','pA','pB','wA','wB']),'gallery')
 }
 function result(){
  const v=view,clip=finale(v)
@@ -885,7 +891,7 @@ installControls(root,dlg,b=>{
  case 'begin':rememberName(0);window.scrollTo(0,0);startRoom(practice?'':roomCode(),0);break;
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
- case 'film':cinema.play(['shot','wreck'].includes(k)?'assassin':k,(examples[k]||[]).slice(2).map(k=>({k})),undefined,undefined,k==='command'?'c2':undefined);break;
+ case 'film':if(chapterKeys.includes(k))cinema.play('story',[],undefined,undefined,k);else cinema.play(['shot','wreck'].includes(k)?'assassin':k,(examples[k]||[]).slice(2).map(k=>({k})),undefined,undefined,k==='command'?'c2':undefined);break;
  case 'replay':dlg.close();cinema.play(finale(view),view.cast,result);break;
  case 'guide':guide();break;
  case 'objective':objective();break;

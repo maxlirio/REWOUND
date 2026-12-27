@@ -1,6 +1,6 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {token} from './engine.js?v=11'
+import {token} from './engine.js?v=12'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const vehicles=['armor','artillery','fighter']
 const clamp=x=>Math.min(1,Math.max(0,x)),tau=2*Math.PI
@@ -43,19 +43,19 @@ export function actionPlan(key,cast,fromRight=false,source='c2'){
  const mirrored=key==='assassin'&&fromRight
  return {key,source,targets,files,cuts,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
 }
-function cover(c,img,n,z=1,x=.5,y=.5,dx=0,dy=0,w=1280,h=720){
+export function cover(c,img,n,z=1,x=.5,y=.5,dx=0,dy=0,w=1280,h=720){
  const a=img.width/(n<0?1:2),b=img.height/(n<0?1:2)
  const s=Math.min(a/w,b/h)/z,sw=w*s,sh=h*s
  c.drawImage(img,(n<0?0:n%2*a)+(a-sw)*x,(n<0?0:n>>1?b:0)+(b-sh)*y,sw,sh,dx,dy,w,h)
 }
-function glow(c,x,y,r,col,strength){
+export function glow(c,x,y,r,col,strength){
  if(strength<=0)return
  c.save();c.globalCompositeOperation='screen';c.globalAlpha*=clamp(strength)
  const g=c.createRadialGradient(x,y,0,x,y,r)
  g.addColorStop(0,'#fff');g.addColorStop(.21,col);g.addColorStop(1,col+'00')
  c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore()
 }
-function veil(c,color,a){
+export function veil(c,color,a){
  c.save();c.globalAlpha*=clamp(a);c.fillStyle=color;c.fillRect(0,0,1280,720);c.restore()
 }
 // Split a continuous texture along radial fractures, then tumble whole
@@ -108,7 +108,7 @@ export function glass(c,img,time,k){
    c.restore()
  }
 }
-function rift(c,t){
+export function rift(c,t){
  c.save()
  const r=clamp((t+.12)*5)*clamp((1.01-t)*3.6)
  c.scale(.71*r+.001,1.08*r+.001);c.rotate(t*3)
@@ -257,7 +257,7 @@ function shock(c,dt,x=633,y=316){
  g.addColorStop(0,'#1cbaff00');g.addColorStop(.83,'#67cff868');g.addColorStop(.95,'#e9ffffcf');g.addColorStop(1,'#58c9dd00')
  c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);c.restore()
 }
-function impact(c,images,target,t,x,y,w,h,solo){
+export function impact(c,images,target,t,x,y,w,h,solo){
  const {k,result}=target,dt=t-2.045
  c.save();c.translate(x,y)
  if((result==='hit'||result==='wreck')&&dt>=0){

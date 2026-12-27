@@ -87,7 +87,7 @@ try{
  const turn=()=>p.waitForFunction(()=>{
    const q=JSON.parse(window.render_game_to_text()).view.prompt
    return q.i===0&&q.kind==='turn'
- },null,{timeout:8000})
+ },null,{timeout:16000})
  async function spend(op,k){
    await turn()
    const {view}=await state()
@@ -101,13 +101,13 @@ try{
  await spend('play','d6')
  await spend('move')
  const watch=p.locator('.piece.watching')
- await watch.waitFor()
+ await watch.waitFor();await p.waitForSelector('.theater',{state:'hidden',timeout:5500})
  await p.waitForTimeout(750)
  assert.equal(await p.locator('dialog[open]').count(),0)
  await shot('watch-after')
  await p.locator('aside button.choice').filter({hasText:'End turn'}).tap()
  await turn()
- await watch.waitFor()
+ await watch.waitFor();await p.waitForSelector('.theater',{state:'hidden',timeout:5500})
  await p.waitForTimeout(500)
  await shot('watch-before')
  const prior=(await state()).view

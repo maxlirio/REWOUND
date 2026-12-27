@@ -14,7 +14,8 @@ try{
  await p.waitForTimeout(500)
  await shot('gallery')
  const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
- assert.equal(keys.length,20)
+ assert.equal(keys.length,78)
+ assert.equal(new Set(keys).size,keys.length)
  for(const key of keys){
    await click(key)
    await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.08,null,{timeout:6000})
@@ -27,9 +28,13 @@ try{
      if(key==='film:bomb'){
        await watch(1.38);await shot('first-target')
      }
-     await watch(key==='film:command'?1.96:2.31)
+     const name=key.slice(5)
+     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8'].includes(name)){
+       await watch(name==='command'?1.96:name==='terror'?1.19:2.31)
+       await shot(name)
+     }
      assert.ok(await p.locator('.theater canvas').evaluate(c=>c.getContext('2d').getImageData(590,315,1,1).data[3]===255))
-     await shot(key.slice(5))
+
      if(key==='film:shot'){
        assert.match(await p.locator('.theater video').getAttribute('src'),/assassin-hit-right/)
        await p.waitForSelector('.theater',{state:'hidden',timeout:3200})
@@ -45,11 +50,7 @@ try{
      await p.waitForSelector('.theater',{state:'hidden',timeout:3500})
      continue
    }
-   if(key==='film:terror'){
-     await watch(.95)
-     assert.equal(await p.locator('.entered .warrant').count(),1)
-     await shot('warrants')
-   }
+
    await p.locator('.skip').click()
  }
  await click('close')

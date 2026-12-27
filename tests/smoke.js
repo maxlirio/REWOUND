@@ -119,6 +119,11 @@ try{
   assert.equal(typeof b.view.P[0].hand,'number');assert.equal(typeof a.view.P[1].hand,'number')
   assert.equal(a.view.P[1].historicalInHand,b.view.P[1].hand.filter(historic).length)
   assert.equal(b.view.P[0].historicalInHand,a.view.P[0].hand.filter(historic).length)
+  assert.deepEqual(a.view.scene,b.view.scene)
+  if(a.view.scene)await Promise.all([host,guest].map(async page=>{
+    await page.waitForSelector('.theater[open]',{timeout:1700})
+    await page.locator('.theater .skip').click({timeout:1700})
+  }))
   if(a.view.round>1)break
   for(const page of [host,guest]){
     const ids=await page.locator('[data-queue]').evaluateAll(els=>els.map(el=>+el.dataset.queue))
