@@ -12,11 +12,13 @@ const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let
 export function validSet(c){return c&&chiefs.includes(c.chief)&&Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))}
 export function game(mode,players,side,init,seed,{paced=false}={}){
  if(!Object.hasOwn(scenarios,mode)||!players.every(validSet)||players[0].chief===players[1].chief)throw Error('Invalid setup');
+ // Alternate only completed shots. Keep the shuffle RNG independent of cinematics.
+ let fromRight=!!(seed&1)
  let uid=0,make=(k,o=null)=>({k,o,id:++uid}),rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const P=players.map(({name,chief,picks},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:[1,2,3,4]}));
  const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
- let warrants=null
+
  const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:{},serial:0};
  const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
  const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
@@ -38,7 +40,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(mode==="p")g.cast=nums.filter(e=>E[e].flags[i]>E[e].flags[1-i]).map(e=>({k:i===side?"pam":"bull",i,e}))
    g.win=i;g.reason=reason;log(reason);throw finished}
  const finished=Symbol();
- function purge(x){remove(x);if(token(x))g.reserve[x.k]++;else if(!cmd(x))g.ban.push(x);log(name(x)+(token(x)?' returned to the reserve.':' purged.'));if(mode==='r'&&g.ban.filter(assassin).length>=3)win(side,'Three Historical Assassins purged.')}
+ function purge(x){const e=loc(x);if(e>=0&&unit(x))show('purge',x,x.i,e);remove(x);if(token(x))g.reserve[x.k]++;else if(!cmd(x))g.ban.push(x);log(name(x)+(token(x)?' returned to the reserve.':' purged.'));if(mode==='r'&&g.ban.filter(assassin).length>=3)win(side,'Three Historical Assassins purged.')}
  function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
  function* dest(x,i,to='discard',e){
    if(to!=='Queue'&&token(x)&&(yield* yes(i,'Return '+name(x)+' to the reserve?','Purge token','Keep in '+to,x.k)))return purge(x)
@@ -50,7 +52,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function flip(e,i){if(E[e]?.flags[i]){E[e].flags[i]--;E[e].flags[1-i]++}}
  const publicUnit=({id,k,i})=>({id,k,i})
  const okErase=(x,i)=>!(x.k==='r5'&&x.i!==i&&!muted(x));
- function* erase(x,i,force=false){
+ function* erase(x,i,force=false,cast=null){
    if(!x||(!force&&!okErase(x,i)))return false;
    let e=loc(x),orig=x;if(e<0)return false;
    if(unit(x)&&!force)for(let a of row(e).filter(a=>a!==x&&!muted(a)&&(a.k==='f3'||a.i===x.i&&(a.k==='r1'||a.k==='p5'&&fits(x,e-1))))){
@@ -59,7 +61,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      }
    }
    if(!muted(x)){if(x.k==='p1')draw(x.i,2);if(x.k==='luther'){flag(e,side);flag(e+1,side)}}
-   warrants?.push(publicUnit(x));show('erase',x,x.i,e);log(name(x)+' erased in '+era(e)+'.');
+   cast?.push(publicUnit(x));if(!token(x))show('erase',x,x.i,e);log(name(x)+' erased in '+era(e)+'.');
    // Only the unit actually erased after any protection effects is purged.
    if(token(x))purge(x);
    else yield* dest(x,i);
@@ -99,6 +101,16 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function* effect(k,x,e,i,tie=false,echo=[]){
    let j=1-i,b=E[e],q=b.q,a,t,u;
+   // Resolve protection first. Store only the public participants who actually left.
+   const cast=[]
+   function scene(kind,tie=false){
+     if(!paced||!cast.length)return
+     g.scene={kind,i,e,tie,cast}
+     if(kind==='assassin'){
+       g.scene.fromRight=fromRight
+       fromRight=!fromRight
+     }
+   }
    const own=us(e,i),foe=us(e,j),units=row(e).filter(unit),targets=foe.filter(y=>okErase(y,i)),take=(s,l,skip=false)=>pick(i,s,l,k,skip),eraseOne=function*(list,skip=false){return yield* erase(yield* take('Choose a unit to erase',list,skip),i)},lose=()=>dest(x,i),army=l=>l.filter(token);
    switch(k){
     case 'd1':yield* erase(yield* take('Recover a friendly Event',here(e,i).filter(z=>C[z.k].t==='Event')),i);break;
@@ -111,11 +123,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       if(t===e)[q[0],q[q.length-1]]=[q.at(-1),q[0]];else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
     }break;
     case 'd6':if(e>0&&q.length&&!fixed(q[0])&&(yield* yes(i,'Send '+name(q[0])+' to '+era(e-1)+'?','Move card','Keep here',k)))put(q[0],e-1,true);break;
-    case 'd7':yield* eraseOne(targets);break;
+    case 'd7':
+      yield* erase(yield* take('Choose a unit to erase',targets),i,false,cast)
+      scene('assassin');break;
     case 'd8':yield* shift(i,k,units,nums);yield* lose();break;
-    case 'd10':for(let z of own)if(loc(z)===e)yield* erase(z,i);yield* lose();break;
+    case 'd10':
+      for(let z of own)if(loc(z)===e)yield* erase(z,i,false,cast)
+      scene('bomb');yield* lose();break;
     case 'd13':yield* shift(i,k,units,adj(e));break;
-    case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e);if(a&&q.includes(a))put(a,e);break;
+    case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e);if(a&&q.includes(a)){put(a,e);cast.push(publicUnit(a));scene('lance')}break;
     case 'd16':case 'd17':yield* rearrange(i,e,k);break;
     case 'd18':a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')));if(a)yield* effect(a.k,x,e,i,false,[...echo,a]);break;
     case 'd19':g.init=i;purge(x);break;
@@ -134,15 +150,13 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'f7':if(yield* eraseOne(own.filter(y=>y!==x),true))yield* eraseOne(targets);break;
     case 'f8':
       // Capture actual targets across nested protection choices, never the requested victim.
-      warrants=[]
       if(tie){
-        for(let z of units)if(loc(z)===e)yield* erase(z,i)
+        for(let z of units)if(loc(z)===e)yield* erase(z,i,false,cast)
       }else{
         a=yield* take('Purge an opposing unit',foe.filter(y=>!cmd(y)&&y.k!=='f7'))
-        if(a){warrants.push(publicUnit(a));purge(a)}
+        if(a){cast.push(publicUnit(a));purge(a)}
       }
-      if(paced)g.scene={kind:'terror',i,e,tie,cast:warrants}
-      warrants=null
+      scene('terror',tie)
       purge(x);break;
     case 'f9':yield* shift(i,k,us(e-1,i),[e],true);break;
     case 'f10':a=own.find(y=>y.k==='f7');if(a&&(yield* erase(a,i)))win(i,'Robespierre fell under your control.');put(x,4);break;

@@ -1,9 +1,10 @@
-import {theater,finale} from './cinema.js?v=2'
-import {mixer} from './sound.js'
+import {glass} from './action.js?v=1'
+import {theater,finale} from './cinema.js?v=3'
+import {mixer} from './sound.js?v=2'
 import {timeGate,shards} from './timefx.js?v=2'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=9';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=10';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -174,7 +175,7 @@ function scheduleQueue(){
  const serial=view.serial,id=roundId
  queueTimer=setTimeout(()=>{
    if(id===roundId&&!paused)pace('next',serial)
- },delayFor(view.resolution)+(view.scene?6300:0))
+ },delayFor(view.resolution)+(view.scene?4000:0))
 }
 function pace(action,serial){
  if(!atStep()||view.serial!==serial)return
@@ -218,7 +219,7 @@ function publish(){
      let opts=engine.prompt.opts;
      const score=o=>o.score+Math.random()*1.8+(o.op==='play'&&['f7','f10','r4','r5','r7','r9','pope','luther'].includes(o.k)?6:0)+(o.op==='move'&&mode==='w'&&view.E[o.e].hold!==1?4:0);
      let best=opts.map((o,i)=>[score(o),i]).sort((a,b)=>b[0]-a[0])[0][1];act(1,best)
-   },view.scene?7200:740)
+   },view.scene?4390:740)
  }
 }
 // Animate public movement without delaying the game engine or exposing either deck.
@@ -244,7 +245,32 @@ function fly(effect,start,delay){
  img.alt='';img.className='flight '+kind+' '+color(i);img.src=faceURL(k,o??i)
  document.body.append(img)
  const at=(p,scale,angle)=>'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) rotate('+angle+'deg) scale('+scale+')'
- const erase=kind==='erase',compact=kind==='secure'||erase
+ if(kind==='erase'){
+   const sheet=document.createElement('canvas')
+   const w=Math.min(520,Math.max(280,innerWidth*.3))
+   sheet.className='time-fx fracture'
+   sheet.width=sheet.height=620
+   Object.assign(sheet.style,{width:w+'px',height:w+'px',left:origin.x-w/2+'px',top:origin.y-w/2+'px'})
+   document.body.append(sheet)
+   const c=sheet.getContext('2d'),start=performance.now()+delay
+   const animate=now=>{
+     if(!sheet.isConnected)return
+     const t=(now-start)/770
+     if(t>1.3){sheet.remove();return}
+     if(t>=0&&img.naturalWidth){
+       c.clearRect(0,0,620,620);c.save()
+       c.translate(310,310);c.scale(78,109)
+       if(t<.17)c.drawImage(img,-1,-1,2,2)
+       else glass(c,img,t-.17)
+       c.restore()
+     }
+     requestAnimationFrame(animate)
+   }
+   img.remove()
+   requestAnimationFrame(animate)
+   return
+ }
+ const purge=kind==='purge',compact=kind==='secure'||purge
  const released=start?.released
  if(kind==='secure'||kind==='rewind'){
    const rewind=kind==='rewind',duration=rewind?990:1250
@@ -265,14 +291,13 @@ function fly(effect,start,delay){
    shards(end,delay+duration*.84,false,65)
    return
  }
- if(erase)shards(origin,delay+145)
- else if(released||kind==='play'||kind==='deploy')shards(end,delay+(released?175:470),false,56)
+ if(released||kind==='play'||kind==='deploy')shards(end,delay+(released?175:470),false,56)
  const animation=img.animate(released?[
    {transform:at(origin,.68,1),opacity:1},
    {transform:at(end,.24,0),opacity:.85,offset:.88},
    {transform:at(end,.24,0),opacity:0}
- ]:erase?[
-   {transform:at(origin,.5,0),opacity:1},{transform:at(origin,.72,-4),opacity:.9,offset:.45},{transform:at({x:origin.x,y:origin.y-60},.18,9),opacity:0}
+ ]:purge?[
+   {transform:at(origin,.5,0),opacity:1},{transform:at(origin,.72,-4),opacity:.9,offset:.45},{transform:at({x:origin.x,y:origin.y+105},.64,75),opacity:0}
  ]:[
    {transform:at(origin,.42,i===me?-9:9),opacity:.3},
    {transform:at(center,1,-2),opacity:1,offset:.34},
@@ -280,7 +305,7 @@ function fly(effect,start,delay){
    {transform:at(end,.26,5),opacity:0}
  ],{duration:released?280:compact?480:670,delay,easing:'ease-in-out'})
  animation.onfinish=animation.oncancel=()=>img.remove()
- if(target&&!erase)target.animate([{filter:'brightness(1)'},{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:360,delay:delay+(compact?340:485)})
+ if(target&&!purge)target.animate([{filter:'brightness(1)'},{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:360,delay:delay+(compact?340:485)})
 }
 function cardPlaces(){
  const rects=new Map()
@@ -366,10 +391,18 @@ function refresh(v){
  if(v.win!==null){
    if(autoplay&&finale(v))cinema.play(finale(v),v.cast,result)
    else if(!cinema.playing)result()
- }else if(autoplay&&v.scene?.kind==='terror')cinema.play('terror',v.scene.cast)
+ }else if(autoplay&&v.scene){
+   const {kind,tie,cast,fromRight}=v.scene
+   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,undefined,fromRight)
+ }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
-   setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects[0]?.kind==='secure'?1190:effects.length?520:0)
+   const open=()=>{
+       if(view?.serial!==v.serial||screen!=='battle'||dlg.open)return
+       if(cinema.playing)setTimeout(open,100)
+       else showOptions()
+     }
+   setTimeout(open,effects[0]?.kind==='secure'?1190:effects.length?520:0)
  }
 }
 
@@ -590,9 +623,21 @@ function board(focusEra=false){
  if(pick)lightTargets(p)
 }
 
+const examples={
+ assassin:['d7','Assassin · Erasure','d2'],
+ shot:['d7','Assassin · Infantry','infantry'],
+ wreck:['d7','Assassin · Fighter','fighter'],
+ bomb:['d10','Time Bomb','d6','revolutionary','d2'],
+ lance:['d14','Time Lance','d9'],
+ verdict:['f8','Reign of Terror · Tie','f3','d9'],
+ terror:['f8','Reign of Terror','f3']
+}
 function gallery(){
- const cards=keys=>'<div class="reels">'+keys.map(k=>btn('film:'+k,pic(k==='terror'?'f8':k)+esc(C[k==='terror'?'f8':k].n))).join('')+'</div>'
- dialog(title('Cinema','The archive')+tag(S.f[0])+cards(chiefs)+tag('Events and other endings')+cards(['terror','rA','rB','pA','pB','wA','wB']),'gallery')
+ const cards=keys=>'<div class="reels">'+keys.map(k=>{
+   const [art,label]=examples[k]||[k,C[k].n]
+   return btn('film:'+k,pic(art)+esc(label))
+ }).join('')+'</div>'
+ dialog(title('Cinema','The archive')+tag('In play')+cards(Object.keys(examples))+tag(S.f[0])+cards(chiefs)+tag('Other endings')+cards(['rA','rB','pA','pB','wA','wB']),'gallery')
 }
 function result(){
  const v=view,clip=finale(v)
@@ -839,7 +884,7 @@ installControls(root,dlg,b=>{
  case 'begin':rememberName(0);window.scrollTo(0,0);startRoom(practice?'':roomCode(),0);break;
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
- case 'film':cinema.play(k,k==='terror'?[{k:'f3',i:0},{k:'revolutionary',i:1}]:[]);break;
+ case 'film':cinema.play(['shot','wreck'].includes(k)?'assassin':k,(examples[k]||[]).slice(2).map(k=>({k})));break;
  case 'replay':dlg.close();cinema.play(finale(view),view.cast,result);break;
  case 'guide':guide();break;
  case 'objective':objective();break;

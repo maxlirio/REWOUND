@@ -43,6 +43,6 @@ The game uses the Legacies card art and rules. PeerJS and the Cinzel, Cormorant 
 
 ## Cinema
 
-Use **Cinema** on the title screen to watch any of the 13 films. In a duel, the ending follows the winner’s Commander in Paris and the winning faction in other scenarios. Reign of Terror shows warrants for the actual units lost. The title-screen preview uses example units. Skip closes the film locally. Reduced motion turns autoplay off. **Replay ending** is available after an objective victory.
+Use **Cinema** on the title screen to watch scene previews and scenario endings. In a duel, the ending follows the winner’s Commander in Paris and the winning faction in other scenarios. In-play scenes last 3.75 seconds. Assassin alternates firing sides. Time Bomb shows all affected units together. Erasure breaks a portrait into large glass pieces, while purged tokens fall or are wrecked. Time Lance sends the target through a rift. Reign of Terror shows the purge warrant or a group erasure on a tie. The title-screen preview uses example units. Skip closes the film locally. Reduced motion turns autoplay off. **Replay ending** is available after an objective victory.
 
 For all new or revised artwork, use the previous paintings as references. Follow the [continuity notes](ART-DIRECTION.md) and check the [sound credits](audio/CREDITS.md).

@@ -1,3 +1,14 @@
+import {actionPlan,prepareArt,paintAction} from './action.js?v=1'
+const actions=new Set(['assassin','bomb','lance','verdict'])
+const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
+function loadPainting(path){
+ return new Promise((resolve,reject)=>{
+   const img=new Image()
+   img.onload=()=>resolve(img)
+   img.onerror=reject
+   img.src=path
+ })
+}
 import {cards as C} from './cards.js'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB'])
 export function finale(v){
@@ -38,12 +49,23 @@ export function theater({muted,toggle,failed}){
    if(notify)exit()
  }
  box.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
- function play(key,cast=[],exit=()=>{}){
+ let previewRight=false
+ function play(key,cast=[],exit=()=>{},fromRight){
    stop()
-   if(!clips.has(key))return exit()
+   const action=actions.has(key)
+   if(action?!cast.length||cast.some(x=>!Object.hasOwn(C,x.k)):!clips.has(key))return exit()
+   if(key==='assassin'&&fromRight===undefined){
+     fromRight=previewRight
+     previewRight=!previewRight
+   }
+   const plan=action?actionPlan(key,cast,fromRight):null,images={}
+
    done=exit
    box.innerHTML='<video playsinline preload="auto" disablepictureinpicture></video><div class="cast"></div><div class="transport"><button type="button" class="volume"></button><button type="button" class="skip">Skip ›</button></div>'
    const film=box.querySelector('video'),volume=box.querySelector('.volume'),layer=box.querySelector('.cast')
+   const stage=action?surface(1280,720):null
+   if(stage)film.after(stage)
+   const ctx=stage?.getContext('2d')
    const active=()=>box.contains(film)
    const fail=()=>{if(active()){stop(true);failed()}}
    const update=()=>{volume.textContent=film.muted?'Enable sound':'Mute'}
@@ -56,7 +78,7 @@ export function theater({muted,toggle,failed}){
      film.play().catch(fail)
    }
    box.querySelector('.skip').onclick=()=>stop(true)
-   if(cast.length){
+   if(!action&&cast.length){
      warrants(layer,cast)
      const count=layer.childElementCount
      layer.style.setProperty('--cols',Math.min(6,count>6?Math.ceil(count/2):count))
@@ -64,12 +86,13 @@ export function theater({muted,toggle,failed}){
    }
    // Drive overlays from decoded media time so slow connections cannot
    // leave a portrait or button on screen after the hard cut to black.
-   const terror=key==='terror',cut=terror?4.51:key.startsWith('c')?10.2:6.05
+   const terror=key==='terror',cut=action?3.58:terror?2.28:key.startsWith('c')?10.2:6.05
    function track(){
      if(!active())return
      const t=film.currentTime
+     if(ctx)paintAction(ctx,plan,images,t)
      box.classList.toggle('blackout',t>=cut)
-     layer.classList.toggle('entered',t>=(terror?.55:2.16)&&t<(terror?3.63:5.43))
+     layer.classList.toggle('entered',t>=(terror?.08:2.16)&&t<(terror?1.52:5.43))
      frame=requestAnimationFrame(track)
    }
    box.classList.remove('blackout')
@@ -79,14 +102,32 @@ export function theater({muted,toggle,failed}){
    function timeout(){if(active()){clearTimeout(watch);watch=setTimeout(fail,9500)}}
    film.ontimeupdate=timeout
    timeout()
-   film.src='films/'+key+'.mp4?v=2'
-   film.play().catch(()=>{
+   function start(){
      if(!active())return
-     film.muted=true
-     update()
-     film.play().catch(fail)
-   })
-   track()
+     film.play().catch(()=>{
+       if(!active())return
+       film.muted=true
+       update()
+       film.play().catch(fail)
+     })
+     track()
+   }
+   if(plan){
+     film.hidden=true
+     volume.disabled=true
+     film.src=plan.audio
+     Promise.all(Object.entries(plan.files).map(async([name,path])=>{
+       images[name]=await loadPainting(path)
+     })).then(()=>{
+       if(!active())return
+       prepareArt(plan,images,surface)
+       volume.disabled=false
+       start()
+     }).catch(fail)
+   }else{
+     film.src='films/'+key+'.mp4?v='+(terror?'3':'2')
+     start()
+   }
  }
  return {play,stop,get playing(){return !!done}}
 }

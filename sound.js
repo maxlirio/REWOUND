@@ -1,5 +1,5 @@
 // Short stereo samples. Unlock the mixer on a real input, including iOS.
-const samples=new Map(), keys='tap press place slide deal lock crack rewind wood'.split(' ')
+const samples=new Map(), keys='tap press place slide deal lock crack fall rewind wood'.split(' ')
 export function mixer(silent){
  let context,bus
  function unlock(){
@@ -31,7 +31,7 @@ export function mixer(silent){
    source.start(context.currentTime+delay)
  }
  function effects(list){
-   const cue={secure:'lock',play:'place',rewind:'rewind',erase:'crack',action:'wood',move:'slide',discard:'slide',deploy:'place'}
+   const cue={secure:'lock',play:'place',rewind:'rewind',erase:'crack',purge:'fall',action:'wood',move:'slide',discard:'slide',deploy:'place'}
    list.slice(0,4).forEach(({kind},j)=>{
      if(cue[kind])play(cue[kind],.47/Math.sqrt(j+1),(j&&list[0].kind==='secure'?.79:0)+j*.22+(kind==='secure'?.27:0))
    })

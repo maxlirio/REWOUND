@@ -440,7 +440,7 @@ test('Both clients get the same one-step Reign of Terror cast and public totals'
    let rng=seed,seen=false
    for(let n=0;n<400&&g.prompt;n++){
      const v=g.view(0)
-     if(v.scene){
+     if(v.scene?.kind==='terror'){
        assert.deepEqual(v.scene,g.view(1).scene)
        assert.deepEqual(v.stats,g.view(1).stats)
        assert.equal(v.scene.tie,seed===80)
@@ -473,6 +473,51 @@ test('Finales select the winning commander or faction and skip concessions',asyn
      assert.ok(existsSync('films/'+key+'.mp4'))
      assert.equal(finale({...v,conceded:true}),null)
      assert.equal(finale({...v,win:2}),null)
+   }
+ }
+})
+
+test('Both seats agree on the shots, the alternating angle and the actual outcome for every target',async()=>{
+ const {actionPlan}=await import('../action.js')
+ const teams=players.map(p=>({...p,picks:starter.map(k=>k==='d3'?'d10':k)}))
+ const seen=[]
+ for(const [seed,limit] of [[0,225],[2,31]]){
+   const g=game('w',teams,0,0,seed,{paced:true})
+   let rng=seed
+   for(let n=0;n<limit&&g.prompt;n++){
+     const v=g.view(0)
+     if(v.scene){
+       assert.deepEqual(v.scene,g.view(1).scene)
+       const {kind,cast,fromRight}=v.scene
+       const plan=actionPlan(kind,cast,fromRight)
+       seen.push([kind,plan.mirrored,...plan.targets.map(y=>y.result)])
+       for(const {result,id,k} of plan.targets){
+         assert.ok(!v.E.some(e=>e.rows.some(t=>t.id===id)))
+         if(result==='queue')assert.ok(v.E.some(e=>e.q.some(t=>t.id===id)))
+         else assert.ok(v.effects.some(f=>f.id===id&&f.k===k&&f.kind===(result==='glass'?'erase':'purge')))
+       }
+     }
+     if(g.prompt.kind==='queue')g.advance(v.serial)
+     else {
+       rng=(Math.imul(1664525,rng)+1013904223)>>>0
+       g.choose(g.prompt.i,rng%g.prompt.opts.length)
+     }
+   }
+ }
+ assert.deepEqual(seen.slice(0,4),[['assassin',false,'glass'],['lance',false,'queue'],['lance',false,'queue'],['assassin',true,'hit']])
+ assert.ok(seen.some(([k,,a,b])=>k==='bomb'&&a==='glass'&&b==='hit'))
+})
+
+test('Token deaths and vehicles never use the glass track, including mirrored shots',async()=>{
+ const {actionPlan}=await import('../action.js')
+ for(const k of ['revolutionary','infantry','paratrooper','engineer','armor','artillery','fighter','d2']){
+   const impact=k==='d2'?'glass':['armor','artillery','fighter'].includes(k)?'wreck':'hit'
+   for(const fromRight of [true,false]){
+     for(const key of ['assassin','bomb','verdict','lance']){
+       const plan=actionPlan(key,[{k}],fromRight)
+       assert.equal(plan.targets[0].result,key==='lance'?'queue':impact)
+       for(const path of [...Object.values(plan.files),plan.audio])assert.ok(existsSync(path),path)
+     }
    }
  }
 })

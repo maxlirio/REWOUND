@@ -14,12 +14,22 @@ try{
  await p.waitForTimeout(500)
  await shot('gallery')
  const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
- assert.equal(keys.length,13)
+ assert.equal(keys.length,19)
  for(const key of keys){
    await click(key)
    await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.08,null,{timeout:6000})
    // Watch in real time. The CI static server has no range support.
    const watch=t=>p.waitForFunction(t=>document.querySelector('video')?.currentTime>=t,t,{timeout:16000})
+   if(await p.locator('.theater canvas').count()){
+     await watch(2.31)
+     assert.ok(await p.locator('.theater canvas').evaluate(c=>c.getContext('2d').getImageData(590,315,1,1).data[3]===255))
+     await shot(key.slice(5))
+     if(key==='film:shot'){
+       assert.match(await p.locator('.theater video').getAttribute('src'),/assassin-hit-right/)
+       await p.waitForSelector('.theater',{state:'hidden',timeout:3200})
+       continue
+     }
+   }
    if(key==='film:c5'){
      await watch(7.55)
      await p.waitForTimeout(250);await shot('noor')
@@ -30,9 +40,8 @@ try{
      continue
    }
    if(key==='film:terror'){
-     await watch(1.35)
-     await p.waitForTimeout(920)
-     assert.equal(await p.locator('.entered .warrant').count(),2)
+     await watch(.95)
+     assert.equal(await p.locator('.entered .warrant').count(),1)
      await shot('warrants')
    }
    await p.locator('.skip').click()
