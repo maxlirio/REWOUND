@@ -12,7 +12,7 @@ export function actionPlan(key,cast,fromRight=false){
  const kinds=new Set(targets.map(x=>x.result))
  if(kinds.has('hit'))sheets.push('hit','fallen')
  if(kinds.has('wreck'))sheets.push('wreck')
- const sound=key==='lance'?key:key+'-'+(kinds.size>1?'mixed':targets[0].result)
+ const sound=key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
  const files=Object.fromEntries(sheets.map(s=>[s,root+s+'.webp']))
  for(const {k} of key==='verdict'?[...cast,{k:'f8'}]:cast)files[k]='assets/'+k+'.webp'
  const mirrored=key==='assassin'&&fromRight
@@ -144,12 +144,12 @@ function impact(c,images,target,t,x,y,w,h,solo){
    if(!vehicle&&frame!==0)c.scale(-1,1)
    const img=images[vehicle?'wreck':down?'fallen':'hit']
    const z=k==='fighter'?1.062-.03*dt:vehicle?1.05+.14*dt:down?1.17-.11*(dt-.54):1.025+.19*dt
-   if(solo)cover(c,img,frame,z,k==='fighter'?.9-dt*.44:vehicle?.5:down?.55:.67-.65*dt,k==='fighter'?.45:down?.61:.35)
+   if(solo)cover(c,img,frame,z,k==='fighter'?.9-dt*.44:vehicle?.5:down?.55:.67-.65*dt,k==='fighter'?.45:down?.61:.35,-w/2,-h/2,w,h)
    else{
      const width=Math.min(w*1.25,h*1.55),height=Math.min(h,w*1.12)
      c.drawImage(images[k+(down?'-end':'-hit')],-width/2,-height/2,width,height)
    }
-   if(vehicle)glow(c,0,0,w*.37,'#ff7520',.56*Math.exp(-dt*3))
+   if(vehicle)glow(c,k==='fighter'?w*.17:0,0,w*.32,'#ff7520',.54*Math.exp(-dt*3)+.11+.045*Math.sin(41*dt))
    c.restore();return
  }
  const radius=Math.min(w*.5,h*.52)*(1+.09*(t-1.57))
