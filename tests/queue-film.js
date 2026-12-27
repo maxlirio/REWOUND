@@ -72,7 +72,7 @@ try{
     Math.random=()=>.1
   })
   await page.goto(process.env.TARGET||'http://127.0.0.1:4371/')
-  for(const action of ['practice','scenario:f','begin','ready'])await act(action)
+  for(const action of ['practice','scenario:f','begin','ready','rewind:1','lockrewind'])await act(action)
   await page.waitForSelector('.handcard')
   await page.waitForTimeout(850)
   await spend('d8','deploy',0)
@@ -125,6 +125,8 @@ try{
   const advanced=await view()
   assert.equal(advanced.round,2)
   assert.equal(advanced.cur,1)
+  assert.equal(await page.locator('[data-special="rewind"] [src="faces/x1.webp"]').count(),1)
+  assert.equal(await page.locator('.held-rewind').count(),0)
   assert.equal(advanced.scene.moves[0].from,0)
   assert.equal(advanced.scene.moves[0].to,1)
   assert.ok(advanced.E[1].rows.some(x=>x.id===advanced.scene.sourceId))

@@ -10,14 +10,18 @@ export const pool=Array.from({length:20},(_,i)=>'d'+(i+1)), chiefs=pool.slice(0,
 export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k), rev=x=>cmd(x)||pool.includes(x.k)&&unit(x), historic=x=>!cmd(x)&&!pool.includes(x.k)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper'].includes(x.k);
 const repeatable=x=>x.k==='d11'||x.k==='d15';
 const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let i=a.indexOf(x);if(i>=0)a.splice(i,1)}, total=a=>a.reduce((s,v)=>s+v,0);
-export function validSet(c){return c&&chiefs.includes(c.chief)&&Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))}
+export function validSet(c){
+ return !!c&&typeof c==='object'&&!Array.isArray(c)&&chiefs.includes(c.chief)&&
+   Number.isInteger(c.rewind)&&c.rewind>=1&&c.rewind<=4&&
+   Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))
+}
 export function game(mode,players,side,init,seed,{paced=false}={}){
  if(!Object.hasOwn(scenarios,mode)||!players.every(validSet)||players[0].chief===players[1].chief)throw Error('Invalid setup');
  // Alternate only completed shots. Keep the shuffle RNG independent of cinematics.
  let fromRight=!!(seed&1)
  let uid=0,make=(k,o=null)=>({k,o,id:++uid}),rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
- const P=players.map(({name,chief,picks},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:[1,2,3,4]}));
+ const P=players.map(({name,chief,picks,rewind},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:[rewind]}));
  const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
 
  const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:{},serial:0};

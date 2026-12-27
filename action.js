@@ -4,7 +4,7 @@ import {rollAt,roll} from './cels.js?v=1'
 import {rupture} from './rupture.js?v=2'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
 import {impact,impactPath,impactContact} from './battle.js?v=5'
-import {token} from './engine.js?v=16'
+import {token} from './engine.js?v=17'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'

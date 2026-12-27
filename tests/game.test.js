@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {game,starter,validSet,scenarios,era,unit,rev,historic} from '../engine.js';
 import {cards} from '../cards.js';
 import {existsSync} from 'node:fs';
-const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starter}));
+const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starter,rewind:1}));
+const withRewinds=(blue,red)=>players.map((p,i)=>({...p,rewind:i===0?blue:red}))
 test('All cards have local artwork and current rules',()=>{
   for(let [id,c] of Object.entries(cards)){
     assert.ok(existsSync('assets/'+id+'.webp'),id);
@@ -44,6 +45,79 @@ test('Private hands, distinct commanders, legal deck size and initiative',()=>{
     }
   }
 });
+test('Each setup requires one integer Rewind 1–4, separate from the ten deck cards',()=>{
+ const {rewind,...missing}=players[0]
+ assert.equal(validSet(missing),false)
+ for(const value of [undefined,null,false,true,'1','x2',0,-1,5,2.5,NaN,Infinity,[],[1],[1,2],{}]){
+   const bad={...missing,rewind:value}
+   assert.equal(validSet(bad),false)
+   assert.throws(()=>game('f',[bad,players[1]],0,0,3),/Invalid setup/)
+ }
+ for(const blue of [1,2,3,4])for(const red of [1,2,3,4]){
+   const teams=withRewinds(blue,red)
+   assert.ok(teams.every(validSet))
+   const g=game('f',teams,0,0,12)
+   for(const seat of [0,1]){
+     const v=g.view(seat)
+     assert.deepEqual(v.P.map(p=>p.rew),[[blue],[red]])
+     assert.equal(v.P[seat].deck+v.P[seat].hand.length,10)
+     assert.ok(v.P[seat].hand.every(x=>!x.k.startsWith('x')))
+   }
+   assert.ok(!g.prompt.opts.some(o=>o.op==='rewind'))
+ }
+})
+
+for(const choice of [1,2,3,4])test('Rewind '+choice+' costs one discard from its matching Era and stays spent',()=>{
+ const {g,rounds,step}=match('w',8,0,withRewinds(choice,choice))
+ const options=()=>g.prompt.opts.filter(o=>o.op==='rewind')
+ for(let n=0;n<choice;n++){
+   assert.equal(g.view(0).cur,n)
+   assert.deepEqual(options(),[])
+   rounds()
+ }
+ assert.equal(g.view(0).cur,choice)
+ const i=g.prompt.i,j=1-i,previous=g.view(i).P[i]
+ assert.equal(options().length,previous.hand.length)
+ assert.ok(options().every(o=>o.k==='x'+choice&&o.e===choice-1))
+ const paid=options()[0].hand
+ step('rewind')
+ for(const seat of [0,1]){
+   const v=g.view(seat)
+   assert.equal(v.cur,choice-1)
+   assert.deepEqual(v.P[i].rew,[])
+   assert.deepEqual(v.P[j].rew,[choice])
+   assert.equal(v.stats[i].rewind,1)
+   assert.equal(v.stats[j].rewind,0)
+   assert.equal(v.P[i].discard.at(-1).id,paid)
+   assert.equal(v.scene.source,'x'+choice)
+ }
+ assert.equal(g.view(i).P[i].hand.length,previous.hand.length-1)
+ assert.deepEqual(options(),[])
+ rounds()
+ assert.equal(g.view(0).cur,choice)
+ assert.equal(g.prompt.i,j)
+ assert.ok(options().length)
+ step('discard')
+ assert.equal(g.prompt.i,i)
+ assert.deepEqual(options(),[])
+ assert.deepEqual(g.view(i).P[i].rew,[])
+})
+
+test('A player who passes their matching Era cannot rewind from a later one',()=>{
+ const {g,step,rounds}=match('w',8,0,withRewinds(1,2))
+ rounds()
+ assert.equal(g.prompt.i,1)
+ assert.ok(!g.prompt.opts.some(o=>o.op==='rewind'))
+ step('discard')
+ assert.ok(g.prompt.opts.some(o=>o.op==='rewind'&&o.k==='x1'))
+ rounds()
+ assert.equal(g.prompt.i,0)
+ assert.deepEqual(g.view(0).P[0].rew,[1])
+ assert.ok(!g.prompt.opts.some(o=>o.op==='rewind'))
+ step('discard')
+ assert.ok(g.prompt.opts.some(o=>o.op==='rewind'&&o.k==='x2'))
+})
+
 test('Simultaneous empty hands resolve history and alternate initiative',()=>{
  let g=game('f',players,0,0,25)
  while(g.view(0).round===1){
@@ -89,9 +163,9 @@ test('Each physical card can be Secured only once in a round',()=>{
 
 // Drive ordinary plays in both seats. The tests never modify a hidden deck,
 // an actor, or a public snapshot to manufacture a position.
-function match(mode,seed,init=0){
+function match(mode,seed,init=0,teams=players){
  const picks=['d11','d14','d9','d2','d15','d1','d17','d20','d4','d8']
- const g=game(mode,players.map((p,i)=>({...p,chief:i?'c2':'c4',picks})),0,init,seed,{paced:true})
+ const g=game(mode,teams.map((p,i)=>({...p,chief:i?'c2':'c4',picks})),0,init,seed,{paced:true})
  const choose=match=>{
    const {i,title,opts}=g.prompt
    const ix=opts.findIndex(match)
@@ -277,7 +351,7 @@ test('A Bull flips a Pamphlet in the closing Era only after its production in th
 })
 
 test('Each side claims a Historical bonus only once per Era, even after a Rewind',()=>{
- const {g,step,rounds}=match('p',10)
+ const {g,step,rounds}=match('p',10,0,withRewinds(2,3))
  rounds(2)
  const prior=g.view(0)
  assert.deepEqual(prior.E[0].flags,[1,0])
@@ -448,7 +522,7 @@ test('Queue pacing isolates the reveal, effects and result of each physical card
 })
 
 test('Both players see films in the resolving Queue, even in an earlier Commander Era',()=>{
- const g=game('w',players,0,0,25,{paced:true})
+ const g=game('w',withRewinds(1,2),0,0,25,{paced:true})
  function choose(match){
    const {opts,i,title}=g.prompt,index=opts.findIndex(match)
    assert.ok(index>=0,title)
@@ -696,7 +770,7 @@ test('A final cleanup erasure plays before the Stalker film on the same step',()
 
 for(const [mode,seed] of [['r',0],['p',3]]){
  test(scenarios[mode][0]+' skips empty Era II after both Informants empty its Queue',()=>{
-   const g=game(mode,players,0,0,seed,{paced:true})
+   const g=game(mode,withRewinds(1,2),0,0,seed,{paced:true})
    const step=match=>{
      const {i,opts,title}=g.prompt
      const index=opts.findIndex(match)
@@ -786,8 +860,8 @@ test('Time Lance automatically queues opposing Infantry just above the Battlefie
 })
 
 test('Both clients get the same one-step Reign of Terror cast and public totals',()=>{
- for(const [seed,expected] of [[5,['f6']],[80,['f6','f7']]]){
-   const g=game('f',players,0,0,seed,{paced:true})
+ for(const [seed,teams,tie,expected] of [[43,players,false,['f6']],[28,withRewinds(2,3),true,['d2','d6','d6','f7']]]){
+   const g=game('f',teams,0,0,seed,{paced:true})
    let rng=seed,seen=false
    for(let n=0;n<400&&g.prompt;n++){
      const v=g.view(0)
@@ -795,7 +869,7 @@ test('Both clients get the same one-step Reign of Terror cast and public totals'
        assert.deepEqual(v.scene,g.view(1).scene)
        assert.deepEqual(v.stats,g.view(1).stats)
        assert.equal(v.scene.e,v.resolution.e)
-       assert.equal(v.scene.tie,seed===80)
+       assert.equal(v.scene.tie,tie)
        assert.deepEqual(v.scene.cast.map(x=>x.k),expected)
        for(const x of v.scene.cast){
          assert.deepEqual(Object.keys(x).sort(),['i','id','k'])
@@ -833,7 +907,7 @@ test('Both seats agree on the shots, the alternating angle and the actual outcom
  const {actionPlan}=await import('../action.js')
  const teams=players.map(p=>({...p,picks:starter.map(k=>k==='d3'?'d10':k)}))
  const seen=[]
- for(const [seed,limit] of [[0,225],[2,31]]){
+ for(const [seed,limit] of [[20,225],[2,31]]){
    const g=game('w',teams,0,0,seed,{paced:true})
    let rng=seed
    for(let n=0;n<limit&&g.prompt;n++){

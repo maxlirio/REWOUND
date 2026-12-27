@@ -8,11 +8,12 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 
 1. Select **Create room**, pick a scenario and share the six-character code or invite link with one friend.
 2. Your friend can open the link or select **Join room** and type the code.
-3. Choose different Commanders. Keep the starter deck or swap cards, then both select **Ready up**.
+3. Choose different Commanders. Keep the starter deck or swap cards. Each player selects **Choose Rewind**, picks one card and selects **Ready up**.
 4. Drag a hand card onto a lit Era to play it. Release outside a highlighted space to cancel. Tap a hand card for its complete action list.
 
 ## At the table
 
+- Keep your one Rewind outside your deck. Both players may choose the same card. Discard a card in its starting Era to go back one Era, then purge the Rewind. You cannot swap it or get another until the next game.
 - Drop a hand card on your discard pile to discard it, or on your Commander or Rewind to pay for that action. You can also tap Deploy or Rewind to choose the discard directly, or drag a Commander or Rewind to a legal Era.
 - Select a highlighted unit, hand card, Queue card, token or Era to resolve an effect. **Choices** shows the alternatives together. Select a unit marked ✦ to use its Action.
 - Historical cards show their scenario backs in the opposing hand. Select the fan or hand count to see all backs, grouped by type. Card faces and hand order stay hidden.

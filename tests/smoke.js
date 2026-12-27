@@ -16,6 +16,21 @@ async function tab(width,height){
 const state=p=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
 const click=(p,key)=>p.locator('[data-a="'+key+'"]').first().click({timeout:5000})
 const shot=(p,key)=>p.screenshot({path:'shots/'+key+'.jpg',quality:84})
+async function prepare(p,n,preview){
+ await click(p,'ready')
+ const options=p.locator('dialog.rewind-picker[open] .rewind-option')
+ assert.equal(await options.count(),4)
+ assert.equal(await p.locator('.rewind-option[aria-pressed=true]').count(),0)
+ assert.equal(await p.locator('[data-a="lockrewind"]').isDisabled(),true)
+ await click(p,'rewind:'+n)
+ assert.equal(await p.locator('.rewind-option[aria-pressed=true]').count(),1)
+ assert.equal(await p.locator('[data-a="lockrewind"]').isDisabled(),false)
+ await p.locator('.rewind-option .face').evaluateAll(els=>Promise.all(els.map(el=>el.decode())))
+ const picker=p.locator('dialog.rewind-picker')
+ assert.ok(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight+1))
+ if(preview){await p.waitForTimeout(350);await shot(p,preview)}
+ await click(p,'lockrewind')
+}
 async function drag(p,id,era,preview){
  const from=typeof id==='string'?p.locator(id):p.locator('[data-hand="'+id+'"]'),dest=p.locator('[data-era="'+era+'"] .lane').last()
  await from.scrollIntoViewIfNeeded()
@@ -58,13 +73,13 @@ try{
  await host.waitForSelector('dialog.detail img.face')
  await host.waitForTimeout(250);await shot(host,'peace-of-augsburg')
  await click(host,'close')
- await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await click(guest,'ready')
+ await click(guest,'practice');await click(guest,'scenario:p');await click(guest,'begin');await prepare(guest,2)
  await shot(guest,'solo');assert.equal((await state(guest)).view.P[0].deck,6)
  await click(guest,'menu');await click(guest,'leave')
  // Pin the shuffle only in a separate local practice tab to check the opening backs and then Borrowed Time.
  const solo=await tab(390,844)
  await solo.evaluate(()=>{crypto.getRandomValues=a=>a.fill(0)})
- for(const action of ['practice','scenario:p','begin','ready'])await click(solo,action)
+ for(const action of ['practice','scenario:p','begin','ready','rewind:2','lockrewind'])await click(solo,action)
  await solo.waitForSelector('.history-count')
  assert.equal(await solo.locator('.history-count').innerText(),'1 Historical')
  await solo.waitForTimeout(800);await shot(solo,'mobile-history')
@@ -81,7 +96,7 @@ try{
  }
  await click(solo,'close');await click(solo,'menu');await click(solo,'leave')
  await solo.setViewportSize({width:390,height:844})
- for(const action of ['practice','scenario:f','begin','ready'])await click(solo,action)
+ for(const action of ['practice','scenario:f','begin','ready','rewind:3','lockrewind'])await click(solo,action)
  const opts=(await state(solo)).view.prompt.opts
  const idx=opts.findIndex(o=>o.k==='d3'&&o.op==='play')
  await solo.waitForTimeout(800)
@@ -114,9 +129,11 @@ try{
  let code=(await state(host)).code
  await click(guest,'join');await guest.fill('#room',code);await guest.click('#joinform button')
  await guest.waitForSelector('.chiefs',{timeout:28000})
- await click(host,'ready');await click(guest,'ready')
+ await prepare(host,1,'rewind-picker');await prepare(guest,4,'rewind-phone')
  await Promise.all([host,guest].map(p=>p.waitForSelector('.timeline',{timeout:13000})))
  for(const p of [host,guest])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('header').scrollWidth<=innerWidth))
+ for(const p of [host,guest])assert.deepEqual((await state(p)).view.P.map(v=>v.rew),[[1],[4]])
+ assert.equal(await guest.locator('.held-rewind img[src="faces/x4-red.webp"]').count(),1)
  await host.waitForTimeout(800)
  await shot(host,'match');await shot(guest,'mobile')
  await checkReadingSize(host,'.handcard','hover-hand')
@@ -218,9 +235,10 @@ try{
  await click(host,'again')
  await guest.waitForSelector('.chiefs')
  await click(guest,'chief:c2')
- await click(host,'ready');await click(guest,'ready')
+ await prepare(guest,3);await prepare(host,2)
  const peers=[host,guest]
  await Promise.all(peers.map(p=>p.waitForSelector('.timeline',{timeout:13000})))
+ for(const p of peers)assert.deepEqual((await state(p)).view.P.map(v=>v.rew),[[2],[3]])
  const advanceBoth=async serial=>Promise.all(peers.map(p=>p.waitForFunction(
    n=>JSON.parse(window.render_game_to_text()).view.serial===n+1,serial,{timeout:6000})))
  const start=(await state(guest)).view

@@ -1,10 +1,10 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=8'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=9'
 import {matchups,encounter} from './battle.js?v=5'
-import {theater,finale} from './cinema.js?v=13'
+import {theater,finale} from './cinema.js?v=14'
 import {mixer} from './sound.js?v=5'
 
 import {cards as C} from './cards.js?v=2';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=16';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=17';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -56,7 +56,7 @@ function toggleSound(){
  }
 }
 const coin=()=>crypto.getRandomValues(new Uint32Array(1))[0], rand=a=>a[coin()%a.length];
-let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0,init=0,chief='c1',picks=[...starter],names=['',''],sets=[null,null],mine=false,engine=null,view=null,filter='Deck',offer=null,botTimer,guestInfo=null,roundId=0;
+let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0,init=0,chief='c1',picks=[...starter],rewindPick=null,names=['',''],sets=[null,null],mine=false,engine=null,view=null,filter='Deck',offer=null,botTimer,guestInfo=null,roundId=0;
 const other=()=>1-me, label=i=>esc(names[i]||['Blue','Red'][i]), role=i=>mode==='f'?'Revisionist':C[mode+(side===i?'A':'B')].n;
 const settings=()=>btn('sound',icon(muted?'mute':'sound'),'bare',tip(muted?'Enable sounds':'Mute sounds'))+btn('full',icon('full'),'bare',tip('Fullscreen (F)'));
 const header=(extra='')=>'<header>'+btn('home','<img src="mark.svg" alt=""> Rewound','brand')+extra+'<div class="tools">'+btn('guide',icon('book')+'<span>How to play</span>','bare',tip('How to play'))+settings()+'</div></header>';
@@ -99,7 +99,7 @@ function scenarios(ai){
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
  enter()
 }
-function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
+function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 function startRoom(k,i){
  resetLobby();me=i;code=k;side=coin()%2;init=coin()%2;
  if(!i){names[1]=practice?'The Archivist':'';roundId=coin()}
@@ -113,8 +113,7 @@ function startRoom(k,i){
    }
    else {
      updateConnection()
-     const readyButton=$('.ready [data-a="ready"]')
-     if(readyButton&&me)readyButton.disabled=mine||picks.length!==10||s!=='Connected'
+     if(screen==='setup')updateReady()
    }
  },receive)
 }
@@ -123,9 +122,11 @@ function receive(m){
   if(m.type==='sync'){sync();return}
   if(m.id!==roundId)return
   if(m.type==='name'&&!engine&&typeof m.n==='string'&&m.n.trim()){names[1]=m.n.slice(0,18);if(!engine)setup();sync();return}
-  if(m.type==='ready'&&!engine&&validSet(m)&&names[1]){
+  if(m.type==='ready'&&!engine&&names[1]){
+   if(sets[1])return sync()
+   if(!validSet(m)){net.send({type:'invalid',id:roundId});return}
    if(sets[0]?.chief===m.chief){net.send({type:'taken'});return}
-   sets[1]={chief:m.chief,picks:m.picks,name:names[1]};
+   sets[1]={chief:m.chief,picks:m.picks,rewind:m.rewind,name:names[1]};
    if(!mine&&chief===m.chief)chief=chiefs.find(k=>k!==m.chief);
    checkStart()
   }
@@ -133,13 +134,16 @@ function receive(m){
   if(m.type==='move'&&engine&&m.serial===view.serial)act(1,m.index);
   if(m.type==='end'&&engine)finish(1,m.what)
  }else{
+  if(m.type==='invalid'&&m.id===roundId&&!engine){mine=false;setup();toast('Check your deck and choose one Rewind.')}
   if(m.type==='taken'){toast('That Commander was claimed. Choose another.');mine=false;setup()}
   if(m.type==='lobby'&&S[m.mode]){
-   if(roundId!==m.id){cinema.stop();mine=false;dlg.close();view=null;chief='c2';offer=null}
+   if(roundId!==m.id){cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
    if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
-   mine=m.ready;screen='setup';setup()
+   mine=!!m.ready
+   if(mine&&validSet(m.locked)){chief=m.locked.chief;picks=[...m.locked.picks];rewindPick=m.locked.rewind;dlg.close()}
+   screen='setup';setup();updateReady()
   }
   if(m.type==='state'&&m.v){
     paused=!!m.paused;quick=!!m.quick
@@ -150,7 +154,7 @@ function receive(m){
 }
 function sync(){
  if(!net||me)return;
- net.send(engine?{type:'state',id:roundId,v:engine.view(1),offer,paused,quick}:{type:'lobby',id:roundId,side,init,mode,name:names[0],joined:!!names[1],ready:!!sets[1],chief:sets[0]?.chief})
+ net.send(engine?{type:'state',id:roundId,v:engine.view(1),offer,paused,quick}:{type:'lobby',id:roundId,side,init,mode,name:names[0],joined:!!names[1],ready:!!sets[1],locked:sets[1],chief:sets[0]?.chief})
 }
 function updateConnection(){const el=$('#connection');if(el){el.textContent=status;el.classList.toggle('online',status==='Connected'||practice||status==='Room open')}}
 const indicator=()=>'<span id="connection" class="tag"></span>';
@@ -183,7 +187,7 @@ function redrawPicks(){
    if(focus)poolEl.querySelector('[data-a="quick:'+k+'"]').focus({preventScroll:true})
  }
  $('.deck-count').outerHTML=deckSummary()
- $('[data-a="ready"]').disabled=!!(mine||picks.length!==10||me&&status!=='Connected')
+ updateReady()
 }
 function captain(){
  return '<div class="portrait">'+pic(chief)+'<div>'+tag(C[chief].r[0].split(' / ')[1])+'<h3>'+C[chief].n+'</h3></div></div><p class="ability">'+C[chief].r[1]+'</p>'
@@ -204,19 +208,49 @@ function setup(){
  '<section class="roster"><div class="sectionhead"><h3>Starting deck</h3>'+btn('preset',icon('time')+' Starter deck','bare',disabled(mine))+'</div><p>'+(mode==='p'?C[me===side?'luther':'pope'].n+' joins as your eleventh card.':'Choose ten cards. Use + to swap in a new card.')+'</p>'+
 
  '<div class="pool">'+pool.map(deckTile).join('')+'</div></section></div></section>'+
- '<div class="ready">'+deckSummary()+btn('ready',mine?'Waiting for opponent…':practice?'Start duel '+icon('arrow'):'Ready up '+icon('check'),'gold',disabled(mine||picks.length!==10||me&&status!=='Connected'))+'</div>';
+ '<div class="ready">'+deckSummary()+btn('ready',rewindLabel(),'gold',disabled(!canPrepare()))+'</div>';
  updateConnection();window.scrollTo(0,scroll);if(first)enter()
 }
+function canPrepare(){
+ return screen==='setup'&&!mine&&picks.length===10&&(!me||status==='Connected')
+}
+function rewindLabel(){
+ if(mine)return 'Waiting for opponent…'
+ return (rewindPick?C['x'+rewindPick].n:'Choose Rewind')+' '+icon('arrow')
+}
+function updateReady(){
+ const open=$('.ready [data-a="ready"]'),lock=$('dialog[open] [data-a="lockrewind"]')
+ if(open){open.disabled=!canPrepare();open.innerHTML=rewindLabel()}
+ if(lock)lock.disabled=!canPrepare()||!rewindPick
+}
+function chooseRewind(){
+ if(!canPrepare())return
+ const choices=nums.slice(1).map(n=>btn('rewind:'+n,
+   face('x'+n)+'<span>'+era(n)+' '+icon('arrow')+' '+eras[n-1]+'</span><i>'+icon('check')+'</i>',
+   'rewind-option','aria-pressed="'+(rewindPick===n)+'" aria-label="'+C['x'+n].n+' from '+era(n)+'"')).join('')
+ dialog(title('Choose one Rewind','Final choice')+
+   '<p>Keep it outside your deck. Discard a card in the indicated Era to use it once. You won’t get another.</p>'+
+   '<div class="rewind-options" role="group" aria-label="Rewind cards">'+choices+'</div>'+
+   '<div class="rewind-actions">'+btn('close','Back to deck','bare')+
+   btn('lockrewind',practice?'Start duel '+icon('arrow'):'Ready up '+icon('check'),'gold',disabled(!rewindPick))+'</div>','rewind-picker')
+}
+function pickRewind(n){
+ if(mine||!dlg.open||!dlg.matches('.rewind-picker')||!nums.slice(1).includes(n))return
+ rewindPick=n
+ for(const el of dlg.querySelectorAll('.rewind-option'))el.setAttribute('aria-pressed',el.dataset.a==='rewind:'+n)
+ updateReady()
+}
 function ready(){
- if(mine||picks.length!==10)return;
- const set={name:names[me],chief,picks:[...picks]};mine=true;
+ const set={name:names[me],chief,picks:[...picks],rewind:rewindPick}
+ if(!canPrepare()||!validSet(set))return
+ mine=true;dlg.close()
  if(me){
    if(!net.send({type:'ready',id:roundId,...set})){
      mine=false;toast('Waiting for the room to reconnect.');return
    }
    setup();return
  }
- sets[0]=set;if(practice)sets[1]={name:names[1],chief:rand(chiefs.filter(k=>k!==chief)),picks:[...starter]};
+ sets[0]=set;if(practice)sets[1]={name:names[1],chief:rand(chiefs.filter(k=>k!==chief)),picks:[...starter],rewind:rand(nums.slice(1))};
  checkStart()
 }
 function checkStart(){
@@ -528,7 +562,7 @@ function guide(){
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
  ['Spend one card per turn','Drag a card to a highlighted Era, or tap it for actions. Choose highlighted cards on the table to resolve effects. Tap the glowing Informant to move your Commander, or Dictator for Life to erase it. Both are free before or after your play. You can also discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Pruner and Manipulator can act again on later turns in the same round. Pay one discard each time. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
- ['Change the past','Rewind one Era using its matching single-use card. Later rows return to their Queues in play order. Tokens sent to a Queue always enter it. You cannot purge them instead. Inspect an Era anytime to view its Queue and both sides.'],
+ ['Change the past','Before each game, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Tokens sent to a Queue always enter it. You cannot purge them instead. Inspect an Era anytime to view its Queue and both sides.'],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
  ].map(([n,t],i)=>'<div><b>0'+(i+1)+'</b><section><h3>'+n+'</h3><p>'+t+'</p></section></div>').join('')+'</div><p>The tabletop PDF predates the latest card changes. For current abilities, use the Card archive.</p><a class="outline wide" href="rules.pdf" target="_blank" rel="noopener">Earlier tabletop rulebook ↗</a>','large')
 }
@@ -589,7 +623,7 @@ function player(i){
 function pile(i){
  const p=view.P[i]
  const backs=i!==me&&p.hand?'<h4>Hand · '+p.hand+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+'</h4><div class="hand-backs">'+opposingBacks()+'</div>':''
- dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+'<h4>Rewinds remaining</h4>'+p.rew.map(n=>listCard({k:'x'+n},'From '+era(n))).join('')+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
+ dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join('')+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
 }
 const freeCard=o=>o.free&&['d6','r2'].includes(o.k)
 function timeline(b,n){
@@ -657,7 +691,10 @@ function showPiece(id){
 function dropShelf(){
  const p=view.P[me],r=view.cur
  const cmd=p.zone?btn('pay:deploy:'+p.chief.k,face(p.chief.k)+'<small>Deploy</small>','stock','data-special="deploy"'):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
- const rewind=p.rew.includes(r)?btn('pay:rewind:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"'):''
+ const [held]=p.rew
+ const rewind=!held?'':held===r
+   ?btn('pay:rewind:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"')
+   :btn('detail:x'+held,face('x'+held,me)+'<small>From '+eras[held]+'</small>','stock held-rewind',tip(C['x'+held].n+' · Use from '+era(held)))
  return '<div class="stocks">'+cmd+rewind+cardStacks(me)+'</div>'
 }
 
@@ -1064,7 +1101,7 @@ dlg.addEventListener('click',e=>{
 installControls(root,dlg,b=>{
  if(!b.dataset.a)return
  let [a,k,arg]=b.dataset.a.split(':')
- if(a!=='sound')mix.play(['ready','begin','again'].includes(a)?'press':'tap')
+ if(a!=='sound')mix.play(['lockrewind','begin','again'].includes(a)?'press':'tap')
  switch(a){
  case 'home':if(screen==='battle')menu();else if(['setup','connecting'].includes(screen))dialog(title('Leave this room?','Return to menu')+btn('leave','Leave room','gold wide'));else leave();break;
  case 'leave':leave();break;
@@ -1105,7 +1142,9 @@ installControls(root,dlg,b=>{
    break
  }
  case 'preset':if(!mine){picks=[...starter];redrawPicks()}break;
- case 'ready':ready();break;
+ case 'ready':chooseRewind();break;
+ case 'rewind':pickRewind(+k);break;
+ case 'lockrewind':ready();break;
  case 'copy':case 'link':copy(a==='link');break;
  case 'piles':pile(+k);break;
  case 'options':showOptions();break;
@@ -1135,7 +1174,7 @@ installControls(root,dlg,b=>{
  }
 });
 window.addEventListener('beforeunload',e=>{if(!practice&&view&&view.win===null&&!me){e.preventDefault();e.returnValue=''}});
-window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,view});
+window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,rewindPick,view});
 const canvas=$('#dust'),ctx=canvas.getContext('2d')
 function particles(){
  if(screen!=='home')return
