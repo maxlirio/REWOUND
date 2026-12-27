@@ -43,6 +43,8 @@ The game uses the Legacies card art and rules. PeerJS and the Cinzel, Cormorant 
 
 ## Cinema
 
+During play, each short film temporarily covers the cards in the affected Era’s Queue. The rest of the table stays available. Use **Skip** or Escape to reveal the cards early. Endings and Cinema previews fill the screen.
+
 Open **Cinema** from the title screen. Search for a card or choose a chapter. Select a target above the gallery to change the cast. Open **Cast & battlefield options** to select a Commander, a capture flag or a token matchup before a capture. **Flag only** is the default.
 
 Each of the four scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.

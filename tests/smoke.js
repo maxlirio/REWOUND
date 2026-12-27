@@ -129,8 +129,10 @@ try{
   assert.equal(b.view.P[0].historicalInHand,a.view.P[0].hand.filter(historic).length)
   assert.deepEqual(a.view.scene,b.view.scene)
   if(a.view.scene)await Promise.all([host,guest].map(async page=>{
-    await page.waitForSelector('.theater[open]',{timeout:1700})
-    await page.locator('.theater .skip').click({timeout:1700})
+    const slot=page.locator('.era[data-era="'+a.view.scene.e+'"] .queue .queue-film')
+    await slot.waitFor({timeout:1700})
+    assert.equal(await page.locator('dialog.theater[open]').count(),0)
+    await slot.locator('.skip').click({timeout:1700})
   }))
   if(a.view.round>1)break
   for(const page of [host,guest]){
@@ -242,7 +244,7 @@ try{
  await advanceBoth(before.serial+1)
  for(const page of peers){
    assert.equal((await state(page)).view.scene.source,'c2')
-   await page.waitForSelector('.theater[open] canvas',{timeout:2400})
+   await page.waitForSelector('.era[data-era="1"] .queue-film canvas',{timeout:2400})
  }
  await guest.waitForSelector('dialog.decision[open] .choice',{timeout:7000})
  await guest.waitForTimeout(350);await shot(guest,'idris-move')

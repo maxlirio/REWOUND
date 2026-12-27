@@ -1,6 +1,6 @@
 import {chapterKeys,preview as previewScene,battlefields} from './story.js?v=5'
 import {matchups,encounter} from './battle.js?v=4'
-import {theater,finale} from './cinema.js?v=9'
+import {theater,finale} from './cinema.js?v=10'
 import {mixer} from './sound.js?v=5'
 
 import {cards as C} from './cards.js';
@@ -40,13 +40,14 @@ let msgTimer;
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#toast').classList.remove('on'),3300)}
 const prefs=storage('localStorage')
 let muted=prefs.get('rwMute')==='1'
-const cinema=theater({muted:()=>muted,toggle:toggleSound,failed:()=>toast('Film unavailable. You can continue playing.')})
+const cinema=theater({icon,muted:()=>muted,toggle:toggleSound,failed:()=>toast('Film unavailable. You can continue playing.')})
 const mix=mixer(()=>muted||cinema.playing)
 const sound=(done=false)=>mix.play(done?'deal':'tap',done?.25:.38)
 function toggleSound(){
  muted=!muted
  prefs.set('rwMute',String(+muted))
  mix.update(muted)
+ cinema.updateSound()
  for(const b of document.querySelectorAll('[data-a="sound"]')){
    b.innerHTML=icon(muted?'mute':'sound')
    b.title=muted?'Enable sounds':'Mute sounds'
@@ -318,7 +319,13 @@ function fly(effect,start,delay){
  img.alt='';img.className='flight '+kind+' '+color(i);img.src=faceURL(k,o??i)
  document.body.append(img)
  const at=(p,scale,angle)=>'translate('+p.x+'px,'+p.y+'px) translate(-50%,-50%) rotate('+angle+'deg) scale('+scale+')'
- const compact=kind==='secure'
+ // During a Queue film, keep the flying card small and send it straight
+ // to its destination so it never pauses over the projected artwork.
+ if(view.scene&&films==='all'){
+   const a=img.animate([{transform:at(origin,.38,-4),opacity:.9},{transform:at(end,.23,0),opacity:0}],{duration:330,easing:'ease-out'})
+   a.onfinish=a.oncancel=()=>img.remove()
+   return
+ }
  const released=start?.released
  if(kind==='secure'||kind==='rewind'){
    const rewind=kind==='rewind',duration=rewind?990:1250
@@ -345,9 +352,9 @@ function fly(effect,start,delay){
    {transform:at(center,1,-2),opacity:1,offset:.34},
    {transform:at(center,1,0),opacity:1,offset:.62},
    {transform:at(end,.26,5),opacity:0}
- ],{duration:released?280:compact?480:670,delay,easing:'ease-in-out'})
+ ],{duration:released?280:670,delay,easing:'ease-in-out'})
  animation.onfinish=animation.oncancel=()=>img.remove()
- if(target)target.animate([{filter:'brightness(1)'},{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:360,delay:delay+(compact?340:485)})
+ if(target)target.animate([{filter:'brightness(1)'},{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:360,delay:delay+485})
 }
 function cardPlaces(){
  const rects=new Map()
@@ -375,11 +382,23 @@ function slideCards(before,processed){
  }
 }
 
+function drawNotice(){
+ return offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':''
+}
 function refresh(v){
  clearLook()
  suspendDrag(false)
  const previousPower=view?.E.map(b=>b.power)
  const old=view,changed=!old||v.serial!==old.serial||v.win!==old.win
+ // A draw offer can arrive on the same serial. Keep the live media node
+ // mounted, including the remaining exchanges of a Battlefield.
+ if(!changed&&cinema.inline){
+   view=v
+   $('.table > .notice')?.remove()
+   $('.eventbar').insertAdjacentHTML('beforebegin',drawNotice())
+   updateConnection();updatePace()
+   return
+ }
  const animate=changed&&motion()&&!document.hidden&&v.win===null
  const before=animate&&old?cardPlaces():new Map()
  const effects=animate&&old?(v.effects||[]):[]
@@ -442,10 +461,14 @@ function refresh(v){
    if(autoplay&&films!=='off'&&finale(v))cinema.play(finale(v),v.cast,result)
    else if(!cinema.playing)result()
  }else if(autoplay&&films==='all'&&v.scene){
-   const {kind,tie,cast,fromRight,source}=v.scene
+   const e=v.scene.e??v.resolution?.e??v.cur
+   const queue=$('.timeline').children[e]?.querySelector('.queue')
    const timer=$('.queue-time')
    if(timer)timer.style.animationPlayState='paused'
-   cinema.play(kind==='terror'&&tie?'verdict':kind,cast,()=>{if(timer)timer.style.animationPlayState=''},fromRight,source,v.scene)
+   queue?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+   cinema.playQueue(v.scene,queue,()=>{
+     if(timer)timer.style.animationPlayState=''
+   })
  }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
@@ -641,7 +664,7 @@ function board(focusEra=false){
  const shell=document.createElement('template')
  shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
- (offer===other()?'<div class="notice">Opponent offers a draw '+btn('end:draw','Accept','outline')+btn('end:decline','Decline','outline')+'</div>':'')+
+ drawNotice()+
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
  '<aside class="'+(active?'active':'')+'" aria-live="polite">'+(p?.source?btn('detail:'+p.source,icon('info'),'bare source',tip(C[p.source].n)):'')+'<div><h3>'+info+'</h3><small>'+hint+'</small></div>'+opts+'</aside>'+
  btn('menu',icon('tune')+'<span>Menu</span>','bare',tip('Duel menu'))+'</div>'+
@@ -986,6 +1009,8 @@ document.addEventListener('click',e=>{
  if(e.detail&&performance.now()<skipClick&&e.target.closest('.table')){
    e.preventDefault();e.stopImmediatePropagation();skipClick=0;return
  }
+ // Skip and mute must never commit a pending choice on the underlying Era.
+ if(e.target.closest('.queue-film'))return
  const target=e.target.closest('.targetable')
  if(!target||dlg.open||screen!=='battle')return
  e.preventDefault();e.stopImmediatePropagation();sound();choose(Number(target.dataset.pick))
@@ -1007,7 +1032,7 @@ installControls(root,dlg,b=>{
  case 'leave':leave();break;
  case 'settings':settingsMenu();break;
  case 'films':case 'speed':{
-   if(a==='films'){films=k;prefs.set('rwFilms',k)}
+   if(a==='films'){films=k;prefs.set('rwFilms',k);if(k!=='all'&&cinema.inline)cinema.stop(true)}
    else {quick=k==='fast';prefs.set('rwQuick',quick?'1':'0');if(atStep()){const el=$('.queue-time');el.style.animationDuration=delayFor(view.resolution)+'ms';scheduleQueue();sync()}}
    for(const el of b.parentNode.querySelectorAll('button')){el.classList.toggle('selected',el===b);el.setAttribute('aria-pressed',el===b)}
    break

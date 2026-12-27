@@ -69,12 +69,15 @@ function impacts(cuts){
    }
  }catch{return null}
 }
-export function theater({muted,toggle,failed}){
- const box=document.createElement('dialog')
- box.className='theater'
- box.setAttribute('aria-label','Cinematic')
- document.body.append(box)
- let done=null,frame,watch,trackFX,pending=[]
+export function theater({muted,toggle,failed,icon}){
+ // Only the archive and finales take focus. The table has a separate,
+ // non-modal screen so its other cards and controls remain usable.
+ const theater=document.createElement('dialog')
+ theater.className='theater'
+ theater.setAttribute('aria-label','Cinematic')
+ document.body.append(theater)
+ let box,done=null,frame,watch,trackFX,pending=[],syncSound
+ const inQueue=()=>!!done&&box!==theater
  function stop(notify=false,advance=false){
    if(!advance)pending=[]
    if(!done)return
@@ -83,20 +86,32 @@ export function theater({muted,toggle,failed}){
    trackFX?.stop();trackFX=null
    clearTimeout(watch)
    cancelAnimationFrame(frame)
+   const queue=box===theater?null:box.parentElement
    const film=box.querySelector('video')
+   syncSound=null
+   film.onended=film.onerror=film.ontimeupdate=null
    film.pause()
    film.removeAttribute('src')
    film.load()
-   box.close()
+   if(box===theater)box.close()
+   else box.remove()
    box.replaceChildren()
    if(advance&&pending.length){
      const next=pending.shift()
-     play('battle',next.cast,exit,undefined,next.source,next,true)
+     play('battle',next.cast,exit,undefined,next.source,next,{queue,continuation:true})
    }else if(notify)exit()
  }
- box.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
+ theater.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
+ document.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&inQueue()&&!document.querySelector('dialog[open]'))stop(true)
+ })
+ function playQueue(scene,queue,exit){
+   if(!queue?.isConnected)return exit()
+   const {kind,tie,cast,fromRight,source}=scene
+   play(kind==='terror'&&tie?'verdict':kind,cast,exit,fromRight,source,scene,{queue})
+ }
  let previewRight=false
- function play(key,cast=[],exit=()=>{},fromRight,source,scene,continuation=false){
+ function play(key,cast=[],exit=()=>{},fromRight,source,scene,{queue,continuation=false}={}){
    if(!continuation)stop()
    if(!continuation&&scene?.kind==='battle'&&scene.exchanges.length){
      pending=fieldScenes(scene)
@@ -113,21 +128,43 @@ export function theater({muted,toggle,failed}){
    if(plan)trackFX=impacts(syncCast(plan.cuts))
 
    done=exit
+   box=queue?document.createElement('div'):theater
+   if(queue){
+     box.className='queue-film'
+     const label=C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
+     box.setAttribute('role','group')
+     box.setAttribute('aria-label',label)
+     queue.append(box)
+   }
    box.innerHTML='<video playsinline preload="auto" disablepictureinpicture></video><div class="cast"></div><div class="transport"><button type="button" class="volume"></button><button type="button" class="skip">Skip ›</button></div>'
    const film=box.querySelector('video'),volume=box.querySelector('.volume'),layer=box.querySelector('.cast')
+   if(queue){
+     const title=document.createElement('span')
+     title.className='film-title'
+     title.textContent=box.getAttribute('aria-label')
+     box.append(title)
+   }
    const stage=plan?surface(1280,720):null
    if(stage)film.after(stage)
    const ctx=stage?.getContext('2d')
-   const active=()=>box.contains(film)
+   const active=()=>done&&box.contains(film)
    const fail=()=>{if(active()){stop(true);failed()}}
-   const update=()=>{volume.textContent=film.muted?'Enable sound':'Mute'}
+   const update=()=>{
+     const label=film.muted?'Enable sound':'Mute'
+     volume.setAttribute('aria-label',label)
+     if(queue)volume.innerHTML=icon(film.muted?'mute':'sound')
+     else volume.textContent=label
+   }
+   syncSound=()=>{
+     film.muted=muted()
+     trackFX?.tick(film.currentTime,film.muted)
+     update()
+   }
    film.muted=muted()
    update()
    volume.onclick=()=>{
      if(film.muted===muted())toggle()
-     film.muted=muted()
-     trackFX?.tick(film.currentTime,film.muted)
-     update()
+     else syncSound()
      film.play().catch(fail)
    }
    box.querySelector('.skip').onclick=()=>stop(true)
@@ -154,7 +191,7 @@ export function theater({muted,toggle,failed}){
      frame=requestAnimationFrame(track)
    }
    box.classList.remove('blackout')
-   box.showModal()
+   if(!queue)box.showModal()
    film.onended=()=>{if(active())stop(true,true)}
    film.onerror=fail
    function timeout(){if(active()){clearTimeout(watch);watch=setTimeout(fail,9500)}}
@@ -187,5 +224,5 @@ export function theater({muted,toggle,failed}){
      start()
    }
  }
- return {play,stop,get playing(){return !!done}}
+ return {play,playQueue,stop,updateSound:()=>syncSound?.(),get inline(){return inQueue()},get playing(){return !!done}}
 }

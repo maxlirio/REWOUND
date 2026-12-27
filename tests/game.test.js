@@ -230,6 +230,46 @@ test('Queue pacing isolates the reveal, effects and result of each physical card
  assert.equal(g.advance(g.view(0).serial),false)
 })
 
+test('Both players see films in the resolving Queue, even in an earlier Commander Era',()=>{
+ const g=game('w',players,0,0,25,{paced:true})
+ function choose(match){
+   const {opts,i,title}=g.prompt,index=opts.findIndex(match)
+   assert.ok(index>=0,title)
+   assert.ok(g.choose(i,index))
+ }
+ function check(kind,e){
+   const scene=g.view(0).scene
+   assert.equal(scene.kind,kind)
+   assert.equal(scene.e,e)
+   assert.deepEqual(scene,g.view(1).scene)
+ }
+ // Leave the Commander in I. Its Battlefield resolves again after II.
+ choose(o=>o.op==='deploy')
+ let remote=false
+ for(let n=0;n<60&&!remote;n++){
+   const v=g.view(0)
+   if(v.prompt.kind==='queue'){
+     const {stage,e,k}=v.resolution
+     if(stage==='result'){
+       check(k==='w2'||k==='w4'?'battle':'story',e)
+       remote=v.cur===1&&e===0
+     }
+     assert.ok(g.advance(v.serial))
+   }else choose(o=>o.op==='discard'||['Skip','Finish cleanup','Infantry in III'].includes(o.label))
+ }
+ assert.ok(remote)
+ choose(o=>o.label==='Erase Infantry')
+ check('command',0)
+ choose(o=>o.label==='Finish cleanup')
+ assert.equal(g.view(0).cur,2)
+ choose(o=>o.op==='erase')
+ choose(o=>o.k==='fighter')
+ check('release',2)
+ choose(o=>o.op==='rewind')
+ check('story',1)
+ assert.equal(g.view(0).scene.source,'x2')
+})
+
 test('Pacing preserves decisions and outcomes across scenarios, including Rewinds',()=>{
  for(const mode of Object.keys(scenarios)){
    const fast=game(mode,players,1,0,71)
@@ -308,6 +348,7 @@ test('Safe Passage requires a future target and erases the chosen unit even when
  step(o=>o.op==='move')
  step(o=>o.op==='discard')
  step(o=>o.op==='play'&&o.k==='d2'&&o.e===1)
+ assert.equal(g.view(1).scene.e,1)
  step(o=>o.op==='action'&&o.k==='c2')
  const {rows}=g.view(1).E[1]
  assert.equal(g.prompt.source,'c2')
@@ -344,6 +385,7 @@ for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
    assert.equal(g.view(0).P[1].zone,true)
    const scene=g.view(0).scene
    assert.equal(scene.kind,'command')
+   assert.equal(scene.e,eraBefore)
    assert.equal(scene.source,chief)
    assert.deepEqual(scene.cast,[{id:target,k:'c3',i:1}])
    assert.deepEqual(scene,g.view(1).scene)
@@ -449,6 +491,7 @@ test('Both clients get the same one-step Reign of Terror cast and public totals'
      if(v.scene?.kind==='terror'){
        assert.deepEqual(v.scene,g.view(1).scene)
        assert.deepEqual(v.stats,g.view(1).stats)
+       assert.equal(v.scene.e,v.resolution.e)
        assert.equal(v.scene.tie,seed===80)
        assert.deepEqual(v.scene.cast.map(x=>x.k),expected)
        for(const x of v.scene.cast){
@@ -499,8 +542,8 @@ test('Both seats agree on the shots, the alternating angle and the actual outcom
        seen.push([kind,plan.mirrored,...plan.targets.map(y=>y.result)])
        for(const {result,id,k} of plan.targets){
          assert.ok(!v.E.some(e=>e.rows.some(t=>t.id===id)))
-         if(result==='queue')assert.ok(v.E.some(e=>e.q.some(t=>t.id===id)))
-         else assert.ok(v.effects.some(f=>f.id===id&&f.k===k&&f.kind===(result==='glass'?'erase':'purge')))
+         if(result==='queue')assert.ok(v.E[v.scene.e].q.some(t=>t.id===id))
+         else assert.ok(v.effects.some(f=>f.e===v.scene.e&&f.id===id&&f.k===k&&f.kind===(result==='glass'?'erase':'purge')))
        }
      }
      if(g.prompt.kind==='queue')g.advance(v.serial)

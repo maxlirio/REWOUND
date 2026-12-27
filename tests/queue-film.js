@@ -1,0 +1,117 @@
+// A real, seeded practice game. The Stalker is played at a remote Commander
+// while Era I is still current, so falling back to the current Era would fail.
+import {chromium,webkit} from 'playwright'
+import {mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+
+mkdirSync('shots',{recursive:true})
+const phone=!!process.env.WEBKIT
+const browser=await (phone?webkit:chromium).launch()
+const page=await browser.newPage({
+  viewport:phone?{width:390,height:844}:{width:1440,height:900},
+  hasTouch:phone,reducedMotion:'no-preference'
+})
+page.setDefaultTimeout(8000)
+const errors=[]
+page.on('pageerror',err=>errors.push(err.message))
+const shot=name=>page.screenshot({path:'shots/queue-film-'+(phone?'touch':'desktop')+'-'+name+'.jpg'})
+const view=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()).view)
+const press=button=>phone?button.tap():button.click()
+const act=key=>press(page.locator('[data-a="'+key+'"]:visible').first())
+const playerTurn=()=>page.waitForFunction(()=>{
+  const {prompt}=JSON.parse(window.render_game_to_text()).view
+  return prompt?.i===0&&prompt.kind==='turn'&&!document.querySelector('.queue-film')
+},null,{timeout:14000})
+async function spend(card,op,e){
+  await playerTurn()
+  const {serial,prompt,P}=await view()
+  const id=P[0].hand.find(h=>h.k===card)?.id
+  assert.ok(id,card)
+  const index=prompt.opts.findIndex(o=>o.op===op&&o.hand===id&&o.e===e)
+  assert.ok(index>=0,card+' '+op)
+  await act('hand:'+id)
+  await act('choose:'+index)
+  await page.waitForFunction(s=>JSON.parse(window.render_game_to_text()).view.serial>s,serial)
+}
+async function checkFilm(source,e){
+  const location='.era[data-era="'+e+'"] .queue'
+  const film=page.locator(location+' .queue-film')
+  await film.waitFor({state:'visible'})
+  await page.waitForFunction(selector=>{
+    const box=document.querySelector(selector)
+    if(!box||!(box.querySelector('video')?.currentTime>.57))return false
+    const r=box.getBoundingClientRect()
+    return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1
+  },location+' .queue-film')
+  const state=await view()
+  assert.equal(state.scene.source,source)
+  assert.equal(state.scene.e,e)
+  assert.equal(await page.locator('.queue-film').count(),1)
+  assert.equal(await page.locator('dialog:modal, .theater[open]').count(),0)
+  const queue=await page.locator(location).boundingBox()
+  for(const layer of [film,film.locator('canvas:visible,video:visible').first(),film.locator('.skip')]){
+    const r=await layer.boundingBox()
+    assert.ok(r&&r.width>0&&r.height>0)
+    assert.ok(r.x>=queue.x-1&&r.y>=queue.y-1&&
+      r.x+r.width<=queue.x+queue.width+1&&r.y+r.height<=queue.y+queue.height+1,
+      JSON.stringify({source,queue,r}))
+  }
+  await shot(source)
+  return film
+}
+async function skip(film){
+  await press(film.locator('.skip'))
+  await page.waitForSelector('.queue-film',{state:'detached',timeout:1200})
+}
+try{
+  // Fix both shuffle and bot tie breaks, without mutating the game state.
+  await page.addInitScript(()=>{
+    crypto.getRandomValues=a=>a.fill(0)
+    Math.random=()=>.1
+  })
+  await page.goto(process.env.TARGET||'http://127.0.0.1:4371/')
+  for(const action of ['practice','scenario:f','begin','ready'])await act(action)
+  await page.waitForSelector('.handcard')
+  await page.waitForTimeout(850)
+  await spend('d8','deploy',0)
+  await spend('d13','move',1)
+  await skip(await checkFilm('d9',0))
+  await spend('d2','play',1)
+  await checkFilm('d2',1)
+  assert.equal((await view()).cur,0)
+  // Let the remote film finish. The bot must take the next turn and draw
+  // its own film in Era I, leaving the Commander Queue clean and readable.
+  await page.waitForSelector('[data-era="1"] .queue-film',{state:'detached'})
+  await skip(await checkFilm('d6',0))
+  await playerTurn()
+  assert.equal(await page.locator('[data-era="1"] .queue .queued:visible').count(),2)
+  await spend('d3','discard')
+  await skip(await checkFilm('d4',0))
+  await spend('d6','discard')
+  await page.waitForSelector('.queue-step')
+  await act('pace:pause')
+  await act('pace:next')
+  const queued=await checkFilm('f1',0)
+  assert.equal((await view()).resolution.stage,'result')
+  await skip(queued)
+  await act('pace:next')
+  assert.equal((await view()).resolution.k,'f2')
+  assert.equal(await page.locator('.queue-film, .theater[open]').count(),0)
+  // The second card leaves Era I's Queue empty. Its movie must still
+  // occupy that box. The rest of the table remains usable during playback.
+  await act('pace:next')
+  const final=await checkFilm('f2',0)
+  const media=await final.locator('video').elementHandle()
+  await act('menu')
+  await act('leave')
+  await page.waitForSelector('#create')
+  assert.equal(await page.evaluate(()=>JSON.parse(window.render_game_to_text()).screen),'home')
+  assert.equal(await page.locator('.queue-film, .theater[open]').count(),0)
+  assert.ok(await media.evaluate(video=>video.paused&&!video.isConnected))
+  assert.deepEqual(errors,[])
+  console.log('Queue playback, Commander Era routing, natural end, skip and resolution passed')
+}catch(error){
+  console.log('Queue film state',(await view())?.scene,errors)
+  await shot('failure')
+  throw error
+}finally{await browser.close()}
