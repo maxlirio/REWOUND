@@ -225,6 +225,32 @@ function gun(c,p,m,t){
    if(path)slug(c,m.shots,path)
  }else aftermath(c,m,target,(t-2.045)/1.44)
 }
+// Cel 10 (third row, third column) has the complete painted tip just before it
+// crosses the right edge. Continue that same stroke into the target shot.
+// The point reaches the unit's fracture origin on the last pre-impact beat.
+function lanceContact(c,img,k,t){
+ if(t<1.8)return
+ const {x,y}=contact(k)
+ const u=t>=2?1:.33
+ c.save()
+ c.translate(x*u,y+.31*x*(1-u))
+ // Let the wake run beyond the left edge even for the furthest target.
+ c.scale(1.9,1.9)
+ c.translate(-383,-72)
+ c.shadowColor='#b5ffff';c.shadowBlur=14
+ c.beginPath()
+ c.moveTo(383,72);c.lineTo(320,120);c.lineTo(333,98)
+ c.lineTo(273,119);c.lineTo(287,111);c.lineTo(185,149)
+ c.lineTo(215,135);c.lineTo(169,155)
+ c.lineTo(84,181);c.lineTo(51,190);c.lineTo(0,207)
+ c.lineTo(0,180);c.lineTo(113,145);c.lineTo(83,158)
+ c.lineTo(191,119);c.lineTo(171,129)
+ c.lineTo(266,95);c.lineTo(316,82);c.lineTo(270,68)
+ c.closePath()
+ c.fillStyle='#aeedff';c.fill();c.clip()
+ c.drawImage(img,img.width/2,Math.round(img.height/2),img.width/4,Math.floor(img.height/4),0,0,418,235)
+ c.restore()
+}
 export function paintAction(c,p,m,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
  if(p.mirrored){c.translate(1280,0);c.scale(-1,1)}
@@ -233,7 +259,10 @@ export function paintAction(c,p,m,t){
  else if(p.key==='assassin')gun(c,p,m,t)
  else if(p.key==='lance'){
    if(t<1.45)rollAt(c,m.shaft,t,1.45,'d14')
-   else if(t<2.045)portrait(c,m,p.targets[0].k)
+   else if(t<2.045){
+     portrait(c,m,p.targets[0].k)
+     lanceContact(c,m.shaft,p.targets[0].k,t)
+   }
    else aftermath(c,m,p.targets[0],(t-2.045)/1.37)
  }else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')
  else{

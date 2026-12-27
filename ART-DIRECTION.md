@@ -14,6 +14,8 @@
 
 Use a locked camera for related poses. Change the action in the painting. Keep the brushwork as loose as Pruner’s cloak. Carry cracks across the horizon and leave clear, empty gaps where the world separates. Keep the Whisperer alone in the fracture shot. Paint the bomb intact, igniting and in detonation in the same position. Use the Courier leap and Stalker run as motion references. Advance the action every 200 ms using the media clock. Paint weight transfer, reach, contact, recoil and recovery in the same space. Leave room for a readable final pose. Keep footsteps out of all sound beds and cues. Synchronize the Ninety-Five Theses hammer to the nail and soundtrack.
 
+Time Lance opens on the blue and ivory streak from its card flying alone above the rooftops. Keep the thrower off screen. The tip reaches the target at the origin of the fracture. The unit returns intact to the Queue.
+
 A captured battlefield gets its own scenery and a short loop of painted flag folds. Keep muzzle flashes, impacts and casualties in the separate token exchange shots. Hold the camera steady. Keep extra particles and additional casualties out of these shots.
 
 ## Unit cinematic checklist

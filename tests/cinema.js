@@ -25,6 +25,10 @@ try{
      if(key==='film:assassin'){
        await watch(1.28);await shot('projectile')
      }
+     if(key==='film:lance'){
+       await watch(.74);await shot('lance-flight')
+       await watch(1.99);await shot('lance-contact')
+     }
      if(key==='film:bomb'){
        await watch(1.38);await shot('first-target')
      }

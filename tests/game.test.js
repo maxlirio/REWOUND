@@ -774,3 +774,31 @@ test('All public role films ship with their animation sheets and impact recordin
  assert.ok(sheets.size>=86)
  for(const name of ['d1','d2','p2','d7','d10','d14','order-c5','sandglass','safe'])assert.ok(sheets.has('films/story/run-'+name+'.webp'))
 })
+
+test('Time Lance flies alone and the painted tip reaches each target at the fracture origin',async()=>{
+ const {actionPlan,contact,paintAction,reactionCells}=await import('../action.js')
+ const {preview,storyPlan}=await import('../story.js')
+ const sheet=storyPlan(preview('d14')).files.main
+ for(const k of Object.keys(reactionCells)){
+   const plan=actionPlan('lance',[{k}])
+   assert.equal(plan.files.shaft,sheet)
+   const shaft={width:1672,height:941},images={shaft}
+   for(const name in plan.files)images[name]??={width:1024,height:576}
+   const layers=[],origins=[]
+   const noop=()=>{}
+   const ctx={canvas:{width:1280,height:720},save:noop,restore:noop,scale:noop,
+     beginPath:noop,closePath:noop,moveTo:noop,lineTo:noop,fill:noop,clip:noop,
+     drawImage(img){layers.push(img)},translate(x,y){origins.push({x,y})}}
+   for(let i=0;i<8;i++)paintAction(ctx,plan,images,i/5)
+   assert.deepEqual(layers,Array(8).fill(shaft))
+   paintAction(ctx,plan,images,1.6)
+   assert.notEqual(layers.at(-1),shaft)
+   paintAction(ctx,plan,images,1.8)
+   assert.equal(layers.at(-1),shaft)
+   assert.ok(origins[0].x<contact(k).x)
+   origins.length=0
+   paintAction(ctx,plan,images,2)
+   assert.deepEqual(origins[0],contact(k),k)
+   assert.equal(layers.at(-1),shaft)
+ }
+})

@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=4'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=4'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=5'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=5'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=6'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -9,7 +9,7 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   img.src=path
+   img.src=path==='films/story/run-d14.webp'?path+'?v=2':path
  })
 }
 import {cards as C} from './cards.js'
