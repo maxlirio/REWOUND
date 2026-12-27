@@ -1,5 +1,5 @@
-// A real, seeded practice game. The Stalker is played at a remote Commander
-// while Era I is still current, so falling back to the current Era would fail.
+// A real, seeded practice game. Stalker waits for the Era to close, then
+// travels to the Commander Era after its remote Queue film and cleanup.
 import {chromium,webkit} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -85,12 +85,12 @@ try{
   await act('sound')
   assert.equal(await audio.evaluate(v=>v.muted),muted)
   await skip(first)
-  await spend('d2','play',1)
-  await checkFilm('d2',1)
-  assert.equal((await view()).cur,0)
-  // Let the remote film finish. The bot must take the next turn and draw
-  // its own film in Era I, leaving the Commander Queue clean and readable.
-  await page.waitForSelector('[data-era="1"] .queue-film',{state:'detached'})
+  await spend('d2','play',0)
+  const entry=await view()
+  assert.equal(entry.cur,0)
+  assert.ok(entry.E[0].rows.some(x=>x.k==='d2'))
+  assert.equal(entry.scene,undefined)
+  assert.equal(await page.locator('.queue-film').count(),0)
   await skip(await checkFilm('d6',0))
   await playerTurn()
   assert.equal(await page.locator('[data-era="1"] .queue .queued:visible').count(),2)
@@ -110,7 +110,33 @@ try{
   // occupy that box. The rest of the table remains usable during playback.
   await act('pace:next')
   const final=await checkFilm('f2',0)
-  const media=await final.locator('video').elementHandle()
+  await skip(final)
+  await act('pace:next')
+  assert.equal((await view()).resolution.k,'f3')
+  await act('pace:next')
+  const remote=await checkFilm('f3',1)
+  await skip(remote)
+  await act('pace:next')
+  const cleanup=await view()
+  assert.equal(cleanup.phase,'Cleanup')
+  assert.equal(cleanup.prompt.opts[0].label,'Finish cleanup')
+  await act('choose:0')
+  const pursuit=await checkFilm('d2',1)
+  const advanced=await view()
+  assert.equal(advanced.round,2)
+  assert.equal(advanced.cur,1)
+  assert.equal(advanced.scene.moves[0].from,0)
+  assert.equal(advanced.scene.moves[0].to,1)
+  assert.ok(advanced.E[1].rows.some(x=>x.id===advanced.scene.sourceId))
+  assert.match(await pursuit.locator('.film-title').textContent(),/Stalker · I → II/)
+  assert.match(await pursuit.locator('video').getAttribute('src'),/pursuit\.mp3/)
+  await page.waitForFunction(()=>document.querySelector('.queue-film video')?.currentTime>1.36)
+  await shot('pursuit')
+  // The bot waits until Relentless Pursuit finishes before spending its card.
+  await page.waitForSelector('.queue-film[aria-label^="Relentless"]',{state:'detached'})
+  assert.equal((await view()).serial,advanced.serial)
+  await page.waitForSelector('.queue-film')
+  const media=await page.locator('.queue-film video').elementHandle()
   await act('menu')
   await act('leave')
   await page.waitForSelector('#create')

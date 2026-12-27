@@ -22,6 +22,9 @@ try{
    // Watch in real time. The CI static server has no range support.
    const watch=t=>p.waitForFunction(t=>document.querySelector('video')?.currentTime>=t,t,{timeout:16000})
    if(await p.locator('.theater canvas').count()){
+     if(key==='film:d2'){
+       await watch(1.58);await shot('stalker-crossing')
+     }
      if(key==='film:assassin'){
        await watch(1.28);await shot('projectile')
      }

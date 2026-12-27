@@ -565,7 +565,7 @@ test('Safe Passage requires a future target and erases the chosen unit even when
  step(o=>o.op==='move')
  step(o=>o.op==='discard')
  step(o=>o.op==='play'&&o.k==='d2'&&o.e===1)
- assert.equal(g.view(1).scene.e,1)
+ assert.equal(g.view(1).scene,undefined)
  step(o=>o.op==='action'&&o.k==='c2')
  const {rows}=g.view(1).E[1]
  assert.equal(g.prompt.source,'c2')
@@ -613,6 +613,87 @@ for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
  })
 }
 
+test('Stalker waits through play and securing, then pursues at the Era transition',()=>{
+ const {g,step,rounds}=match('p',7)
+ step('play','d2')
+ const id=g.view(0).E[0].rows[0].id
+ for(const i of [0,1])assert.equal(g.view(i).scene,undefined)
+ step('play','d14');step(undefined,'d2')
+ assert.equal(g.view(0).scene.kind,'lance')
+ const results=[]
+ rounds(1,s=>{
+   const r=s.resolution
+   if(r?.stage!=='result')return
+   results.push(r.k)
+   if(r.k==='d2'){
+     assert.equal(s.scene,undefined)
+     assert.ok(s.E[0].rows.some(x=>x.id===id))
+   }else assert.equal(s.scene.source,r.k)
+ })
+ assert.deepEqual(results,['p1','p2','d2'])
+ const v=g.view(0)
+ assert.equal(v.resolution,undefined)
+ assert.equal(v.scene.kind,'story')
+ assert.equal(v.scene.source,'d2')
+ assert.equal(v.scene.sourceId,id)
+ assert.equal(v.scene.e,1)
+ assert.deepEqual(v.scene.moves,[{id,k:'d2',i:0,from:0,to:1}])
+ assert.deepEqual(v.scene,g.view(1).scene)
+ assert.ok(v.E[1].rows.some(x=>x.id===id))
+ step('discard')
+ assert.equal(g.view(0).scene,undefined)
+})
+
+test('A different card moving Stalker shows only the actual movement effect',()=>{
+ const {g,step,rounds}=match('p',2)
+ step('play','d2');step('discard')
+ step('play','d8');step(undefined,'d2');step(undefined,undefined,1)
+ const s=g.view(0).scene
+ assert.equal(s.source,'d8')
+ assert.equal(s.moves[0].k,'d2')
+ rounds()
+ assert.equal(g.view(0).scene,undefined)
+})
+
+for(const both of [false,true])test('Relentless Pursuit omits blocked Stalkers · '+(both?'only opponent moves':'no movement'),()=>{
+ const {g,choose,step,rounds}=match('p',35)
+ step('play','d2')
+ if(both)step('play','d2')
+ else step('discard')
+ const reserve=g.view(0).P[0].hand.find(x=>x.k==='luther').id
+ step('deploy');step('discard')
+ choose(o=>o.op==='move'&&o.hand===reserve);step('discard')
+ step('play','d1',1);step('discard');step('play','d11',1)
+ rounds()
+ const v=g.view(0)
+ assert.equal(v.cur,1)
+ assert.ok(v.E[0].rows.some(x=>x.k==='d2'&&x.i===0))
+ if(both){
+   const moved=v.E[1].rows.find(x=>x.k==='d2'&&x.i===1)
+   assert.deepEqual(v.scene.moves,[{id:moved.id,k:'d2',i:1,from:0,to:1}])
+   assert.equal(v.scene.sourceId,moved.id)
+   assert.equal(v.scene.i,1)
+ }else assert.equal(v.scene,undefined)
+})
+
+test('A final cleanup erasure plays before the Stalker film on the same step',()=>{
+ const {g,step,choose}=match('r',0)
+ step('play','d2');step('discard')
+ step('deploy');step('discard');step('move')
+ for(let n=0;n<30&&!g.prompt.title?.startsWith('Cleanup');n++){
+   if(g.prompt.kind==='queue')g.advance(g.view(0).serial)
+   else choose(o=>o.op==='discard'||o.op==='end'||o.label==='Skip'||o.label.startsWith('+2'))
+ }
+ step(undefined,'c4')
+ const {scene,round}=g.view(0)
+ assert.equal(round,2)
+ assert.equal(scene.kind,'command')
+ assert.equal(scene.cast[0].k,'c4')
+ assert.equal(scene.after.source,'d2')
+ assert.equal(scene.after.e,1)
+ assert.deepEqual(scene,g.view(1).scene)
+})
+
 for(const [mode,seed] of [['r',0],['p',3]]){
  test(scenarios[mode][0]+' skips empty Era II after both Informants empty its Queue',()=>{
    const g=game(mode,players,0,0,seed,{paced:true})
@@ -653,7 +734,12 @@ for(const [mode,seed] of [['r',0],['p',3]]){
      assert.equal(s.P[i].hand.length,5)
      assert.equal(s.E[1].q.length,0)
      assert.deepEqual(s.E[2].q.map(x=>x.k),[mode+'5',mode+'6'])
-     assert.ok(s.E[2].rows.some(x=>x.k==='d2'))
+     const moved=s.E[2].rows.filter(x=>x.k==='d2')
+     // Diet of Worms erases one of the Stalkers before the Era ends.
+     assert.equal(moved.length,mode==='p'?1:2)
+     assert.equal(s.scene.source,'d2')
+     assert.equal(s.scene.e,2)
+     assert.deepEqual(s.scene.moves,moved.map(({id,k,i})=>({id,k,i,from:0,to:2})))
      if(mode==='p'){
        assert.deepEqual(s.E[1].flags,[0,0])
        assert.deepEqual(s.E[2].flags,[1,0])
@@ -1223,7 +1309,7 @@ test('Hired Muscle plays separately even when the original event had no target',
    let rng=seed
    for(let tick=0;g.prompt&&tick<210;tick++){
      const {scene,serial}=g.view(0)
-     if(scene?.after){
+     if(scene?.after?.source==='d9'){
        const a=scene.after
        assert.deepEqual(a,g.view(1).scene.after)
        assert.equal(a.kind,'aftermath')

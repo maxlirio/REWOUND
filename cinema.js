@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=5'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=7'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=8'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=8'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=9'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -9,10 +9,11 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
+   img.src=/run-(d2|d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=2'
+import {eras} from './engine.js?v=16'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
@@ -69,7 +70,7 @@ function impacts(cuts){
    }
  }catch{return null}
 }
-export function theater({muted,toggle,failed,icon}){
+export function theater({muted,toggle,failed,icon,frameQueue}){
  // Only the archive and finales take focus. The table has a separate,
  // non-modal screen so its other cards and controls remain usable.
  const theater=document.createElement('dialog')
@@ -98,7 +99,8 @@ export function theater({muted,toggle,failed,icon}){
    box.replaceChildren()
    if(advance&&pending.length){
      const next=pending.shift()
-     play(next.kind,next.cast,exit,undefined,next.source,next,{queue,continuation:true})
+     const dest=queue?.closest('.timeline')?.children[next.e]?.querySelector('.queue')??queue
+     play(next.kind,next.cast,exit,next.fromRight,next.source,next,{queue:dest,continuation:true})
    }else if(notify)exit()
  }
  theater.addEventListener('cancel',event=>{event.preventDefault();stop(true)})
@@ -137,6 +139,8 @@ export function theater({muted,toggle,failed,icon}){
      box.setAttribute('role','group')
      box.setAttribute('aria-label',label)
      queue.append(box)
+     frameQueue?.(queue)
+     requestAnimationFrame(()=>{if(queue.isConnected&&inQueue()&&box.parentElement===queue)frameQueue?.(queue)})
    }
    box.innerHTML='<video playsinline preload="auto" disablepictureinpicture></video><div class="cast"></div><div class="transport"><button type="button" class="volume"></button><button type="button" class="skip">Skip ›</button></div>'
    const film=box.querySelector('video'),volume=box.querySelector('.volume'),layer=box.querySelector('.cast')
@@ -144,6 +148,12 @@ export function theater({muted,toggle,failed,icon}){
      const title=document.createElement('span')
      title.className='film-title'
      title.textContent=box.getAttribute('aria-label')
+     const jump=source==='d2'&&scene?.moves?.[0]
+     if(jump){
+       const count=scene.moves.length>1?' ×'+scene.moves.length:''
+       title.textContent+=count+' · '+eras[jump.from]+' → '+eras[jump.to]
+       box.setAttribute('aria-label','Relentless Pursuit · '+title.textContent)
+     }
      box.append(title)
    }
    const stage=plan?surface(1280,720):null

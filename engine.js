@@ -30,7 +30,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  // the prompt options. Keep private draws and rejected targets out of it.
  let recording=null
  function* record(x,e,i,iterator){
-   if(!paced||cmd(x)||token(x))return yield* iterator
+   // Stalker has no entrance film. Its only cue is the successful move
+   // at the end of an Era, including when it first enters through a Queue.
+   if(!paced||cmd(x)||token(x)||x.k==='d2')return yield* iterator
    const previous=recording
    const film=recording={kind:'story',source:x.k,sourceId:x.id,i,e,cast:[],moves:[],arrivals:[],losses:[],exchanges:[]}
    const flags=E.map(b=>[...b.flags])
@@ -61,7 +63,13 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
  function remove(x){for(let b of E){rm(b.q,x);rm(b.rows,x);if(b.rows.length){let min=Math.min(...b.rows.map(a=>a.row));if(min>1)for(let a of b.rows)a.row-=min-1}}for(let p of P){rm(p.hand,x);rm(p.deck,x);rm(p.discard,x)}}
  function place(x,e,i){remove(x);x.i=i;x.row=Math.max(0,...here(e,1-i).map(a=>a.row))+1;row(e).push(x)}
- function move(x,e,via){if(x&&fits(x,e)){recording?.moves.push({...publicUnit(x),from:loc(x),to:e,via});place(x,e,x.i);log(name(x)+' moves to '+era(e)+'.')}}
+ function move(x,e,via){
+   if(!x||!fits(x,e))return false
+   recording?.moves.push({...publicUnit(x),from:loc(x),to:e,via})
+   place(x,e,x.i)
+   log(name(x)+' moves to '+era(e)+'.')
+   return true
+ }
  function win(i,reason){
    if(mode==="r")g.cast=(i===side?g.ban:us(4,i)).filter(assassin).map(publicUnit)
    if(mode==="w")g.cast=E.filter(b=>b.hold===i).flatMap(b=>b.q.filter(field)).map(publicUnit)
@@ -500,6 +508,23 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }
  }
  const eligible=x=>x&&x.secured!==g.round&&(!['r10','p10'].includes(x.k)||g.cur===4);
+ function pursue(from,to){
+   const moves=[]
+   for(const x of row(from).filter(y=>y.k==='d2')){
+     if(!muted(x)&&move(x,to)&&paced)moves.push({...publicUnit(x),from,to})
+   }
+   if(!moves.length)return
+   const {id,i}=moves[0]
+   const film={kind:'story',source:'d2',sourceId:id,i,e:to,moves,cast:[],arrivals:[],losses:[],exchanges:[]}
+   // Erasing the final Commander during cleanup may already have staged
+   // a film on this step. Preserve that shot and follow it in the new Era.
+   if(!g.scene)g.scene=film
+   else{
+     let last=g.scene
+     while(last.after)last=last.after
+     last.after=film
+   }
+ }
  function* resolve(){
    g.phase='Resolve';let e=g.cur;
    for(let x;(x=E[e].q.find(eligible));)yield* secure(x,e);
@@ -528,7 +553,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        const bulls=E[e].flags[1-side]
        for(let n=0;n<bulls;n++)flip(e,side)
      }
-     for(let a of row(e).filter(x=>x.k==='d2'))move(a,next);
+     pursue(e,next)
      g.cur=next
    }
    g.init=1-g.init;g.round++

@@ -86,6 +86,10 @@ Each optional Attrition or Barrage choice creates a separate scene before the fl
 
 The archive has 31 directed matchups at printed Power. The rules allow equal or lower targets, including Armor attacking a weaker token. A weaker token cannot attack Armor at its full 2 Power. The game records Power after modifiers and plays the actual exchanges.
 
+## Relentless Pursuit
+
+Stalker plays only when its passive actually moves it at the end of an Era. The film belongs to the destination Queue, including after an empty Era is skipped. The caption uses the actual departure and arrival. Two simultaneous Stalkers share a crossing and the caption counts them. A cleanup film finishes first. A deployment, a blocked move or another card moving Stalker never triggers this sequence.
+
 ## Motion and sound
 
 A full-length action sheet holds 16 consecutive paintings. The game samples the media clock in [cels.js](cels.js) at five frames per second and draws only when the exposure changes. The review uses the same painters. Film times come from the media, so holding the last pose does not delay the next turn.

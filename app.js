@@ -1,10 +1,10 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=7'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=8'
 import {matchups,encounter} from './battle.js?v=5'
-import {theater,finale} from './cinema.js?v=12'
+import {theater,finale} from './cinema.js?v=13'
 import {mixer} from './sound.js?v=5'
 
 import {cards as C} from './cards.js?v=2';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=15';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=16';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -41,7 +41,7 @@ let msgTimer;
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#toast').classList.remove('on'),3300)}
 const prefs=storage('localStorage')
 let muted=prefs.get('rwMute')==='1'
-const cinema=theater({icon,muted:()=>muted,toggle:toggleSound,failed:()=>toast('Film unavailable. You can continue playing.')})
+const cinema=theater({icon,frameQueue,muted:()=>muted,toggle:toggleSound,failed:()=>toast('Film unavailable. You can continue playing.')})
 const mix=mixer(()=>muted||cinema.playing)
 const sound=(done=false)=>mix.play(done?'deal':'tap',done?.25:.38)
 function toggleSound(){
@@ -482,10 +482,6 @@ function refresh(v){
    cinema.playQueue({...v.scene,mode:v.mode},queue,()=>{
      if(timer)timer.style.animationPlayState=''
    })
-   if(cinema.inline){
-     frameQueue(queue)
-     requestAnimationFrame(()=>{if(queue.isConnected&&cinema.inline)frameQueue(queue)})
-   }
  }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){

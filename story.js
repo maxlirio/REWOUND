@@ -1,13 +1,13 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan,physical} from './action.js?v=8'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan,physical} from './action.js?v=9'
 import {battlePlan,paintBattle,troops} from './battle.js?v=5'
 import {rupture} from './rupture.js?v=2'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=1'
 import {paintStasis} from './stasis.js?v=1'
-import {reactionCells} from './action.js?v=8'
+import {reactionCells} from './action.js?v=9'
 import {cards} from './cards.js?v=2'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=15'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=16'
 const root='films/story/'
 const score={
  x1:'rift',x2:'rift',x3:'rift',x4:'rift',
@@ -15,7 +15,7 @@ const score={
  p1:'pray',p2:'hammer',p3:'leaf',p4:'council',p5:'cavalry',p6:'press',p7:'council',p8:'cavalry',p9:'cavalry',p10:'seal',luther:'leaf',pope:'seal',
  r1:'army',r2:'tribute',r3:'tribute',r4:'warning',r5:'stamp',r6:'omen',r7:'march',r8:'warning',r9:'escape',r10:'senate',
  w1:'coast',w3:'tank',w5:'fly',w7:'cloth',w9:'coast',
- d1:'run',d2:'run',d3:'magic',d4:'freeze',d5:'magic',d6:'echo',d7:'run',d8:'rift',d9:'crash',d10:'magic',
+ d1:'run',d2:'pursuit',d3:'magic',d4:'freeze',d5:'magic',d6:'echo',d7:'run',d8:'rift',d9:'crash',d10:'magic',
  d11:'axe',d12:'rift',d13:'echo',d14:'rift',d15:'magic',d16:'crash',d17:'magic',d18:'echo',d19:'rift',d20:'axe'
 }
 export const battlefields=['w2','w4','w6','w8','w10']
@@ -38,7 +38,9 @@ export function storyPlan(scene){
    .filter(x=>x&&unit(x)&&!victims.some(y=>y.id!=null&&y.id===x.id)))
  if(scene.condemned)files.sentence=root+'sentence.webp'
  if(gain)files.writ=root+'writ-'+gain.k+'.webp'
- const staged=!scene.condemned&&(people.length||victims.length||['d4','d8','p4'].includes(k))
+ // Stalker's passage is already painted into every frame of its own sheet.
+ // Keep its move metadata for the table without staging a second figure.
+ const staged=k!=='d2'&&!scene.condemned&&(people.length||victims.length||['d4','d8','p4'].includes(k))
  let set
  if(staged){
    set=loadSet(files,scene,[...people,...victims])
@@ -121,6 +123,7 @@ export function preview(source,target=examples[source]){
  const arrival=(k,id=52,era=e)=>base.arrivals.push({k,id,i:0,e:era})
  const shift=(from,to,via=source)=>base.moves.push({...who,from,to,via})
  switch(source){
+   case 'd2':base.moves.push({k:source,id:base.sourceId,i:base.i,from:e-1,to:e});break
    case 'r10':return {...base,assassinated:true,cast:[{...who,i:0},{k:target==='r5'?'r4':'r5',id:52,i:0}]}
    case 'f2':arrival('revolutionary');arrival('revolutionary',53);break
    case 'w1':
