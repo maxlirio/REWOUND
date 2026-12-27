@@ -242,7 +242,7 @@ test('Pacing preserves decisions and outcomes across scenarios, including Rewind
      }
      assert.deepEqual(slow.prompt,fast.prompt)
      const comparable=g=>{
-       const {serial,effects,resolution,...rest}=g.view(0)
+       const {serial,effects,resolution,scene,...rest}=g.view(0)
        return rest
      }
      assert.deepEqual(comparable(slow),comparable(fast))
@@ -432,4 +432,47 @@ test('Time Lance automatically queues opposing Infantry just above the Battlefie
     assert.equal(s.E[1].q.at(-1).k,'w4')
     assert.ok(!s.E[1].rows.some(x=>x.id===id))
   }
+})
+
+test('Both clients get the same one-step Reign of Terror cast and public totals',()=>{
+ for(const [seed,expected] of [[5,['f6']],[80,['f6','f7']]]){
+   const g=game('f',players,0,0,seed,{paced:true})
+   let rng=seed,seen=false
+   for(let n=0;n<400&&g.prompt;n++){
+     const v=g.view(0)
+     if(v.scene){
+       assert.deepEqual(v.scene,g.view(1).scene)
+       assert.deepEqual(v.stats,g.view(1).stats)
+       assert.equal(v.scene.tie,seed===80)
+       assert.deepEqual(v.scene.cast.map(x=>x.k),expected)
+       for(const x of v.scene.cast){
+         assert.deepEqual(Object.keys(x).sort(),['i','id','k'])
+         assert.ok(!v.E.some(b=>b.rows.some(y=>y.id===x.id)))
+       }
+       assert.ok(v.stats.every(s=>s.play>0&&s.secure>0&&s.rewind>0))
+       assert.ok(g.advance(v.serial))
+       assert.equal(g.view(0).scene,undefined)
+       seen=true;break
+     }
+     if(g.prompt.kind==='queue')g.advance(v.serial)
+     else{
+       rng=(Math.imul(1664525,rng)+1013904223)>>>0
+       g.choose(g.prompt.i,rng%g.prompt.opts.length)
+     }
+   }
+   assert.ok(seen)
+ }
+})
+test('Finales select the winning commander or faction and skip concessions',async()=>{
+ const {finale}=await import('../cinema.js')
+ for(const mode of Object.keys(scenarios))for(const win of [0,1]){
+   for(let n=1;n<=6;n++){
+     const v={mode,win,side:1,P:[{chief:{k:'c'+n}},{chief:{k:'c'+(7-n)}}]}
+     const key=finale(v)
+     assert.equal(key,mode==='f'?v.P[win].chief.k:mode+(win?'A':'B'))
+     assert.ok(existsSync('films/'+key+'.mp4'))
+     assert.equal(finale({...v,conceded:true}),null)
+     assert.equal(finale({...v,win:2}),null)
+   }
+ }
 })

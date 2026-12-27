@@ -18,6 +18,7 @@ jobs:
       - run: |
           python3 -m http.server 4371 --bind 127.0.0.1 >/dev/null 2>&1 &
           node tests/controls.js
+          node tests/cinema.js
           node tests/smoke.js
       - uses: actions/upload-artifact@v4
         if: always()

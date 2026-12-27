@@ -187,6 +187,7 @@ try{
  await host.waitForSelector('dialog[open]');assert.equal((await state(host)).view.win,0)
  // Rematch with Idris as the remote, phone-sized player. Both seats must
  // observe the same payment, erased Commander and optional movement.
+ await host.waitForTimeout(1250);await shot(host,"epilogue");assert.match(await host.locator("dialog.epilogue").innerText(),/Has Rewritten History/i)
  await click(host,'again')
  await guest.waitForSelector('.chiefs')
  await click(guest,'chief:c2')

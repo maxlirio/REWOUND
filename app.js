@@ -1,7 +1,9 @@
-import {timeGate,shards} from './timefx.js'
+import {theater,finale} from './cinema.js'
+import {mixer} from './sound.js'
+import {timeGate,shards} from './timefx.js?v=2'
 import {drawGlass} from './glass.js'
 import {cards as C} from './cards.js';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=8';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=9';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -32,11 +34,19 @@ const title=(t,k)=>tag(k)+'<h2>'+t+'</h2>';
 let msgTimer;
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#toast').classList.remove('on'),3300)}
 const prefs=storage('localStorage')
-let audio,muted=prefs.get('rwMute')==='1';
-function sound(done=false){
- if(muted)return;
- try{audio??=new AudioContext();let o=audio.createOscillator(),a=audio.createGain(),t=audio.currentTime;
- o.type='sine';o.frequency.setValueAtTime(done?950:410,t);o.frequency.exponentialRampToValueAtTime(done?480:170,t+.065);a.gain.setValueAtTime(.045,t);a.gain.exponentialRampToValueAtTime(.0001,t+(done?.36:.11));o.connect(a).connect(audio.destination);o.start();o.stop(t+.4)}catch{}
+let muted=prefs.get('rwMute')==='1'
+const cinema=theater({muted:()=>muted,toggle:toggleSound,failed:()=>toast('Film unavailable. You can continue playing.')})
+const mix=mixer(()=>muted||cinema.playing)
+const sound=(done=false)=>mix.play(done?'deal':'tap',done?.25:.38)
+function toggleSound(){
+ muted=!muted
+ prefs.set('rwMute',String(+muted))
+ mix.update()
+ for(const b of document.querySelectorAll('[data-a="sound"]')){
+   b.innerHTML=icon(muted?'mute':'sound')
+   b.title=muted?'Enable sounds':'Mute sounds'
+   b.setAttribute('aria-label',b.title)
+ }
 }
 const coin=()=>crypto.getRandomValues(new Uint32Array(1))[0], rand=a=>a[coin()%a.length];
 let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0,init=0,chief='c1',picks=[...starter],names=['',''],sets=[null,null],mine=false,engine=null,view=null,filter='Deck',offer=null,botTimer,guestInfo=null,roundId=0;
@@ -45,7 +55,7 @@ const settings=()=>btn('sound',icon(muted?'mute':'sound'),'bare',tip(muted?'Enab
 const header=(extra='')=>'<header>'+btn('home','<img src="mark.svg" alt=""> Rewound','brand')+extra+'<div class="tools">'+btn('guide',icon('book')+'<span>How to play</span>','bare',tip('How to play'))+settings()+'</div></header>';
 function home(){
  screen='home';document.body.className='home';
- root.innerHTML='<div class="border"></div><div class="topbar">'+btn('guide',icon('book')+' How to play','bare')+btn('archive',icon('cards')+' Card archive','bare')+'<div class="tools">'+settings()+'</div></div>'+
+ root.innerHTML='<div class="border"></div><div class="topbar">'+btn('guide',icon('book')+' How to play','bare')+btn('archive',icon('cards')+' Card archive','bare')+btn('gallery',icon('eye')+' Cinema','bare films')+'<div class="tools">'+settings()+'</div></div>'+
  '<section class="hero"><div class="seal"><i></i><img alt="" src="mark.svg"><i></i></div><h1>Rewound</h1><div class="subtitle">History belongs to the victor.</div><div class="buttons">'+
  btn('create',icon('add')+'Create room','gold','id="create"')+btn('join',icon('door')+'Join room','outline','id="join"')+
  btn('practice',icon('bot')+'Practice against AI','bare practice','id="practice"')+
@@ -64,7 +74,7 @@ function scenarios(ai){
  Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,pic(img)+'<div>'+tag('0'+(i+1)+' &nbsp; / &nbsp; '+date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''))).join('')+
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
 }
-function resetLobby(){clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
+function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 function startRoom(k,i){
  resetLobby();me=i;code=k;side=coin()%2;init=coin()%2;
  if(!i){names[1]=practice?'The Archivist':'';roundId=coin()}
@@ -100,7 +110,7 @@ function receive(m){
  }else{
   if(m.type==='taken'){toast('That Commander was claimed. Choose another.');mine=false;setup()}
   if(m.type==='lobby'&&S[m.mode]){
-   if(roundId!==m.id){mine=false;dlg.close();view=null;chief='c2';offer=null}
+   if(roundId!==m.id){cinema.stop();mine=false;dlg.close();view=null;chief='c2';offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
    if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
@@ -164,7 +174,7 @@ function scheduleQueue(){
  const serial=view.serial,id=roundId
  queueTimer=setTimeout(()=>{
    if(id===roundId&&!paused)pace('next',serial)
- },delayFor(view.resolution))
+ },delayFor(view.resolution)+(view.scene?6300:0))
 }
 function pace(action,serial){
  if(!atStep()||view.serial!==serial)return
@@ -208,7 +218,7 @@ function publish(){
      let opts=engine.prompt.opts;
      const score=o=>o.score+Math.random()*1.8+(o.op==='play'&&['f7','f10','r4','r5','r7','r9','pope','luther'].includes(o.k)?6:0)+(o.op==='move'&&mode==='w'&&view.E[o.e].hold!==1?4:0);
      let best=opts.map((o,i)=>[score(o),i]).sort((a,b)=>b[0]-a[0])[0][1];act(1,best)
-   },740)
+   },view.scene?7200:740)
  }
 }
 // Animate public movement without delaying the game engine or exposing either deck.
@@ -313,10 +323,14 @@ function refresh(v){
  })
  view=v;
  if(changed){
+   cinema.stop()
    dropOrigin=null
    if(dlg.open)dlg.close()
    document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
-   if(v.prompt?.i===me)sound(true)
+   if(!v.scene&&v.win===null){
+     if(old&&v.effects.length)mix.effects(v.effects)
+     else if(!old||v.round!==old.round)sound(true)
+   }
  }
  if(screen!=='battle')window.scrollTo(0,0)
  screen='battle';document.body.className='battle';board(old?.cur!==v.cur||!!old?.resolution&&!v.resolution)
@@ -348,6 +362,10 @@ function refresh(v){
      }
    }
  }
+ if(changed&&motion()&&!document.hidden){
+   if(v.win!==null&&finale(v))cinema.play(finale(v),v.cast)
+   else if(v.scene?.kind==='terror')cinema.play('terror',v.scene.cast)
+ }
  // Passage still needs a target after payment, even with just one legal card.
  if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
    setTimeout(()=>{if(view?.serial===v.serial&&screen==='battle'&&!dlg.open)showOptions()},effects[0]?.kind==='secure'?1190:effects.length?520:0)
@@ -366,7 +384,7 @@ function finish(i,what){
  if(what==='decline'){offer=null;publish();return}
  if(!['resign','draw'].includes(what))return;
  clearTimeout(botTimer);
- const end={resolution:null,win:what==='draw'?2:1-i,reason:what==='draw'?'The duel ended in a draw.':names[i]+' conceded the duel.',prompt:null};
+ const end={conceded:true,scene:null,resolution:null,win:what==='draw'?2:1-i,reason:what==='draw'?'The duel ended in a draw.':names[i]+' conceded the duel.',prompt:null};
  const base=engine;engine={view:n=>({...base.view(n),...end})};publish()
 }
 function leave(){
@@ -569,12 +587,22 @@ function board(focusEra=false){
  }
  if(active&&!pick&&p.opts.some(o=>o.op==='move'))$('[data-piece="'+v.P[me].chief.id+'"]')?.classList.add('movable')
  if(pick)lightTargets(p)
- if(over)result()
+ if(over&&!cinema.playing)result()
 }
 
+function gallery(){
+ const cards=keys=>'<div class="reels">'+keys.map(k=>btn('film:'+k,pic(k==='terror'?'f8':k)+esc(C[k==='terror'?'f8':k].n))).join('')+'</div>'
+ dialog(title('Cinema','The archive')+tag(S.f[0])+cards(chiefs)+tag('Events and other endings')+cards(['terror','rA','rB','pA','pB','wA','wB']),'gallery')
+}
 function result(){
- const v=view;
- dialog(title(v.win===2?'Stalemate':v.win===me?'Victory':'Defeat','Round '+v.round+' · '+S[mode][0])+'<p>'+esc(v.reason)+'</p>'+(me?'<p>The host can start a rematch.</p>':btn('again','Play again','gold wide'))+btn('leave','Main menu','outline wide'))
+ const v=view,clip=finale(v)
+ const rows=[['play','Cards played'],['secure','Secured'],['action','Actions'],['rewind','Rewinds']]
+ const stats=v.stats?'<table><thead><tr><th>'+label(0)+'</th><th>Round '+v.round+'</th><th>'+label(1)+'</th></tr></thead><tbody>'+
+   rows.map(([k,t])=>'<tr><td>'+v.stats[0][k]+'</td><th>'+t+'</th><td>'+v.stats[1][k]+'</td></tr>').join('')+'</tbody></table>':''
+ const heading=v.win===2?'Stalemate':label(v.win)+'<small>Has Rewritten History</small>'
+ dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+stats+
+   (me?'<p>The host can start a rematch.</p>':'')+'<div class="commands">'+
+   (me?'':btn('again','Play again','gold'))+(clip?btn('replay','Replay ending','outline'):'')+btn('leave','Main menu','outline')+'</div>','epilogue')
 }
 function menu(){
  if(view.win!==null)return result();
@@ -800,16 +828,19 @@ dlg.addEventListener('click',e=>{
 installControls(root,dlg,b=>{
  if(!b.dataset.a)return
  let [a,k,arg]=b.dataset.a.split(':')
- if(a!=='sound')requestAnimationFrame(()=>sound())
+ if(a!=='sound')mix.play(['ready','begin','again'].includes(a)?'press':'tap')
  switch(a){
  case 'home':if(screen==='battle')menu();else if(['setup','connecting'].includes(screen))dialog(title('Leave this room?','Return to menu')+btn('leave','Leave room','gold wide'));else leave();break;
  case 'leave':leave();break;
- case 'sound':muted=!muted;prefs.set('rwMute',String(+muted));b.innerHTML=icon(muted?'mute':'sound');b.title=muted?'Enable sounds':'Mute sounds';b.setAttribute('aria-label',b.title);sound();break;
+ case 'sound':toggleSound();sound();break;
  case 'full':fullscreen();break;
  case 'create':case 'practice':scenarios(a==='practice');break;
  case 'scenario':mode=k;document.querySelectorAll('.scenario').forEach(x=>x.classList.toggle('picked',x===b));break;
  case 'begin':rememberName(0);window.scrollTo(0,0);startRoom(practice?'':roomCode(),0);break;
  case 'join':joinForm();break;
+ case 'gallery':gallery();break;
+ case 'film':cinema.play(k,k==='terror'?[{k:'f3',i:0},{k:'revolutionary',i:1}]:[]);break;
+ case 'replay':cinema.play(finale(view),view.cast);break;
  case 'guide':guide();break;
  case 'objective':objective();break;
  case 'close':dlg.close();break;
@@ -848,7 +879,7 @@ window.addEventListener('beforeunload',e=>{if(!practice&&view&&view.win===null&&
 window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,view});
 let canvas=$('#dust'),ctx=canvas.getContext('2d'),clock=0;
 function particles(t){
- if(!['home','battle'].includes(screen)||document.hidden)return;
+ if(cinema.playing||!['home','battle'].includes(screen)||document.hidden)return;
  if(canvas.width!==innerWidth||canvas.height!==innerHeight){canvas.width=innerWidth;canvas.height=innerHeight}
  ctx.clearRect(0,0,innerWidth,innerHeight);
  if(screen==='battle'){drawGlass(ctx,innerWidth,innerHeight,t,view?.cur,!motion());return}

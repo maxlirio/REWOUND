@@ -1,0 +1,45 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+mkdirSync('shots',{recursive:true})
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const p=await browser.newPage({viewport:{width:1280,height:720}}),errors=[]
+ p.on('pageerror',err=>errors.push(err.message))
+ p.on('console',m=>{if(m.type()==='error')console.log(m.text())})
+ await p.goto(process.env.TARGET||'http://127.0.0.1:4371/')
+ const click=k=>p.locator('[data-a="'+k+'"]').click()
+ const shot=k=>p.screenshot({path:'shots/'+k+'.jpg'})
+ await click('gallery')
+ await p.waitForTimeout(500)
+ await shot('gallery')
+ const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
+ assert.equal(keys.length,13)
+ for(const key of keys){
+   await click(key)
+   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.08,null,{timeout:6000})
+   const seek=t=>p.evaluate(t=>new Promise(resolve=>{
+     const video=document.querySelector('video')
+     video.onseeked=()=>resolve()
+     video.currentTime=t
+   }),t)
+   if(key==='film:c5'){
+     await seek(7.55)
+     await p.waitForTimeout(250);await shot('noor')
+     await seek(10.31)
+     await p.waitForSelector('.blackout',{timeout:900})
+     await shot('blackout')
+     await p.waitForSelector('.theater',{state:'hidden',timeout:3500})
+     continue
+   }
+   if(key==='film:terror'){
+     await seek(1.35)
+     await p.waitForTimeout(920)
+     assert.equal(await p.locator('.entered .warrant').count(),2)
+     await shot('warrants')
+   }
+   await p.locator('.skip').click()
+ }
+ await click('close')
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

@@ -16,7 +16,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const P=players.map(({name,chief,picks},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:[1,2,3,4]}));
  const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
- const g={mode,side,P,E,init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:{},serial:0};
+ let warrants=null
+ const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:{},serial:0};
  const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
  const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
  const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))*(x.spy===g.round?-2:1)};
@@ -24,13 +25,18 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
  // Only public plays and revealed cards are sent to the other browser.
  function show(kind,x,i,e){
+   if(Object.hasOwn(g.stats[i],kind))g.stats[i][kind]++
    g.effects.push({kind,k:x.k,id:x.id,o:x.o,i,e})
  }
  function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
  function remove(x){for(let b of E){rm(b.q,x);rm(b.rows,x);if(b.rows.length){let min=Math.min(...b.rows.map(a=>a.row));if(min>1)for(let a of b.rows)a.row-=min-1}}for(let p of P){rm(p.hand,x);rm(p.deck,x);rm(p.discard,x)}}
  function place(x,e,i){remove(x);x.i=i;x.row=Math.max(0,...here(e,1-i).map(a=>a.row))+1;row(e).push(x)}
  function move(x,e){if(x&&fits(x,e)){place(x,e,x.i);log(name(x)+' moves to '+era(e)+'.')}}
- function win(i,reason){g.win=i;g.reason=reason;log(reason);throw finished}
+ function win(i,reason){
+   if(mode==="r")g.cast=(i===side?g.ban:us(4,i)).filter(assassin).map(publicUnit)
+   if(mode==="w")g.cast=E.filter(b=>b.hold===i).flatMap(b=>b.q.filter(field)).map(publicUnit)
+   if(mode==="p")g.cast=nums.filter(e=>E[e].flags[i]>E[e].flags[1-i]).map(e=>({k:i===side?"pam":"bull",i,e}))
+   g.win=i;g.reason=reason;log(reason);throw finished}
  const finished=Symbol();
  function purge(x){remove(x);if(token(x))g.reserve[x.k]++;else if(!cmd(x))g.ban.push(x);log(name(x)+(token(x)?' returned to the reserve.':' purged.'));if(mode==='r'&&g.ban.filter(assassin).length>=3)win(side,'Three Historical Assassins purged.')}
  function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
@@ -42,6 +48,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function flag(e,i){if(E[e]&&total(E.map(b=>total(b.flags)))<15)E[e].flags[i]++}
  function flip(e,i){if(E[e]?.flags[i]){E[e].flags[i]--;E[e].flags[1-i]++}}
+ const publicUnit=({id,k,i})=>({id,k,i})
  const okErase=(x,i)=>!(x.k==='r5'&&x.i!==i&&!muted(x));
  function* erase(x,i,force=false){
    if(!x||(!force&&!okErase(x,i)))return false;
@@ -52,7 +59,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      }
    }
    if(!muted(x)){if(x.k==='p1')draw(x.i,2);if(x.k==='luther'){flag(e,side);flag(e+1,side)}}
-   show('erase',x,x.i,e);log(name(x)+' erased in '+era(e)+'.');
+   warrants?.push(publicUnit(x));show('erase',x,x.i,e);log(name(x)+' erased in '+era(e)+'.');
    // Only the unit actually erased after any protection effects is purged.
    if(token(x))purge(x);
    else yield* dest(x,i);
@@ -125,7 +132,18 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'f4':yield* eraseOne(targets);if(e===4)purge(x);else put(x,e+1,true);break;
     case 'r9':case 'f5':if(e>0)yield* shift(i,k,foe,[e-1]);break;
     case 'f7':if(yield* eraseOne(own.filter(y=>y!==x),true))yield* eraseOne(targets);break;
-    case 'f8':if(tie){for(let z of units)if(loc(z)===e)yield* erase(z,i)}else{a=yield* take('Purge an opposing unit',foe.filter(y=>!cmd(y)&&y.k!=='f7'));if(a)purge(a)}purge(x);break;
+    case 'f8':
+      // Capture actual targets across nested protection choices, never the requested victim.
+      warrants=[]
+      if(tie){
+        for(let z of units)if(loc(z)===e)yield* erase(z,i)
+      }else{
+        a=yield* take('Purge an opposing unit',foe.filter(y=>!cmd(y)&&y.k!=='f7'))
+        if(a){warrants.push(publicUnit(a));purge(a)}
+      }
+      if(paced)g.scene={kind:'terror',i,e,tie,cast:warrants}
+      warrants=null
+      purge(x);break;
     case 'f9':yield* shift(i,k,us(e-1,i),[e],true);break;
     case 'f10':a=own.find(y=>y.k==='f7');if(a&&(yield* erase(a,i)))win(i,'Robespierre fell under your control.');put(x,4);break;
     case 'r4':a=yield* take('Recruit a Historical unit',P[i].discard.filter(y=>historic(y)&&unit(y)),true);if(a)yield* play(a,e,i);break;
@@ -385,7 +403,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    return structuredClone(data)
  }
  function step(index){
-   g.serial++;g.effects=[];prompt=it.next(index).value;return true
+   g.serial++;g.effects=[];delete g.scene;prompt=it.next(index).value;return true
  }
  return {view,
    choose(i,index){
