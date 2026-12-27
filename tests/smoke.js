@@ -217,7 +217,7 @@ try{
  const before=(await state(guest)).view
  assert.equal(before.prompt.i,1)
  await click(guest,'piece:'+idris)
- assert.match(await guest.locator('dialog').innerText(),/opposing unit after Era I/)
+ assert.match(await guest.locator('#dialog[open]').innerText(),/opposing unit after Era I/)
  await guest.locator('dialog .pickcard').first().click()
  await advanceBoth(before.serial)
  await guest.waitForSelector('dialog.decision[open] .pickcard',{timeout:3500})
