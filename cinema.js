@@ -1,5 +1,5 @@
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js'
-import {actionPlan,prepareArt,paintAction} from './action.js?v=3'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=2'
+import {actionPlan,prepareArt,paintAction} from './action.js?v=4'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -39,10 +39,12 @@ function impacts(cuts){
    context??=new AudioContext()
    context.resume().catch(()=>{})
    const bus=context.createGain()
-   bus.connect(context.destination)
+   const limit=context.createDynamicsCompressor()
+   limit.threshold.value=-9;limit.ratio.value=7;limit.attack.value=.003;limit.release.value=.14
+   bus.connect(limit).connect(context.destination)
    const cues=cuts.map(({sample,at,gain})=>{
      if(!samples.has(sample)){
-       samples.set(sample,fetch(sample).then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
+       samples.set(sample,fetch(sample+"?v=2").then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
      }
      return {at,gain,sample}
    })
@@ -61,7 +63,7 @@ function impacts(cuts){
          })
        }
      },
-     stop(){stopped=true;bus.disconnect()}
+     stop(){stopped=true;bus.disconnect();limit.disconnect()}
    }
  }catch{return null}
 }
@@ -157,7 +159,7 @@ export function theater({muted,toggle,failed}){
    if(plan){
      film.hidden=!escort
      volume.disabled=true
-     film.src=plan.audio
+     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v=2"
      Promise.all(Object.entries(plan.files).map(async([name,path])=>{
        images[name]=await loadPainting(path)
      })).then(()=>{
@@ -167,7 +169,7 @@ export function theater({muted,toggle,failed}){
        start()
      }).catch(fail)
    }else{
-     film.src='films/'+key+'.mp4?v='+(terror?'3':'4')
+     film.src='films/'+key+'.mp4?v=6'
      start()
    }
  }

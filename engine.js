@@ -84,7 +84,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    let e=loc(x),orig=x;if(e<0)return false;
    if(unit(x)&&!force)for(let a of row(e).filter(a=>a!==x&&!muted(a)&&(a.k==='f3'||a.i===x.i&&(a.k==='r1'||a.k==='p5'&&fits(x,e-1))))){
      if(yield* yes(a.i,'Protect '+name(x)+' with '+name(a)+'?',a.k==='p5'?'Move back':'Erase '+name(a),'Decline',a.k)){
-       if(a.k==='p5'){move(x,e-1);return false}x=a;break
+       if(recording)recording.protected=publicUnit(x);if(a.k==='p5'){move(x,e-1);return false}x=a;break
      }
    }
    if(!muted(x)){if(x.k==='p1')draw(x.i,2);if(x.k==='luther'){flag(e,side);flag(e+1,side)}}
@@ -191,14 +191,14 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'r6':yield* shift(i,k,units,nums.slice(0,e),true);break;
     case 'r7':yield* shift(i,k,all().filter(unit),[e]);break;
     case 'r8':a=yield* take('Silence a Historical Assassin',all().filter(assassin));if(a){a.silence=g.round+1;if(recording)recording.mark=publicUnit(a)};break;
-    case 'w1':yield* spawn('infantry',e,i);a=yield* take('Return a token to hand',army(us(e,i)),true);if(a)yield* dest(a,i,'hand');break;
+    case 'w1':yield* spawn('infantry',e,i);a=yield* take('Return a token to hand',army(us(e,i)),true);if(a){if(recording)recording.mark=publicUnit(a);yield* dest(a,i,'hand')}break;
     case 'w3':yield* spawn('armor',e,i);yield* shift(i,k,army(us(e-1,i)),[e],true);break;
     case 'w5':yield* spawn('fighter',e,i);if(e>0)yield* shift(i,k,army(foe),[e-1],true);break;
     case 'w7':yield* spawn('paratrooper',e,i);yield* spawn('engineer',e+1,i);break;
     case 'w9':yield* spawn('infantry',e,i);yield* spawn('artillery',e,i);yield* shift(i,k,army(all().filter(y=>y.i===i&&loc(y)<e)),[e],true);break;
     case 'engineer':yield* shift(i,k,army(adj(e).flatMap(n=>us(n,i))),[e],true);break;
     case 'p3':a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>({...opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'),flag:n+'-'+v}))).concat(opt('Skip',null)),k);if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}break;
-    case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets);if(a){t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
+    case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets);if(a){if(recording)recording.mark=publicUnit(a);t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
     case 'p7':{
       let count=v=>here(e,v).filter(y=>C[y.k].t==='Legacy').length+b.flags[v];if(count(i)>count(j))yield* spread(i,nums,k);else draw(i,1);break}
    }
@@ -317,7 +317,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* battle(x,e,i){
    let j=1-i,b=E[e],k=x.k;
    const deployed=()=>row(e).filter(unit).map(publicUnit)
-   if(recording){recording.kind='battle';recording.cast=deployed()}
+   if(recording){recording.kind='battle';recording.faction=i===side?'Axis':'Allies';recording.cast=deployed()}
    b.hold=i;if(E.filter(v=>v.hold===i).length>=4)win(i,'Four Battlefields under one banner.');
    switch(k){
     case 'w2':yield* spawn('fighter',2,i);break;
