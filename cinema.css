@@ -44,3 +44,5 @@ dialog.epilogue{width:48rem;text-align:center;background:radial-gradient(ellipse
  dialog.epilogue,dialog.gallery{padding:1.4rem 1rem}
 }
 .theater canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.fracture{position:fixed;z-index:80;pointer-events:none}
+.film-unit{display:flex;align-items:center;gap:.85rem;margin:.5rem 0 1rem;color:#d7c497;font:1.1rem SerifTitle}
+.film-unit select{border:1px solid var(--line);border-radius:.3rem;font:1rem Sans;background:#11272d;color:#f8ead3;max-width:60%;padding:.45rem .65rem}

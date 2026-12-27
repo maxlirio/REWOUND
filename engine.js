@@ -239,7 +239,10 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'c3':yield* commanded(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))));break;
     case 'c4':if(yield* commanded(yield* select('Erase a friendly unit',own)))yield* commanded(yield* select('Erase an opponent as well?',foe,true));break;
     case 'c5':yield* commanded(yield* select('Erase a friendly card',all().filter(y=>y.i===i)));break;
-    case 'd11':a=yield* select('Remove a non-Historical card',E[e].q.filter(y=>!historic(y)));if(a)yield* dest(a,i);break;
+    case 'd11':a=yield* select('Remove a non-Historical card',E[e].q.filter(y=>!historic(y)));if(a){
+       if(recording)recording.losses.push({...publicUnit(a),kind:'erase'})
+       yield* dest(a,i)
+     }break;
     case 'd15':a=yield* select('Transfer a Historical unit · subtract twice its Power',own.filter(historic));
       if(a){
         place(a,e,j);a.spy=g.round;if(recording)recording.mark=publicUnit(a);
@@ -299,8 +302,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        if(op==='deploy'){show('deploy',cc,i,e);place(cc,e,i);log(name(cc)+' deploys in '+era(e)+'.')}
        if(op==='move'){show('move',cc,i,e);move(cc,e)}
        if(op==='action'){show('action',a,i,loc(a));yield* record(a,loc(a),i,action(a,i))}
-       if(op==='erase')yield* erase(yield* pick(i,'Erase a friendly unit',us(cur,i),null),i);
-       if(op==='rewind')yield* rewind(i)
+       if(op==='erase'){
+         const cast=[]
+         yield* erase(yield* pick(i,'Erase a friendly unit',us(cur,i),null),i,false,cast)
+         if(paced&&cast.length)g.scene={kind:'release',cast,i,e:cur}
+       }
+       if(op==='rewind'){
+         yield* rewind(i)
+         if(paced)g.scene={kind:'story',source:'x'+cur,cast:[],i,e:g.cur}
+       }
      }
    }
  }

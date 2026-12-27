@@ -11,7 +11,7 @@ export function battlePlan(scene){
  const {i,source,cast,exchanges}=scene
  const location=Number(source.slice(1))/2-1
  const terrain=location===4?'winter':'fronts'
- const files={card:'assets/'+source+'.webp'}
+ const files={}
  for(const name of [terrain,'column','support','battlefx'])files[name]=path+name+'.webp'
  const roster=new Map(cast.map(x=>[x.id,x]))
  for(const x of cast)if(!sprites[x.k])files[x.k]='assets/'+x.k+'.webp'
@@ -22,6 +22,7 @@ export function battlePlan(scene){
    const fire=start+duration*.18,contact=start+duration*.51,reply=start+duration*.75
    const cue=(at,sample,gain)=>cuts.push({at,sample:path+sample+'.mp3',gain:gain/Math.sqrt(Math.max(1,exchanges.length*.48))})
    cue(fire,['armor','artillery'].includes(a.k)?'gun':a.k==='fighter'?'strafe':'volley',.84)
+   if(mutual)cue(start+duration*.39,['armor','artillery'].includes(b.k)?'gun':b.k==='fighter'?'strafe':'volley',.56)
    cue(contact,'burst',.69)
    losses.set(b.id,contact)
    if(mutual){losses.set(a.id,reply);cue(reply,'burst',.57)}
@@ -65,7 +66,7 @@ function army(c,p,images,roster,t){
    const units=roster.filter(x=>x.i===seat),d=seat===0?1:-1
    const ground=units.filter(x=>x.k!=='fighter'),air=units.filter(x=>x.k==='fighter')
    for(let j=0;j<air.length;j++)for(let n=0;n<3;n++){
-     const phase=(t*.44+.18*j+.58)%1
+     const phase=(t*.44+.18*j+.32)%1
      const x=(phase-.47)*1230-n*132
      drawUnit(c,images,air[j],640+d*x,97+67*n+30*j,.82-n*.14,d,t,.94-n*.11)
    }
@@ -165,10 +166,7 @@ export function paintBattle(c,p,images,time){
  const unitTime=t>end?t-end:t
  const crop=beat?1.19:time>=end?1.09:1.03+t*.07
  cover(c,images[p.terrain],p.tile,crop,.45+.15*Math.sin(t),.59)
- if(time<.33){
-   c.save();c.globalAlpha=1-clamp((time-.18)/.15);cover(c,images.card,-1,1.08+t*.4,.5,.47);c.restore()
- }
- if(time>.19){
+ if(time>0){
    smoke(c,images.battlefx,t,.34)
    if(beat)exchange(c,p,images,beat,time)
    else army(c,p,images,time>=end?p.survivors:p.scene.cast,unitTime)

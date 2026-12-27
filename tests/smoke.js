@@ -153,7 +153,7 @@ try{
     }else if(r.stage==='result'){
       await click(guest,'pace:next')
     }
-    for(const page of peers)await page.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:7000})
+    for(const page of peers)await page.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:10800})
     continue
   }
   let p=a.view.prompt.i?guest:host, prompt=(await state(p)).view.prompt

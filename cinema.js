@@ -1,6 +1,6 @@
 import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js'
 import {actionPlan,prepareArt,paintAction} from './action.js?v=3'
-const actions=new Set(['assassin','bomb','lance','verdict','command'])
+const actions=new Set(['assassin','bomb','lance','verdict','command','release'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
  return new Promise((resolve,reject)=>{
@@ -114,6 +114,7 @@ export function theater({muted,toggle,failed}){
    volume.onclick=()=>{
      if(film.muted===muted())toggle()
      film.muted=muted()
+     trackFX?.tick(film.currentTime,film.muted)
      update()
      film.play().catch(fail)
    }
@@ -126,7 +127,7 @@ export function theater({muted,toggle,failed}){
    }
    // Drive overlays from decoded media time so slow connections cannot
    // leave a portrait or button on screen after the hard cut to black.
-   const terror=key==='terror',cut=chapter?3.28:action?3.58:terror?2.28:key.startsWith('c')?10.2:6.05
+   const terror=key==='terror',cut=chapter?3.28:action?3.58:terror?2.28:key.startsWith('c')?10.2:11.35
    function track(){
      if(!active())return
      const t=film.currentTime
@@ -166,7 +167,7 @@ export function theater({muted,toggle,failed}){
        start()
      }).catch(fail)
    }else{
-     film.src='films/'+key+'.mp4?v='+(terror?'3':'2')
+     film.src='films/'+key+'.mp4?v='+(terror?'3':'4')
      start()
    }
  }

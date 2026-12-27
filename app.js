@@ -1,4 +1,4 @@
-import {glass} from './action.js?v=2'
+import {glass} from './action.js?v=3'
 import {chapterKeys} from './story.js'
 import {theater,finale} from './cinema.js?v=5'
 import {mixer} from './sound.js?v=2'
@@ -634,17 +634,32 @@ const examples={
  verdict:['f8','Reign of Terror · Tie','f3','d9'],
  terror:['f8','Reign of Terror','f3']
 }
+function previewFilm(k){
+ if(chapterKeys.includes(k))return cinema.play('story',[],undefined,undefined,k)
+ const target=$('#preview-unit')?.value
+ let actors=(examples[k]||[]).slice(2)
+ if(target&&['assassin','lance','command','terror','bomb','verdict'].includes(k)){
+   if(k==='terror'&&(cmd({k:target})||target==='f7')){
+     toast('Commanders and Robespierre are exempt from this purge.')
+     return
+   }
+   actors=[target,...actors.slice(1).filter(x=>x!==target)]
+ }
+ cinema.play(['shot','wreck'].includes(k)?'assassin':k,actors.map(k=>({k})),undefined,undefined,k==='command'?'c2':undefined)
+}
 function gallery(){
  const cards=keys=>'<div class="reels">'+keys.map(k=>{
    const [art,label]=examples[k]||[k,C[k].n]
    return btn('film:'+k,pic(art)+esc(label))
  }).join('')+'</div>'
- const sections=[...Object.keys(S),'d'].map(s=>{
+ const sections=[...Object.keys(S),'d','x'].map(s=>{
    const group=chapterKeys.filter(k=>!['f8','d7','d10','d14'].includes(k)&&(k[0]===s||s==='p'&&['luther','pope'].includes(k)))
    group.sort((a,b)=>(Number(a.slice(1))||99)-(Number(b.slice(1))||99))
-   return tag(s==='d'?'Revisionists':S[s][0])+cards(group)
+   return tag(s==='d'?'Revisionists':s==='x'?'Rewinds':S[s][0])+cards(group)
  }).join('')
- dialog(title('Cinema','The archive')+tag('In play')+cards(Object.keys(examples))+sections+tag('French Revolution endings')+cards(chiefs)+tag('Other endings')+cards(['rA','rB','pA','pB','wA','wB']),'gallery')
+ const options=Object.keys(C).filter(k=>unit({k})).sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')
+ const choice='<label class="film-unit">Preview target <select id="preview-unit"><option value="">Original cast</option>'+options+'</select></label>'
+ dialog(title('Cinema','The archive')+choice+tag('In play')+cards(Object.keys(examples))+sections+tag('French Revolution endings')+cards(chiefs)+tag('Other endings')+cards(['rA','rB','pA','pB','wA','wB']),'gallery')
 }
 function result(){
  const v=view,clip=finale(v)
@@ -891,7 +906,7 @@ installControls(root,dlg,b=>{
  case 'begin':rememberName(0);window.scrollTo(0,0);startRoom(practice?'':roomCode(),0);break;
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
- case 'film':if(chapterKeys.includes(k))cinema.play('story',[],undefined,undefined,k);else cinema.play(['shot','wreck'].includes(k)?'assassin':k,(examples[k]||[]).slice(2).map(k=>({k})),undefined,undefined,k==='command'?'c2':undefined);break;
+ case 'film':previewFilm(k);break;
  case 'replay':dlg.close();cinema.play(finale(view),view.cast,result);break;
  case 'guide':guide();break;
  case 'objective':objective();break;

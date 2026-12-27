@@ -16,6 +16,15 @@ export const centers={
  d15:[.39,.42],d18:[.58,.46],d20:[.49,.43],luther:[.49,.33],pope:[.43,.34],
  p5:[.44,.29],p9:[.45,.26],p1:[.49,.33],p3:[.42,.33]
 }
+// One painting per unit, indexed in reading order on four-shot sheets.
+// The duplicate lower cells are alternates. Keep the first binding stable.
+const reactions=[
+ ['d1','d2','d5','d6'],['d7','d9','d11','d12'],['d13','d15','d18','d20'],
+ ['f3','f6','f9'],['r1','r4','r5','r7'],['r9','p1','p3','p5'],
+ ['p9','luther','pope','f7'],['c1','c2','c3','c4'],['c5','c6'],
+ ['infantry','engineer','paratrooper','revolutionary'],['armor','artillery','fighter']
+]
+export const reactionCells=Object.fromEntries(reactions.flatMap((row,n)=>row.map((k,j)=>[k,['react'+n,j]])))
 // Compress the cuts, never the list. A long cast gets a shorter shot per unit.
 function sequence(targets,begin){
  const span=(3.61-begin)/targets.length
@@ -34,12 +43,17 @@ export function actionPlan(key,cast,fromRight=false,source='c2'){
  const kinds=new Set(targets.map(x=>x.result))
  if(kinds.has('hit'))sheets.push('hit','fallen')
  if(kinds.has('wreck'))sheets.push('wreck')
- const sound=key==='bomb'?'detonation':key==='command'?'command':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
+ const sound=key==='release'?'command':key==='bomb'?'detonation':key==='command'?'command':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
  const files=Object.fromEntries(sheets.map(s=>[s,root+s+'.webp']))
  for(const {k} of key==='verdict'?[...cast,{k:'f8'}]:cast)files[k]='assets/'+k+'.webp'
 
+ for(const {k,result} of targets){
+   if(result==='hit'||result==='wreck')continue
+   const [sheet]=reactionCells[k]
+   files[sheet]='films/story/'+sheet+'.webp'
+ }
  if(key==='command')files.chief='assets/'+source+'.webp'
- const cuts=key==='bomb'?sequence(targets,1.205):key==='command'?sequence(targets,1.04):[]
+ const cuts=key==='bomb'?sequence(targets,1.205):['release','command'].includes(key)?sequence(targets,1.04):[]
  const mirrored=key==='assassin'&&fromRight
  return {key,source,targets,files,cuts,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
 }
@@ -136,6 +150,12 @@ export function prepareArt(plan,images,canvas){
      c.fillStyle=g;c.fillRect(0,0,720,720)
    }
    images[k+'-soft']=sheet
+   if(result==='glass'||result==='queue'){
+     const [name,index]=reactionCells[k]
+     const plate=canvas(832,468),pc=plate.getContext('2d')
+     cover(pc,images[name],index,1.03,.5,.38,0,0,832,468)
+     images[k+'-reaction']=plate
+   }
    if(!plan.cuts.length&&plan.targets.length>1&&['hit','wreck'].includes(result)){
      const vehicle=result==='wreck',index=(vehicle?vehicles:people).indexOf(k)
      for(const down of [false,true]){
@@ -219,6 +239,11 @@ function montage(c,plan,images,t){
        shock(c,dt)
      }
    }else{
+     if(plan.key==='release'){
+       cover(c,images[plan.targets[0].k],-1,1.28-t*.19,.49,.05)
+       c.save();c.translate(640,360);c.scale(240,240);rift(c,t*.6);c.restore()
+       return
+     }
      // The spell starts at the Commander's book, globe, fan, glyph, dial or lantern.
      const anchors={c1:[.51,.36],c2:[.24,.215],c3:[.715,.23],c4:[.77,.55],c5:[.70,.173],c6:[.34,.61]}
      const [u,v]=anchors[plan.source],z=1.04+.25*t*t
@@ -275,6 +300,18 @@ export function impact(c,images,target,t,x,y,w,h,solo){
    if(vehicle)glow(c,k==='fighter'?w*.17:0,0,w*.32,'#ff7520',.54*Math.exp(-dt*3)+.11+.045*Math.sin(41*dt))
    c.restore();return
  }
+ // Hold the recoil for two painted exposures, then fracture the original
+ // card art. A Lance carries the subject intact through the opening.
+ const recoil=images[k+'-reaction']
+ if(recoil&&dt>=0&&dt<(result==='glass'?.16:.24)){
+   const z=1+.68*dt
+   if(!solo){c.beginPath();c.rect(-w/2,-h/2,w,h);c.clip()}
+   cover(c,recoil,-1,z,.54,.32,-w/2,-h/2,w,h)
+   if(result==='queue'){
+     c.scale(h*.45,h*.45);rift(c,dt+.12)
+   }
+   c.restore();return
+ }
  const radius=Math.min(w/2,h*.52)*(1+.09*(Math.min(t,2.045)-1.57))
  c.scale(result==='hit'&&k==='engineer'?-radius:radius,radius)
  if(result==='queue'){
@@ -284,7 +321,7 @@ export function impact(c,images,target,t,x,y,w,h,solo){
    c.rotate(-s*s*.54);c.scale(z,z);c.globalAlpha*=clamp((1-s)*3)
    c.drawImage(images[k+'-soft'],-1,-1,2,2)
  }else if(dt<0)c.drawImage(images[k+'-soft'],-1,-1,2,2)
- else glass(c,images[k],dt,k)
+ else glass(c,images[k],Math.max(0,dt-.16)*1.24,k)
  c.restore()
 }
 export function paintAction(c,plan,images,t){

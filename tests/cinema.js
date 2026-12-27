@@ -14,7 +14,7 @@ try{
  await p.waitForTimeout(500)
  await shot('gallery')
  const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
- assert.equal(keys.length,78)
+ assert.equal(keys.length,82)
  assert.equal(new Set(keys).size,keys.length)
  for(const key of keys){
    await click(key)
@@ -53,6 +53,22 @@ try{
 
    await p.locator('.skip').click()
  }
+ assert.equal(await p.locator('#preview-unit option').count(),41)
+ await p.selectOption('#preview-unit','c5')
+ await click('film:lance')
+ await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.23)
+ const muted=await p.locator('video').evaluate(v=>v.muted)
+ await p.locator('.theater .volume').click()
+ assert.equal(await p.locator('video').evaluate(v=>v.muted),!muted)
+ await p.locator('.theater .volume').click()
+ await p.waitForFunction(()=>document.querySelector('video')?.currentTime>2.06)
+ await shot('noor-lance')
+ await p.locator('.skip').click()
+ await p.selectOption('#preview-unit','d6')
+ await click('film:terror')
+ await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.9)
+ await shot('informant-escort')
+ await p.locator('.skip').click()
  await click('close')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

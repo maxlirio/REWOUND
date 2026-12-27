@@ -564,7 +564,7 @@ test('Time Bomb cuts show every resolved target in order, even repeated tokens',
 test('Every chapter and alternative outcome has local art and a soundtrack',async()=>{
  const {storyPlan,preview,chapterKeys,escortPlan}=await import('../story.js')
  const {cmd}=await import('../engine.js')
- const expected=Object.keys(cards).filter(k=>/^(?:[fprwd]\d+|luther|pope)$/.test(k))
+ const expected=Object.keys(cards).filter(k=>/^(?:[fprwdx]\d+|luther|pope)$/.test(k))
  assert.deepEqual([...chapterKeys].sort(),expected.sort())
  function files(plan){
    for(const file of [plan.audio,...Object.values(plan.files),...plan.cuts.map(b=>b.sample)])assert.ok(existsSync(file.split('?')[0]),file)
@@ -613,4 +613,27 @@ test('Battle film uses the actual roster and exact attrition, cancellations, bar
    }
  }
  assert.deepEqual([...seen].sort(),['attrition','barrage','peace','victory'])
+})
+
+test('Each unit has a distinct painted reaction, and the Lance always leaves it intact',async()=>{
+ const {reactionCells,actionPlan}=await import('../action.js')
+ const {token,cmd}=await import('../engine.js')
+ const {escortPlan,storyPlan,preview}=await import('../story.js')
+ const units=Object.keys(cards).filter(k=>unit({k}))
+ assert.deepEqual(Object.keys(reactionCells).sort(),units.sort())
+ assert.equal(new Set(Object.values(reactionCells).map(String)).size,units.length)
+ const steps=new Set()
+ for(const k of units){
+   const u={k},[sheet,tile]=reactionCells[k]
+   assert.ok(tile>=0&&tile<=3)
+   const lance=actionPlan('lance',[u])
+   assert.equal(lance.targets[0].result,'queue')
+   assert.ok(existsSync(lance.files[sheet]),k)
+   if(cmd(u)||k==='f7'){assert.equal(escortPlan(u),null);continue}
+   const plan=escortPlan(u)
+   if(plan.key==='escort')steps.add(plan.files.steps+'/'+plan.tile)
+   else assert.ok(token(u)&&plan.targets[0].result==='wreck')
+ }
+ assert.equal(steps.size,30)
+ for(const k of ['r4','r5','r7','r9'])assert.ok(existsSync(storyPlan({...preview(k),condemned:true}).files.sentence))
 })

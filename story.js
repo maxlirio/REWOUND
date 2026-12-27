@@ -6,6 +6,7 @@ import {cards} from './cards.js'
 import {unit} from './engine.js?v=12'
 const root='films/story/',clamp=n=>Math.max(0,Math.min(1,n))
 const chapters={
+ x1:'clockwork0 rift',x2:'clockwork1 rift',x3:'clockwork2 rift',x4:'clockwork3 rift',
  f1:'oath0 oath', f2:'oath1 mob alps2',f3:'oath2 army',f4:'oath3 gate alps3',
  f5:'carriage0 coach',f6:'carriage1 paris',f7:'carriage2 denounce',f8:'carriage3 oath',
  f9:'alps0 march',f10:'alps1 upheaval',
@@ -34,7 +35,10 @@ export function storyPlan(scene){
    files[name]=(['shots','events'].includes(name)?'films/action/':root)+name+'.webp'
  }
  sheet(panel);sheet(last)
+ if(scene.condemned)sheet('sentence0')
+ if(k==='r10'&&scene.assassinated)for(const x of scene.cast)files[x.k]='assets/'+x.k+'.webp'
  if(scene.changes?.length)sheet('accord2')
+ if(k==='w3'||k==='w5'||k==='w9')sheet('column0')
  if(k==='f2'||k==='f4')sheet('support0')
  if(k==='w5'||k==='w3'||k==='w9')sheet('battlefx0')
  const person=scene.mark||scene.moves?.[0]||scene.arrivals?.[0]
@@ -46,15 +50,15 @@ export function storyPlan(scene){
    const span=1.76/victims.length,start=1.47+span*j
    return {target,start,at:start+span*.41,end:start+span,sample,gain}
  })||[]
- const audio=k==='r10'&&!scene.assassinated?'escape':sound
+ const audio=scene.condemned?'army':k==='r10'&&!scene.assassinated?'escape':sound
  return {key:'story',scene,panel,last,person,targets:reactions?.targets||[],files,cuts,audio:root+audio+'.mp3'}
 }
 export function preview(source){
  const base={kind:'story',source,i:0,cast:[],exchanges:[],arrivals:[],moves:[],losses:[]}
  if(battlefields.includes(source)){
    const teams=[
-     [['fighter','fighter','infantry'],['fighter','infantry']],
-     [['armor','infantry','infantry'],['infantry','armor']],
+     [['fighter','infantry','infantry'],['fighter','infantry']],
+     [['armor','infantry','infantry'],['armor','infantry']],
      [['armor','fighter','artillery','infantry'],['armor','infantry','paratrooper']],
      [['artillery','infantry','engineer'],['infantry','engineer']],
      [['armor','infantry','paratrooper'],['armor','infantry']]
@@ -65,6 +69,7 @@ export function preview(source){
  }
  if(source==='r10')return {...base,assassinated:true,cast:[{k:'r4'},{k:'r5'}]}
  if(source==='f4'||source==='f7'||source==='p4')base.losses.push({k:'d9',kind:'erase'})
+ if(['w3','w5','w9'].includes(source))base.arrivals=[{k:source==='w5'?'fighter':source==='w3'?'armor':'infantry'}]
  if(source==='f2')base.arrivals=[{k:'revolutionary'},{k:'revolutionary'}]
  if(['d4','d15','r8'].includes(source))base.mark={k:source==='r8'?'r4':'d9'}
  return base
@@ -87,18 +92,30 @@ function air(c,t,kind,wind){
 function paintChapter(c,p,m,t){
  const {scene,panel:shot,last,person}=p,k=scene.source,family=k[0],j=Number(k.slice(1))||1
  const u=Math.floor(t*12)/12
- const start=j%3===0?.81:.94
+ const start=k==='p2'||k==='luther'?.78:j%3===0?.81:.94
  const end=j%2===0?2.06:2.18
  const forward=j%2===0
  const focus=forward?.33:.66
  const ps=clamp((u-start)/(end-start))
- if(k==='r10'){
-   if(t<.57)cover(c,m.card,-1,1.1+.16*u,.51,.48)
+ if(scene.condemned&&t>.61){
+   panel(c,m,'sentence'+['r4','r5','r7','r9'].indexOf(k),1.06+.12*(u-.61),.51,.33)
+   veil(c,'#190905',clamp((t-2.49)*2))
+ }else if(k==='r10'){
+   if(t<.78&&scene.assassinated&&scene.cast.length){
+     const w=1280/scene.cast.length
+     scene.cast.forEach(({k},n)=>cover(c,m[k],-1,1.09+u*.17,.5,.04,w*n,0,w,720))
+   }else if(t<.57)cover(c,m.card,-1,1.1+.16*u,.51,.48)
    else if(t<1.43)panel(c,m,'ides1',1.025+.16*(u-.54),.58,.45)
    else if(!scene.assassinated)cover(c,m.card,-1,1.36-(u-1.42)*.18,.5,.34)
    else if(t<1.96)panel(c,m,'ides2',1.05+(u-1.42)*.54,.48,.26)
    else if(t<2.15)veil(c,'#050307',1)
    else panel(c,m,'ides3',1.24-(u-2.14)*.153,.6,.83)
+ }else if(family==='x'){
+   panel(c,m,'clockwork'+(j-1),1.36-.3*clamp(u*.38),.42,.53)
+   c.save();c.translate(640,360)
+   c.rotate(-t*t*1.53);c.scale(265,265);rift(c,1.18-clamp(t*.31));c.restore()
+   glow(c,640,360,800,'#6aceff',Math.exp(-Math.abs(t-2.07)*9))
+   if(t>2.07)cover(c,m.card,-1,1.53-.39*(u-2.08),.5,.4)
  }else if(k==='d2'&&t>.58){
    panel(c,m,'runner'+(Math.floor(t*8)%4),1.07+.1*ps,.5,.43)
  }else if(t<start){
@@ -134,6 +151,22 @@ function paintChapter(c,p,m,t){
    }
  }
  if(['w5','w3','w9'].includes(k)&&t>1.19){
+   const column=m.column,w=column.width/2,h=column.height/2
+   const travel=clamp((u-1.19)/1.9)
+   const kx=k==='w5'?'fighter':k==='w3'?'armor':'infantry'
+   if(scene.arrivals?.some(v=>v.k===kx)){
+     if(k==='w5'){
+       for(let j=0;j<3;j++){
+         const size=300-j*46
+         c.drawImage(column,2,h+2,w-4,h-4,travel*1920-335-j*190,215-213*travel+j*85,size,size*.5625)
+       }
+     }else{
+       const n=k==='w3'?1:0,size=n?695:362,number=n?1:3
+       for(let j=0;j<number;j++){
+         c.drawImage(column,w*n+2,2,w-4,h-4,travel*1300-520-j*162,720-size*.54+Math.sin(19*u+j)*6,size,size*.5625)
+       }
+     }
+   }
    const img=m.battlefx,a=clamp((u-1.19)/1.97)
    c.save();c.globalAlpha=.79*Math.sin(a*Math.PI)
    c.drawImage(img,0,img.height/2,img.width/2,img.height/2,500-700*a,196,1200,544);c.restore()
@@ -180,12 +213,12 @@ export function escortPlan({k}){
 export function paintEscort(c,p,m,t){
  if(p.key==='verdict')return paintAction(c,p,m,t)
  c.clearRect(0,0,c.canvas.width,c.canvas.height)
- if(t>=1.96)return
+ if(t>=1.65)return
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
  const u=Math.floor(t*14)/14
  if(t<.61)cover(c,m.person,-1,1.24-.24*u,.51,.32)
  else cover(c,m.steps,p.tile,1.04+(u-.6)*.19,.47,.38)
  air(c,u,'f',58)
- veil(c,'#080708',Math.max(1-t*11,(t-1.86)*7))
+ veil(c,'#080708',Math.max(1-t*11,(t-1.59)*6))
  c.restore()
 }
