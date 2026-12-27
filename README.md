@@ -43,6 +43,11 @@ The game uses the Legacies card art and rules. PeerJS and the Cinzel, Cormorant 
 
 ## Cinema
 
-Use **Cinema** on the title screen to watch scene previews and scenario endings. In a duel, the ending follows the winner’s Commander in Paris and the winning faction in other scenarios. The 82 previews include the 40 historical chapters, Rewinds, special actions and all 12 endings. In-play scenes run for 3–4 seconds and endings last 12 seconds. Assassin alternates firing sides. Time Bomb cuts from the explosion to each affected unit in order. Commander actions and cleanup use the same individual reactions. Assassin tracks a moving projectile to the hit point on each painting. Erasure breaks a portrait into large glass pieces, while purged tokens fall or are wrecked. Time Lance sends the target through a rift. Reign of Terror follows the chosen prisoner up the scaffold steps or a group erasure on a tie. The gallery uses example units. Pick a preview target to try a different cast. In battle, participating units, attrition and surviving artillery follow the match. See the [unit and scene checklist](CINEMATICS.md). Skip closes the film locally. Reduced motion turns autoplay off. **Replay ending** is available after an objective victory.
+Open **Cinema** from the title screen. Search for a card or choose a chapter. Select a target above the gallery to change the cast. Open **Cast & battlefield options** to select a Commander, a capture flag or a token matchup before a capture. **Flag only** is the default.
 
-For all new or revised artwork, use the previous paintings as references. Follow the [continuity notes](ART-DIRECTION.md) and check the [sound credits](audio/CREDITS.md).
+Each of the four scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Reduced motion turns off autoplay.
+
+- Assassin alternates directions. The projectile meets the painted target. Erased units fracture with the surrounding landscape. Purged tokens fall or are wrecked. Time Lance shows the fracture and the intact returning unit.
+- Time Bomb opens on the device in place and follows every affected unit in order. Reign of Terror follows the selected prisoner to the scaffold or shows the units erased on an Initiative tie.
+- Each chosen Attrition or Barrage exchange plays before the capture. The flag belongs to the winning Objective and flies over the battlefield you just took. Capturing without exchanges plays the flag alone.
+- Paris uses the winning Commander. The other endings follow the winning faction. See [the scene catalogue](CINEMATICS.md) and [audio credits](audio/CREDITS.md).

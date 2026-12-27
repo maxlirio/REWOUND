@@ -1,5 +1,5 @@
 # REWOUND sound
 
-The game mixes sounds locally from Kenney’s CC0 [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Casino Audio](https://kenney.nl/assets/casino-audio). Additional wind, low frequencies and reverberation were synthesized for the films. The French crowd layers and varies twelve synthetic French voice settings from eSpeak NG chanting “Liberté !”
+The local mix uses Kenney’s CC0 [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Casino Audio](https://kenney.nl/assets/casino-audio). Sound-generated effects include the crowd, paper, hammer, footsteps, fabric, wind, machinery, weapons and glass. The Paris soundtrack retains the original blade slide and impact, and layers a crowd over synthetic French voices from eSpeak NG chanting “Liberté !”
 
-The historical chapters layer the same CC0 recordings with locally synthesized wind, engine, crowd, projectile and debris sounds. Separate stereo cues follow the order and timing of battlefield exchanges and individual erasures. The end films use local stereo mixes.
+The stereo films, effects and interface sounds were mixed locally. Separate impact cues follow the actual order and number of affected units. The mirrored Assassin angle reverses the stereo channels. The screen goes black before the scaffold impact. The review uses one synchronized mix per comparison screen so identical effects never stack just because they appear in several panels.

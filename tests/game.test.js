@@ -703,3 +703,31 @@ test('Thirty distinct prisoners have costumes on both steps and scaffold. Footag
  }
  assert.equal(sheets.size,30)
 })
+
+test('The review covers every printed chapter, painted role, live pairing and winning faction',async()=>{
+ const {review,roster}=await import('../review.js')
+ const {matchups}=await import('../battle.js')
+ const {chiefs}=await import('../engine.js')
+ const pages=review(),all=pages.flatMap(page=>page.items.map(it=>it.plan))
+ const units=Object.keys(cards).filter(k=>unit({k})).sort()
+ assert.deepEqual([...roster].sort(),units)
+ const ids=pages.slice(0,40).map(p=>p.items[0].ids[0])
+ for(const s of Object.keys(scenarios))for(let i=1;i<=10;i++)assert.ok(pages.some(p=>p.items.length===1&&p.items[0].ids[0]===s+i))
+ assert.ok(ids.includes('f8'))
+ const casts=query=>[...new Set(all.filter(query).flatMap(p=>p.targets.map(t=>t.k)))].sort()
+ for(const k of chiefs)assert.deepEqual(casts(p=>p.key==='command'&&p.source===k),units,k)
+ for(const direction of [false,true])assert.deepEqual(casts(p=>p.key==='assassin'&&p.mirrored===direction),units)
+ for(const key of ['bomb','lance','release','verdict'])assert.deepEqual(casts(p=>p.key===key),units,key)
+ const battles=all.filter(p=>p.key==='battle')
+ assert.deepEqual(new Set(battles.flatMap(p=>p.beats.map(({a,b})=>a.k+'/'+b.k))),new Set(matchups.map(pair=>pair.join('/'))))
+ assert.equal(new Set(battles.filter(p=>!p.beats.length).map(p=>p.banner)).size,10)
+ assert.equal(new Set(all.filter(p=>p.key==='ending').map(p=>p.movie)).size,12)
+ assert.equal(new Set(all.filter(p=>p.key==='escort').map(p=>p.files.stock+'/'+p.tile)).size,30)
+ for(const {items}of pages){
+   assert.ok(items.length>=1&&items.length<=4)
+   assert.equal(new Set(items.map(t=>t.plan.audio)).size,1)
+   for(const {plan}of items){
+     for(const file of [plan.audio,...Object.values(plan.files),...plan.cuts.map(c=>c.sample)])assert.ok(existsSync(file.split('?')[0]),file)
+   }
+ }
+})
