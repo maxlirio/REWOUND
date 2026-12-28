@@ -1,10 +1,10 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=14'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=15'
 import {matchups,encounter} from './battle.js?v=6'
-import {theater,finale} from './cinema.js?v=21'
+import {theater,finale} from './cinema.js?v=22'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=18';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=19';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -30,8 +30,8 @@ const icons={
 };
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>';
-const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp">';
-const updatedFaces=new Set(['bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB'])
+const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+(k==='s5'?'?v=2':'')+'">';
+const updatedFaces=new Set(['bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB','s5'])
 const faceURL=(k,owner=me)=>'faces/'+k+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':'');
 const face=(k,owner=me)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner)+'" draggable="false">';
 const tag=t=>'<span class="tag">'+t+'</span>', disabled=v=>v?'disabled':'', tip=t=>'title="'+esc(t)+'" aria-label="'+esc(t)+'"';
@@ -660,7 +660,7 @@ function cardStacks(i){
  return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+stack('Discard',p.discard.length,top?face(top.k,top.o):'')
 }
 function historicalBack(){
- return '<img class="historical-back" alt="" draggable="false" src="faces/back-'+mode+'.webp">'
+ return '<img class="historical-back" alt="" draggable="false" src="faces/back-'+mode+'.webp'+(mode==='s'?'?v=2':'')+'">'
 }
 // Reconstruct groups from counts so the fan never exposes the actual hand order.
 function opposingBacks(limit=Infinity){
@@ -823,8 +823,7 @@ function previewFilm(k){
      if(k.startsWith('d')&&mode&&[scene.mark,...scene.moves,...scene.cast,...scene.losses].filter(Boolean).every(x=>inScenario(mode,x.k)))scene.mode=mode
      if(scene.mark)scene.mark=dress(scene.mark)
      if(scene.restored)scene.restored=dress(scene.restored)
-     for(const key of ['moves','cast','losses'])scene[key]=scene[key].map((a,i)=>k==='s3'&&i>0?a:dress(a))
-     if(k==='s3')scene.losses[1].i=1-scene.losses[0].i
+     for(const key of ['moves','cast','losses'])scene[key]=scene[key].map(dress)
    }
    return cinema.play(scene.kind,scene.cast,undefined,undefined,k,scene)
  }

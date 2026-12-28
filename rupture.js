@@ -1,4 +1,4 @@
-import {tile,article} from './cast.js?v=2'
+import {tile,article} from './cast.js?v=3'
 
 // Stalker, Fighter and Shard units have full paintings. The older 3 × 3 sheets
 // store the intact portrait in the first frame.

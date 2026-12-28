@@ -45,4 +45,4 @@ Whenever a unit is added, add its card painting and new unit-specific painted ac
 
 ## The Shard of Time Travel
 
-Keep the oil daubs broad. Frame Historical Rights Activists as an anonymous crowd on the steps, with banners and smoke carrying the movement. Keep the Funding coins blank, Donovan without spectacles, and Dr. Eames out of Breakthrough. The first two Kairos machines have twin coils and a central capsule. Kairos 3.0 connects to the same angular landscape shard used for Breakthrough.
+Keep the oil daubs broad. Frame Historical Rights Activists as an anonymous crowd on the steps, with small shoulder-to-shoulder figures and two red flags streaming left from visible poles as the crowd advances up and right. Keep the Funding coins blank, Donovan without spectacles, and Dr. Eames out of Breakthrough. The first two Kairos machines have twin coils and a central capsule. Keep the camera on one passenger at the door until it closes and glows. End the shot there. Kairos 3.0 connects to the same angular landscape shard used for Breakthrough.

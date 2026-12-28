@@ -36,7 +36,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const canQueue=x=>mode!=='s'||!legacy(x)
  const funding=(i,e)=>(e==null?all():row(e)).filter(x=>x.k==='funding'&&x.i===i)
  const purgedBy=i=>g.ban.filter(x=>x.o===i&&rev(x))
- const delayed=new Map()
+ const delayed=new Set()
  // Eames finishes his own play before the Event's reveal and decisions.
  let nextEvent=null
  // A public scene is assembled after the last nested choice, never from
@@ -79,6 +79,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function show(kind,x,i,e){
    if(Object.hasOwn(g.stats[i],kind))g.stats[i][kind]++
    if(recording&&['erase','purge'].includes(kind))recording.losses.push({...publicUnit(x),kind})
+   // The capsule closes on the whole experiment. Keep the public result
+   // without a separate impact between choices or during cleanup.
+   if(kind==='purge'&&(recording?.source==='s3'||g.phase==='Cleanup'&&delayed.has(x)))return
    g.effects.push({kind,k:x.k,id:x.id,o:x.o,i,e})
  }
  function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
@@ -441,7 +444,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
         y=>y===x?3:y.i===i?0:rev(y)&&!cmd(y)?9:6)
       t=yield* which(i,'Move '+name(a)+' to',travelTo(a,e),k)
       if((yield* payFunding(x,i,1))&&move(a,t,k)&&unit(a)){
-        delayed.set(a,i)
+        delayed.add(a)
         log(name(a)+' will be purged at round end if still in play.')
       }
       break
@@ -742,14 +745,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }
  }
  function finishTrips(){
-   for(const [target,i] of delayed){
-     const e=loc(target)
-     if(e<0)continue
-     const film=story('s6',e,i)
-     film.losses.push({...publicUnit(target),kind:'purge'})
-     purge(target)
-     appendScene(film)
-   }
+   // Kairos 2.0 plays once on activation. The later purge is rules-only.
+   for(const target of delayed)if(loc(target)>=0)purge(target)
    delayed.clear()
  }
  function* resolve(){

@@ -134,7 +134,7 @@ export function player(c,m,actor,index,x=640,height=688,flip=false,y=724){
  c.save()
  if(flip){c.translate(2*x,0);c.scale(-1,1)}
  if(k==='armor'||k==='artillery')shadow(c,x,y-height*.115,w*.37)
- if(k==='s5')shadow(c,x,y-height*.014,w*.33)
+ if(k==='s5')shadow(c,x,y-height*.08,w*.215)
  if(['d1','d2','d5','d6','d15','d18','d20','c3','c4','c6','paratrooper','s1','s7'].includes(k))shadow(c,x,y-height*(k==='paratrooper'?.12:.014),w*.23)
  tile(c,img,4,2,frame,x-centre[k][frame]*w/416,y-height,w,height)
  c.restore()

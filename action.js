@@ -1,12 +1,12 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {loadFlight,flyby} from './flight.js?v=3'
-import {paintOrder,prepareOrder} from './order.js?v=4'
+import {loadFlight,flyby} from './flight.js?v=4'
+import {paintOrder,prepareOrder} from './order.js?v=5'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
-import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=7'
-import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=2'
+import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=8'
+import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=3'
 import {impact,impactPath,impactContact} from './battle.js?v=6'
-import {cmd,token} from './engine.js?v=18'
+import {cmd,token} from './engine.js?v=19'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'

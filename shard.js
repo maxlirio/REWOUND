@@ -1,17 +1,17 @@
 import {drawCel,exposureAt,roll} from './cels.js?v=1'
-import {landscape,loadActors,loadSet,player} from './cast.js?v=2'
-import {actors,contact} from './action.js?v=15'
-import {unit} from './engine.js?v=18'
-import {phaseAway} from './rupture.js?v=7'
+import {landscape,loadActors,loadSet,player} from './cast.js?v=3'
+import {actors,contact} from './action.js?v=16'
+import {unit} from './engine.js?v=19'
+import {phaseAway} from './rupture.js?v=8'
 
 export const shardKeys=[...Array.from({length:10},(_,i)=>'s'+(i+1)),'funding']
 
 export function shardPlan(scene){
  const k=scene.source,files={main:roll(k)}
- // A trip and its round-end purge are independent scenes. The machine
- // and the Funding tokens can cross Eras but have no walking animation.
- const people=scene.restored?[scene.restored]:(scene.moves||[]).filter(unit)
- const targets=(scene.losses||[]).filter(unit).map(x=>({...x,result:'purge'}))
+ // The passenger and doors are painted into both Kairos sheets. Keep
+ // the game results in scene, but never cut away from the capsule.
+ const people=scene.restored?[scene.restored]:k==='s7'?(scene.moves||[]).filter(unit):[]
+ const targets=k==='s4'?(scene.losses||[]).filter(unit).map(x=>({...x,result:'purge'})):[]
  const cuts=targets.map((target,i)=>({target,start:1.4,at:1.8+i*.4,end:3,
    sample:'films/action/split'+i%3+'.mp3',gain:.55}))
  let set
@@ -73,9 +73,8 @@ export function paintShard(c,p,m,t){
    frame(j)
    emerge(c,m,who,j-8)
  }else if(cuts.length||who){
-   // Match the spark in Kairos 1.0 or the pulse in Kairos 2.0 to the
-   // reverse shot. The laboratory and its occupants stay registered.
-   if(j<7)return frame(Math.round(j*({s3:12,s4:8,s6:11,s7:11}[k])/6))
+   // Only Combustion and Eames have a laboratory reverse shot.
+   if(j<7)return frame(Math.round(j*(k==='s4'?8:11)/6))
    landscape(c,m,set)
    if(cuts.length){
      const pair=cuts.length>1

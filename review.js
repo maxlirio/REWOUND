@@ -81,27 +81,16 @@ export function review(){
  }
  // These use the same targets as the gallery. Keep distinct decisions,
  // including the second unit moved by a recruited or copied ability.
- for(const k of ['d4','d8','d11','d13','d15','f4','f5','f9','r4','r6','r7','r8','r9','p4','pope','s4','s6','s7','s8']){
+ for(const k of ['d4','d8','d11','d13','d15','f4','f5','f9','r4','r6','r7','r8','r9','p4','pope','s4','s7','s8']){
    const section=k[0]==='d'?'Revisionist choices':main[k[0]]+' · choices'
    for(const batch of k==='f4'?batches:[roster]){
      units(section,n(k),batch.filter(t=>canTarget(k,t)),t=>storyPlan(preview(k,t)))
    }
  }
- const future=roster.filter(k=>canTarget('s3',k))
  const section=main.s+' · choices'
- // Opposing unit first, then friendly. Revisionists can appear twice in
- // the same shot, in the two seats' respective colours.
- for(const own of future){
-   const opposing=future.filter(k=>k!==own||pool.includes(k))
-   units(section,n('s3')+'  /  '+n(own),opposing,k=>story('s3',{
-     losses:[k,own].map((k,j)=>({k,id:51+j,i:1-j,kind:'purge'}))
-   }))
- }
- units(section,n('s6')+' · round end',future,k=>story('s6',{moves:[],changes:[],losses:[{k,id:51,i:0,kind:'purge'}]}))
  const cost=amount=>[{k:'funding',amount,e:2,i:0}]
  const cases=[
    ['s4','Two Funding',{changes:cost(-2),losses:[]}],
-   ['s6','Move the machine',{moves:[{k:'s6',id:50,i:0,from:2,to:4,via:'s6'}]}],
    ['s7','Secure an Event',{moves:[],changes:cost(-3)}],
    ['s8','Empty shard',{restored:null}],
    ['funding','All 15 tokens',{moves:Array.from({length:15},(_,j)=>({k:'funding',id:51+j,i:0,from:2,to:3,via:'funding'}))}]

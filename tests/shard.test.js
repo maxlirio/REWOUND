@@ -81,7 +81,7 @@ test('Each Secure grants Funding, Donovan adds one, Project Rewind ignores itsel
 })
 
 test('Discounted Kairos 1.0 purges both targets, Breakthrough rescues its own unit and scores by owner',()=>{
-  const {scene,result,last}=match((v,p,find)=>{
+  const {scene,result,last,states}=match((v,p,find)=>{
     if(v.round===2&&p.i===0&&p.kind==='turn')return find(deploy)
     if(v.round===2&&p.source==='funding')return 'Move 1'
     if(v.round===3&&p.kind==='turn')return find(action('s3'))
@@ -91,6 +91,7 @@ test('Discounted Kairos 1.0 purges both targets, Breakthrough rescues its own un
   const burn=scene('s3').scene
   assert.deepEqual(burn.changes,[{k:'funding',i:0,e:1,amount:-1}])
   assert.deepEqual(burn.losses.map(x=>[x.k,x.i]),[['d12',1],['d11',0]])
+  assert.ok(!states.some(v=>v.effects.some(f=>f.kind==='purge'&&burn.losses.some(x=>x.id===f.id))))
   const saved=result('s8')
   assert.equal(saved.scene.restored.id,burn.losses[0].id)
   assert.ok(saved.P[1].discard.some(x=>x.id===saved.scene.restored.id))
@@ -151,8 +152,10 @@ for(const target of ['s5','s6'])test('Kairos 2.0 moves '+(target==='s5'?'a unit 
   assert.equal(coins(arrival,0,0),0)
   assert.ok(arrival.E[0].rows.some(x=>x.id===trip.id))
   if(target==='s5'){
-    const gone=states.find(v=>v.scene?.source==='s6'&&v.scene.losses.length)
-    assert.equal(gone.scene.losses[0].id,trip.id)
+    const gone=states.find(v=>v.ban.some(x=>x.id===trip.id))
+    assert.equal(gone.phase,'Cleanup')
+    assert.ok(!gone.effects.some(f=>f.id===trip.id))
+    assert.ok(!states.some(v=>v.scene?.source==='s6'&&v.scene.losses.length))
     assert.ok(last.ban.some(x=>x.id===trip.id))
   }else assert.ok(last.E[0].rows.some(x=>x.id===trip.id))
 })

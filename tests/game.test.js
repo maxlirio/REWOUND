@@ -1235,7 +1235,8 @@ test('Each historical chapter uses only distinct units that exist in its game',a
  choices('r8',['r4','r5','r7','r9'])
  choices('p4',germany)
  choices('pope',germany.filter(t=>t!=='pope'&&t!=='p9'))
- for(const k of ['s3','s6','s7'])choices(k,future)
+ choices('s7',future)
+ for(const k of ['s3','s6'])choices(k,[])
  for(const k of ['s4','s8'])choices(k,core.filter(t=>t[0]==='d'))
  for(const k of ['w1','w3','w5','w7','w9'])choices(k,war)
  choices('d15',roster.filter(k=>historic({k})))
@@ -1257,7 +1258,7 @@ test('Each historical chapter uses only distinct units that exist in its game',a
    const allowed={f:french,r:italy,p:germany,w:[...core,...war],s:future}[group]
    if(!allowed)continue
    for(const actor of [mark,saved,restored,...arrivals,...moves,...cast,...losses].filter(Boolean)){
-     if(['s6','s7','funding'].includes(source)&&actor.k===source&&moves.includes(actor))continue
+     if(['s7','funding'].includes(source)&&actor.k===source&&moves.includes(actor))continue
      assert.ok(allowed.includes(actor.k),source+' with '+actor.k)
      assert.notEqual(actor.k,source)
    }
@@ -1271,10 +1272,7 @@ test('Each historical chapter uses only distinct units that exist in its game',a
    const allowed=a!=='f7'&&b!=='f7'&&(a!==b||a[0]==='d'||a==='revolutionary')
    assert.equal(pairs.has(a+'/'+b),allowed,a+' / '+b)
  }
- const experiments=new Set(sceneList('s3').map(s=>s.losses.map(x=>x.k).join('/')))
- for(const a of future)for(const b of future){
-   assert.equal(experiments.has(a+'/'+b),a!==b||a[0]==='d',a+' / '+b)
- }
+ for(const k of ['s3','s6'])assert.deepEqual(sceneList(k),[preview(k)])
 })
 
 test('Echo records the copied card and its public targets for both seats',()=>{
@@ -1437,48 +1435,56 @@ test('Funding carries up to 15 public tokens in one film and payments retain bot
  assert.equal(queueCaption('Project Rewind',{...preview('s2'),changes:[]}), 'Project Rewind')
 })
 
-test('A Shard purge cuts away its actual cast, keeping two copies of a Revisionist distinct',async()=>{
+test('Kairos 1.0 and 2.0 stay on the capsule for all 16 paintings and hold its final glow',async()=>{
  const {storyPlan,preview,paintStory}=await import('../story.js')
- const scene=preview('s3','d2')
- scene.losses[1].k='d2'
- const p=storyPlan(scene)
- assert.deepEqual(p.targets.map(x=>[x.i,x.id,x.result]),[[1,51,'purge'],[0,52,'purge']])
+ const {queueCaption}=await import('../cinema.js')
+ const losses=[0,1].map(i=>({k:'d2',id:51+i,i,kind:'purge'}))
+ const trip=k=>({...preview('s6'),moves:[{k,id:50,i:1,from:2,to:0,via:'s6'}]})
+ assert.equal(queueCaption('Kairos 2.0',trip('s6')),'Kairos 2.0 · III → I')
+ for(const scene of [preview('s3'),preview('s6'),{...preview('s3'),losses},trip('s6'),trip('d2')]){
+   const p=storyPlan(scene)
+   assert.deepEqual(p.files,{main:'films/story/run-'+scene.source+'.webp'})
+   assert.equal(p.audio,'films/story/'+scene.source+'.mp3')
+   assert.deepEqual([p.cuts,p.people,p.targets],[[],[],[]])
+   for(let f=0;f<16;f++){
+     const layers=traceFrame(p,paintStory,f/5)
+     assert.equal(layers.length,1)
+     const [name,x,y,w,h]=layers[0]
+     assert.equal(name,'main')
+     assert.equal(Math.floor((x+w/2)/416),f%4)
+     assert.equal(Math.floor((y+h/2)/234),Math.floor(f/4))
+   }
+   assert.deepEqual(traceFrame(p,paintStory,3.26),traceFrame(p,paintStory,3))
+ }
+})
+
+test('Unscheduled Combustion still cuts away to the chosen sacrifice when a unit pays',async()=>{
+ const {storyPlan,preview,paintStory}=await import('../story.js')
+ const p=storyPlan(preview('s4','d2'))
+ assert.deepEqual(p.targets.map(x=>[x.i,x.id,x.result]),[[0,51,'purge']])
  assert.equal(p.files.stage,'films/cast/shard.webp')
- assert.equal(p.cuts.length,2)
- assert.ok(p.cuts[0].at<p.cuts[1].at)
+ assert.equal(p.cuts.length,1)
  const layers=f=>traceFrame(p,paintStory,f/5).map(x=>x[0])
  assert.deepEqual(layers(6),['main'])
- assert.deepEqual(layers(7),['stage','glass-d2','glass-d2'])
- assert.deepEqual(layers(13),['stage','glass-d2'])
+ assert.deepEqual(layers(7),['stage','glass-d2'])
  assert.deepEqual(layers(15),['stage'])
  const paid=storyPlan({...preview('s4'),losses:[],changes:[{k:'funding',amount:-2,e:1,i:0}]})
  assert.deepEqual(Object.keys(paid.files),['main'])
  assert.equal(paid.targets.length,0)
 })
 
-test('Eames and Kairos carry only the selected actor, with a separate round-end purge',async()=>{
+test('Eames still carries only the selected actor',async()=>{
  const {storyPlan,preview,paintStory}=await import('../story.js')
- const {queueCaption}=await import('../cinema.js')
  const {roster}=await import('../review.js')
  for(const k of roster.filter(t=>!historic({k:t})||['s1','s5','s7'].includes(t))){
-   for(const source of ['s6','s7']){
-     const scene=preview(source,k)
-     const p=storyPlan(scene)
-     assert.deepEqual(p.people,scene.moves)
-     assert.equal(p.targets.length,0)
-     assert.equal(p.files.stage,'films/cast/shard.webp')
-     assert.equal(p.files['act-'+k],'films/cast/act-'+k+'.webp')
-     assert.equal(traceFrame(p,paintStory,2.8).at(-1)[0],'act-'+k)
-   }
-   const delayed={...preview('s6'),moves:[],changes:[],losses:[{k,id:251,i:1,kind:'purge'}]}
-   const p=storyPlan(delayed)
-   assert.equal(queueCaption('Kairos 2.0',delayed),'Kairos 2.0 · Purge')
-   assert.equal(p.people.length,0)
-   assert.deepEqual(p.targets,[{...delayed.losses[0],result:'purge'}])
+   const scene=preview('s7',k)
+   const p=storyPlan(scene)
+   assert.deepEqual(p.people,scene.moves)
+   assert.equal(p.targets.length,0)
+   assert.equal(p.files.stage,'films/cast/shard.webp')
+   assert.equal(p.files['act-'+k],'films/cast/act-'+k+'.webp')
+   assert.equal(traceFrame(p,paintStory,2.8).at(-1)[0],'act-'+k)
  }
- const machine={...preview('s6'),moves:[{k:'s6',id:50,i:1,from:2,to:0,via:'s6'}]}
- assert.equal(queueCaption('Kairos 2.0',machine),'Kairos 2.0 · III → I')
- assert.deepEqual(Object.keys(storyPlan(machine).files),['main'])
 })
 
 test('Breakthrough opens empty and shows only the actual recovered Revisionist',async()=>{

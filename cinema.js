@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=6'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=14'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=15'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=15'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=16'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -9,13 +9,14 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   if(path.endsWith('/glass-d2.webp'))img.src=path+'?v=2'
+   if(/\/(run-s[356]|act-s5|glass-s5)\.webp$/.test(path))img.src=path+'?v=2'
+   else if(path.endsWith('/glass-d2.webp'))img.src=path+'?v=2'
    else if(path.endsWith('/run-d2.webp'))img.src=path+'?v=5'
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=3'
-import {eras} from './engine.js?v=18'
+import {eras} from './engine.js?v=19'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
@@ -33,7 +34,6 @@ export function queueCaption(label,scene){
    return label+count+' · '+eras[move.from]+' → '+eras[move.to]
  }
  if(scene.restored)return label+' · '+C[scene.restored.k].n
- if(k==='s6'&&scene.losses?.length)return label+' · Purge'
  const changes=scene.changes?.filter(x=>x.k==='funding')||[]
  const gain=changes.reduce((n,x)=>n+Math.max(0,x.amount),0)
  const spent=changes.reduce((n,x)=>n+Math.max(0,-x.amount),0)
@@ -325,7 +325,8 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
    if(plan){
      film.hidden=true
      volume.disabled=true
-     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v=5"
+     const audioVersion=source==='s3'||source==='s6'?6:5
+     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v="+audioVersion
      Promise.all(Object.entries(plan.files).map(async([name,path])=>{
        images[name]=await loadPainting(path)
      })).then(()=>{
@@ -335,7 +336,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
        start()
      }).catch(fail)
    }else{
-     film.src='films/'+key+'.mp4?v=8'
+     film.src='films/'+key+'.mp4?v='+(key==='sA'?9:8)
      start()
    }
  }

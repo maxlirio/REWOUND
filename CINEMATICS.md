@@ -99,9 +99,9 @@ Stalker plays only when its passive actually moves it at the end of an Era. The 
 
 ## The Shard of Time Travel
 
-The ten chapters use [shard.js](shard.js). Keep the protest in a distant view of the whole crowd. Kairos 1.0 cuts to the two actual units, Kairos 2.0 moves the selected unit or machine, and Kairos 3.0 uses the wired shard. Breakthrough opens in an empty hall. A recovered Revisionist steps through only when the effect succeeds.
+The ten chapters use [shard.js](shard.js). Keep the protest in a distant view of the whole crowd. Kairos 1.0 and 2.0 each show a single passenger at the capsule. The doors open, the passenger steps inside, and the doors shut. Hold the glow through the final frame. Both use the same shot for every target. Kairos 2.0 still purges its passenger at round end without replaying a film. Kairos 3.0 uses the wired shard. Breakthrough opens in an empty hall. A recovered Revisionist steps through only when the effect succeeds.
 
-The Funding reel uses blank gold coins. Its captions count gains, payments and transfers, including the route between Eras. The shared 12-second ending moves from an investor signing the ledger to the first crossing and sunrise above the institute.
+The Funding reel uses blank gold coins. Its captions count gains, payments and transfers, including the route between Eras. The shared 12-second ending moves from a page turning in the ledger to the first crossing and sunrise above the institute.
 
 ## Motion and sound
 
@@ -117,6 +117,6 @@ Check [the Commander gestures](order.js) in the Queue and at full size. Lin begi
 
 ## Review catalogue
 
-[review.js](review.js) builds 775 screens with 2,404 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, thirteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
+[review.js](review.js) builds 645 screens with 1,929 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, thirteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
 
 When adding a unit, follow the [art checklist](ART-DIRECTION.md), update the assignments and run the rules, rendering and two-browser tests. Refresh the review and index before publishing.

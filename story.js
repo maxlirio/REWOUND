@@ -1,15 +1,15 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=15'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=16'
 import {battlePlan,paintBattle,troops} from './battle.js?v=6'
-import {shardKeys,shardPlan,paintShard} from './shard.js?v=1'
-import {loadFlight,flight,flyby,sky} from './flight.js?v=3'
-import {phaseAway} from './rupture.js?v=7'
-import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=2'
-import {paintStasis} from './stasis.js?v=3'
-import {reactionCells} from './action.js?v=15'
+import {shardKeys,shardPlan,paintShard} from './shard.js?v=2'
+import {loadFlight,flight,flyby,sky} from './flight.js?v=4'
+import {phaseAway} from './rupture.js?v=8'
+import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=3'
+import {paintStasis} from './stasis.js?v=4'
+import {reactionCells} from './action.js?v=16'
 import {cards} from './cards.js?v=3'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=18'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=19'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
@@ -111,7 +111,7 @@ export function canTarget(source,k,chief){
    // An opposing Charles V silences Leo X in the same Era.
    case 'pope':return inScenario('p',k)&&k!=='pope'&&k!=='p9'
    case 'w1':case 'w3':case 'w5':case 'w7':case 'w9':return troops.includes(k)
-   case 's3':case 's6':case 's7':return inScenario('s',k)
+   case 's7':return inScenario('s',k)
    case 's4':case 's8':return pool.includes(k)
    default:return false
  }
@@ -120,27 +120,24 @@ const examples={d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18:'d13',
  f4:'d9',f5:'f6',f7:'f6',f9:'f3',f10:'f7',p4:'luther',pope:'luther',
  r4:'r1',r6:'r5',r7:'r1',r8:'r4',r9:'r1',r10:'r4',
  w1:'infantry',w3:'infantry',w5:'armor',w7:'paratrooper',w9:'fighter',
- s3:'d2',s4:'d9',s6:'d1',s7:'s1',s8:'d2'}
+ s4:'d9',s7:'s1',s8:'d2'}
 export function preview(source,target=examples[source]){
  target=target||examples[source]
  if(target&&!canTarget(source,target))return null
  const e=/^[frwps]\d+$/.test(source)?Math.floor((Number(source.slice(1))-1)/2):2
  const base={kind:'story',source,sourceId:50,i:0,e,cast:[],exchanges:[],arrivals:[],moves:[],losses:[]}
  if(battlefields.includes(source))return {...base,kind:'battle',faction:'Allies'}
- const who={k:target,id:target===source&&source==='s7'?50:51,i:['f9','f10','d15','d18','r4','r7','s4','s6','s7','s8','w1','w3','w7','w9'].includes(source)?0:1}
+ const who={k:target,id:target===source&&source==='s7'?50:51,i:['f9','f10','d15','d18','r4','r7','s4','s7','s8','w1','w3','w7','w9'].includes(source)?0:1}
  const arrival=(k,id=52,era=e)=>base.arrivals.push({k,id,i:0,e:era})
  const shift=(from,to,via=source)=>base.moves.push({...who,from,to,via})
  const funds=(amount,i=0)=>base.changes=[{k:'funding',amount,i,e}]
  switch(source){
    case 's1':funds(2);break
    case 's2':funds(1);break
-   case 's3':
-     funds(-2)
-     base.losses.push({...who,kind:'purge'},{k:target==='d13'?'d1':'d13',id:52,i:0,kind:'purge'})
-     break
+   case 's3':funds(-2);break
    case 's4':base.losses.push({...who,kind:'purge'});break
    case 's5':funds(-3,1);break
-   case 's6':funds(-1);shift(e,e+1);break
+   case 's6':funds(-1);break
    case 's7':funds(-1);shift(e,e-1);break
    case 's8':base.restored=who;break
    case 's9':funds(-3);break
