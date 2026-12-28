@@ -176,6 +176,62 @@ try{
    await tap('menu')
    await tap('leave')
  }
+ // Secure the Theses in I, advance to II and leave our Commander in
+ // the Command Zone. Check the same Action from hand, board and Era view.
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await p.evaluate(()=>{crypto.getRandomValues=a=>a.fill(42);Math.random=()=>.1})
+ for(const key of ['practice','scenario:p','begin','ready','rewind:4','lockrewind','menu','speed:fast','close'])await tap(key)
+ await spend('play','d6')
+ await spend('play','d7')
+ await p.locator('.targetable[data-pick="0"]').tap()
+ await spend('play','d9')
+ await spend('discard')
+ await spend('discard')
+ await p.waitForFunction(()=>{
+   const v=JSON.parse(window.render_game_to_text()).view
+   return v.round===2&&v.prompt?.i===0&&v.prompt.kind==='turn'
+ },null,{timeout:24000})
+ const remote=(await state()).view
+ assert.equal(remote.cur,1)
+ assert.equal(remote.P[0].deployed,-1)
+ const action=remote.prompt.opts.findIndex(o=>o.op==='action'&&o.k==='p2')
+ assert.ok(action>=0)
+ const {actionId,hand}=remote.prompt.opts[action]
+ assert.deepEqual(remote.E[0].flags,[1,0])
+ assert.ok(!remote.prompt.opts.some(o=>o.op==='play'&&o.e===0))
+ const pick='[data-a="choose:'+action+'"]'
+ await tap('hand:'+hand)
+ assert.match(await p.locator('dialog '+pick).textContent(),/Theses · Era I/)
+ await tap('close')
+ const source=p.locator('[data-hand="'+hand+'"]')
+ const targetCard=p.locator('[data-piece="'+actionId+'"]')
+ await targetCard.locator('.abilitymark').waitFor()
+ await source.scrollIntoViewIfNeeded()
+ const from=await source.boundingBox(),to=await targetCard.boundingBox()
+ await p.mouse.move(from.x+from.width/2,from.y+from.height/2)
+ await p.mouse.down()
+ await p.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12})
+ assert.equal(await targetCard.getAttribute('data-drop'),String(action))
+ await p.mouse.up()
+ await p.locator('dialog.action-drop[open]').waitFor()
+ assert.equal(await p.locator('dialog .choice').count(),1)
+ assert.match(await p.locator('dialog '+pick).textContent(),/Discard to use/)
+ await tap('close')
+ assert.equal((await state()).view.serial,remote.serial)
+ await tap('era:0')
+ const line=p.locator('dialog.era-view [data-a="piece:'+actionId+'"]')
+ assert.match(await line.textContent(),/Activate/)
+ await line.tap()
+ assert.match(await p.locator('dialog h4').textContent(),/Era I · Discard/)
+ await shot('remote-action')
+ await p.locator('dialog '+pick).tap()
+ await p.locator('[data-flag="0-0"].targetable').tap()
+ const used=(await state()).view
+ assert.ok(used.P[0].discard.some(x=>x.id===hand))
+ assert.deepEqual(used.E[0].flags,[0,1])
+ assert.equal(used.scene.sourceId,actionId)
+ assert.equal(used.scene.e,0)
+ console.log('Activated the Theses in Era I while II was current and the Commander was undeployed')
  assert.deepEqual(errors,[])
  console.log('Touch, keyboard, lost clicks, duplicate prevention, blocked storage and drag interruption passed')
 } catch(e){

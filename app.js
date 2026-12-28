@@ -571,7 +571,8 @@ function detail(k,owner=me){
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
- ['Spend one card per turn','Drag a card to a highlighted Era, or tap it for actions. Choose highlighted cards on the table to resolve effects. Tap the glowing Informant to move your Commander, or Dictator for Life to erase it. Both are free before or after your play. You can also discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Pruner and Manipulator can act again on later turns in the same round. Pay one discard each time. Erased tokens must be purged and immediately return to the shared reserve. Up to three Revisionists per side per Era.'],
+ ['Spend one card per turn','Drag a card to a highlighted Era or tap it for options. You can normally play cards in the Current Era or your Commander’s Era. You can also discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Each side can have up to three Revisionists per Era. Erased tokens return to the shared reserve.'],
+ ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
  ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
  ['The Shard of Time Travel','Both players share 15 Funding. Secure a Historical card to gain one Funding in that Era. Each player may carry Funding forward at the end of an Era. You cannot discard units, play Rewind cards or put Legacies into Queues. Kairos 3.0 can still return the game to Era III. Tap the glowing Dr. Eames to spend one Funding to move a unit to an earlier Era.'],
@@ -593,15 +594,20 @@ function objective(){
  dialog(title(S[mode][0],'Objective · '+role(me))+'<p>'+S[mode][2]+'</p>'+(mode==='f'?preview('f10'):mode==='s'?shardBrief():preview(mode+n)+preview(mode+(n==='A'?'B':'A')))+(mode==='p'?'<h3>Token control</h3><p>Each side can earn one Objective token per Era. Flipping a token transfers control. When an Era ends, Pamphlets spread to the next Era first. Bulls then flip opposing tokens in the Era that just ended. Tied Eras count for neither side. The 15 tokens stay in their Eras during a Rewind.</p>':'')+(view?'<p>Purged · '+(view.ban.map(x=>esc(C[x.k].n)).join(', ')||'None')+'</p><p>'+Object.entries(mode==='s'?{}:view.reserve).map(([k,n])=>C[k].n+' × '+n).join(' · ')+'</p>':''),'large')
 }
 const color=i=>i===0?'blue':i===1?'red':'';
-function listCard(x,sub=''){
- return btn('detail:'+x.k+':'+(x.o??me),face(x.k,x.o)+'<span><b>'+esc(C[x.k].n)+'</b><small>'+esc(sub)+'</small></span>'+(unit(x)?'<strong>'+(x.power??C[x.k].p)+'</strong>':''),'linecard '+color(x.i??x.o))
+function listCard(x,sub='',action='detail:'+x.k+':'+(x.o??me)){
+ return btn(action,face(x.k,x.o)+'<span><b>'+esc(C[x.k].n)+'</b><small>'+esc(sub)+'</small></span>'+(unit(x)?'<strong>'+(x.power??C[x.k].p)+'</strong>':''),'linecard '+color(x.i??x.o))
 }
 function queueFace(x,j){
  return '<span class="position">'+(x.secured===view.round?'✓ ':'')+String(j+1).padStart(2,'0')+(j===0?' · Top':'')+'</span>'+face(x.k,x.o)
 }
 function inspectEra(n){
  const b=view.E[n];
- const line=i=>'<div><h4 class="'+color(i)+'">'+label(i)+' · '+b.power[i]+' Power</h4>'+b.rows.filter(x=>x.i===i).map(x=>listCard(x,'Row '+x.row+(x.acted===view.round?' · Action used':'')+(x.muted?' · Silenced':''))).join('')+(b.flags[i]?listCard({k:i===side?'pam':'bull',i},'× '+b.flags[i]):'')+'</div>';
+ const moves=legalMoves()
+ const piece=x=>{
+   const status=canActivate(moves,x.id)?' · ✦ Activate':x.muted?' · Silenced':x.acted===view.round?' · Action used':''
+   return listCard(x,'Row '+x.row+status,'piece:'+x.id)
+ }
+ const line=i=>'<div><h4 class="'+color(i)+'">'+label(i)+' · '+b.power[i]+' Power</h4>'+b.rows.filter(x=>x.i===i).map(piece).join('')+(b.flags[i]?listCard({k:i===side?'pam':'bull',i},'× '+b.flags[i]):'')+'</div>';
  const cards=b.q.map((x,index)=>{
    const desc=[x.o!=null?names[x.o]+'’s card':field(x)&&b.hold!=null?'Held by '+names[b.hold]:'Shared',fixed(x)?'Protected':'',x.secured===view.round?'Secured this round':''].filter(Boolean).join(' · ');
    return btn('zoom:'+n+':'+index,queueFace(x,index)+'<small>'+esc(desc)+'</small>','expanded',tip('Inspect '+C[x.k].n))
@@ -643,6 +649,7 @@ function pile(i){
  dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+(mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
 }
 const freeCard=o=>o.free&&['d6','r2','s7'].includes(o.k)
+const canActivate=(moves,id)=>moves.some(o=>o.op==='action'&&o.actionId===id)
 function timeline(b,n){
  const moves=legalMoves()
  function lane(i){
@@ -652,8 +659,8 @@ function timeline(b,n){
    const stack=coins.length>1&&!coins.some(x=>view.prompt?.opts?.some(o=>o.cardId===x.id))
    const pieces=row.filter(x=>!stack||x.k!=='funding'||x===coins[0]).map(x=>{
      const watch=moves.findIndex(o=>freeCard(o)&&o.actionId===x.id)
-     const canUse=moves.some(o=>o.op==='action'&&o.actionId===x.id)
-     const hint=watch>=0?' · '+moves[watch].label+(x.k==='s7'?'':' for free'):canUse?' · Activate':''
+     const canUse=canActivate(moves,x.id)
+     const hint=watch>=0?' · '+moves[watch].label+(x.k==='s7'?'':' for free'):canUse?' · Activate in '+era(n):''
      return btn(watch>=0?'choose:'+watch:'piece:'+x.id,face(x.k,x.o)+(stack&&x.k==='funding'?'<i class="coins">×'+coins.length+'</i>':'')+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),watch>=0?'piece watching':'piece',tip(C[x.k].n+(stack&&x.k==='funding'?' × '+coins.length:'')+' · '+label(i)+hint)+' data-piece="'+x.id+'" data-card="'+x.id+'"')
    }).join('')
    const flags=b.flags[i]?btn('detail:'+(i===side?'pam':'bull'),'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'"'):''
@@ -695,10 +702,10 @@ function showPiece(id){
      d11:'This Queue has no non-Historical cards to erase.',
      d15:'You need a friendly Historical unit in this Era to transfer.',
      p2:'There are no tokens in this Era to flip.',
-     s3:'Needs Funding and a unit on each side in this Era.',
+     s3:'You need more friendly Funding in this Era. Units are optional on both sides.',
      s5:'There is no opposing Funding in this Era.',
      s6:'You need friendly Funding in this Era.',
-     s9:'Use in Era IV or V with enough friendly Funding across the table.',
+     s9:'The Current Era must be IV or V. You can spend friendly Funding from any Era.',
      p6:'You need a friendly token here and a legal placement or flip in an adjacent Era.'
    }
    if((!passage(x.k)&&!blocked[x.k])||x.i!==me||view.prompt?.i!==me||view.prompt.kind!=='turn')return detail(x.k,x.o)
@@ -710,7 +717,7 @@ function showPiece(id){
  }
  const ability=opts.find(o=>o.op==='action'&&o.actionId===id)
  const scope=passage(x.k)?'<p>'+esc(ability.sub)+'.</p>':['d11','d15'].includes(x.k)?'<p>Repeatable this round. Each use costs one discard.</p>':''
- dialog(preview(x.k,x.o)+scope+'<h4>Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
+ dialog(preview(x.k,x.o)+scope+'<h4>'+era(ability.e)+' · Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
 }
 function dropShelf(){
  const p=view.P[me],r=view.cur
@@ -723,7 +730,8 @@ function dropShelf(){
 }
 
 function choice(o,index,withFace=true){
- return btn('choose:'+index,(withFace&&o.k?face(o.k,o.owner??me):'')+'<span>'+esc(o.label)+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</span>'+icon('arrow'),'choice '+(o.op==='play'?'positive':''))
+ const label=o.op==='action'?o.label+' · '+era(o.e):o.label
+ return btn('choose:'+index,(withFace&&o.k?face(o.k,o.owner??me):'')+'<span>'+esc(label)+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</span>'+icon('arrow'),'choice '+(o.op==='play'?'positive':''))
 }
 function handDetail(id){
  let h=view.P[me].hand.find(x=>x.id===id);if(!h)return;
@@ -743,7 +751,13 @@ function board(focusEra=false){
  const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&!freeCard(o)?choice(o,i,false):'').join(''):''
  const r=v.resolution,stepping=atStep()
  const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
- const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):eames?'Tap Dr. Eames to spend 1 Funding and move a unit back.':recall?(p.opts.some(o=>o.free&&o.k==='d6')?'Tap Informant to move or Dictator for Life to erase it for free.':'Tap Dictator for Life to erase it for free.'):watch?'Tap the glowing Informant to move your Commander for free.':active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag to an Era or tap a card.':''
+ const remote=legalMoves().find(o=>o.op==='action'&&o.e!==current&&o.e!==v.P[me].deployed)
+ const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):
+   eames?'Tap Dr. Eames to spend 1 Funding and move a unit back.':
+   recall?(p.opts.some(o=>o.free&&o.k==='d6')?'Tap Informant to move or Dictator for Life to erase it for free.':'Tap Dictator for Life to erase it for free.'):
+   watch?'Tap the glowing Informant to move your Commander for free.':
+   remote?'Tap a ✦ card in any Era to use its Action.':
+   active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag to an Era or tap a card.':''
  const shell=document.createElement('template')
  shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
@@ -997,7 +1011,7 @@ function beginDrag(event){
  const id=Number(hand.dataset.hand??hand.dataset.piece??view.P[me].chief.id)
  const cost=hand.dataset.special||(hand.dataset.piece&&id===view.P[me].chief.id?'move':null)
  if(!cost&&!hand.dataset.hand)return
- const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>cost?o.op===cost:o.hand===id&&['play','discard','deploy','rewind'].includes(o.op))
+ const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>cost?o.op===cost:o.hand===id&&['play','discard','deploy','rewind','action'].includes(o.op))
  if(!moves.length)return
  drag={hand,id,moves,cost,serial:view.serial,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:$('.hand').scrollLeft,touch:event.pointerType==='touch'}
  // Leave ordinary taps to the browser. Capture only after a drag starts.
@@ -1031,10 +1045,12 @@ function liftCard(d){
  document.body.classList.add('holding')
  d.message=$('.eventbar h3');d.saved=d.message.textContent
  for(const o of d.moves){
-   const el=d.cost||o.op==='play'?$('.era[data-era="'+o.e+'"]'):o.op==='discard'?$('.stocks .discard'):$('[data-special="'+o.op+'"]')
+   const el=o.op==='action'?$('[data-piece="'+o.actionId+'"]'):
+     d.cost||o.op==='play'?$('.era[data-era="'+o.e+'"]'):
+     o.op==='discard'?$('.stocks .discard'):$('[data-special="'+o.op+'"]')
    if(!el)continue
    el.classList.add('legal');el.dataset.drop=o.index
-   el.dataset.note=d.cost?'Drop here':o.op==='play'?'Play here':o.op==='deploy'?'Deploy':o.op==='rewind'?'Rewind':'Discard'
+   el.dataset.note=d.cost?'Drop here':o.op==='action'?'Activate':o.op==='play'?'Play here':o.op==='deploy'?'Deploy':o.op==='rewind'?'Rewind':'Discard'
  }
  d.w=d.ghost.offsetWidth
  d.raf=requestAnimationFrame(scrollWhileDragging)
@@ -1058,7 +1074,7 @@ function aim(d){
    d.target?.classList.remove('under');el?.classList.add('under');d.target=el
  }
  const move=el&&d.moves.find(o=>o.index===Number(el.dataset.drop))
- const label=move?move.label:'Drop on a highlighted space'
+ const label=move?.op==='action'?'Discard to use '+C[move.k].n:move?move.label:'Drop on a highlighted space'
  if(label!==d.message.textContent)d.message.textContent=label
 }
 function dragMove(event){
@@ -1095,6 +1111,15 @@ function release(event){
  if(ok&&d.cost){
    suspendDrag(false)
    return payment(d.moves,move)
+ }
+ // An Action can sit inside a legal Play destination. Never turn a
+ // drop on that card into an accidental discard or a different play.
+ if(ok&&move.op==='action'){
+   suspendDrag(false)
+   const h=view.P[me].hand.find(x=>x.id===move.hand)
+   const play=d.moves.find(o=>o.op==='play'&&o.e===move.e)
+   const activate={...move,label:'Discard to use '+C[move.k].n}
+   return dialog(title(esc(C[h.k].n),'Choose how to use this card')+choice(activate,move.index)+(play?choice(play,play.index):''),'action-drop')
  }
  if(ok)dropOrigin={id:d.id,x:d.cx,y:d.cy,serial:d.serial}
  suspendDrag(!ok)

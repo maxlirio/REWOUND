@@ -139,6 +139,35 @@ for(const [keep,label] of [[1,'only opposing units'],[0,'only friendly units'],[
   })
 }
 
+test('Kairos in Era II can act with the Commander in I and the Current Era in III',()=>{
+  // Keep a coin in both other Eras so an incorrect payment is visible.
+  const {states,scene}=match((v,p,find)=>{
+    if(v.round===1&&p.source==='funding')return 'Move 2'
+    if(v.round===2&&p.i===0&&p.kind==='turn')return find(deploy)
+    if(v.round===2&&p.title.startsWith('Spend Funding'))return o=>o.e===1
+    if(v.round===2&&p.source==='funding')return 'Move 1'
+    if(v.round!==3||p.i!==0)return
+    if(p.kind==='turn')return find(move(0))||find(action('s3'))
+    if(p.source==='s1')return 'Pay 2'
+    if(p.title==='Purge one opposing unit')return o=>o.k==='d12'
+    if(p.title==='Purge one friendly unit')return o=>o.k==='d11'
+  })
+  const before=states.find(v=>v.round===3&&v.P[0].deployed===0&&v.prompt?.i===0&&v.prompt.kind==='turn')
+  assert.equal(before.cur,2)
+  const machine=before.E[1].rows.find(x=>x.k==='s3')
+  const option=before.prompt.opts.find(action('s3'))
+  assert.ok(option)
+  assert.equal(option.actionId,machine.id)
+  assert.equal(option.e,1)
+  const after=scene('s3')
+  assert.equal(after.P[0].discard.at(-1).id,option.hand)
+  assert.deepEqual(before.E.map((_,e)=>coins(before,0,e)),[1,2,1,0,0])
+  assert.deepEqual(after.E.map((_,e)=>coins(after,0,e)),[1,0,1,0,0])
+  assert.equal(after.scene.e,1)
+  assert.deepEqual(after.scene.losses.map(x=>[x.k,x.i]),[['d12',1],['d11',0]])
+  assert.deepEqual(new Set(after.E[1].rows.filter(unit).map(x=>[x.k,x.i])),new Set([['d11',1],['d12',0]]))
+})
+
 test('Kairos 1.0 cannot spend Funding carried to another Era',()=>{
   const {states}=match((v,p,find)=>{
     if(v.round===2&&p.i===0&&p.kind==='turn')return find(deploy)

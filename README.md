@@ -23,7 +23,8 @@ Once someone Secures **Going Public** while Era V is current, the player with fe
 
 - Keep your one Rewind outside your deck. Both players may choose the same card. Discard a card in its starting Era to go back one Era, then purge the Rewind. You cannot swap it or get another until the next game.
 - Drop a hand card on your discard pile to discard it, or on your Commander or Rewind to pay for that action. You can also tap Deploy or Rewind to choose the discard directly, or drag a Commander or Rewind to a legal Era.
-- Select a highlighted unit, hand card, Queue card, token or Era to resolve an effect. **Choices** shows the alternatives together. Select a unit marked ✦ to use its Action.
+- Activate an Action on a friendly card in **any Era**, even while your Commander is in the Command Zone. Select a ✦ card on the board or in the expanded Era view, then choose a discard. You can also drag a discard onto the card and confirm. “This Era” refers to the card’s own Era. Its costs and target restrictions still apply.
+- Select a highlighted unit, hand card, Queue card, token or Era to resolve an effect. **Choices** shows the alternatives together.
 - Historical cards show their scenario backs in the opposing hand. Select the fan or hand count to see all backs, grouped by type. Card faces and hand order stay hidden.
 - Each face-up Queue is numbered from the top. Select an Era heading to see all its cards. On small screens, swipe across the hand and timeline, or hold a dragged card near the timeline edge to scroll.
 - With reduced motion enabled the clock and card animations are still. Opponents see committed moves. They never receive a preview of a hand card being dragged.

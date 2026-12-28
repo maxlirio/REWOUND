@@ -89,6 +89,9 @@
 .legal:after{content:attr(data-note);position:absolute;z-index:7;bottom:7%;left:50%;transform:translateX(-50%);padding:.4rem .65rem;background:#0d413e;color:#cafff4;border:1px solid #7eeadaad;border-radius:4px;font-size:.8rem;white-space:nowrap}
 .battle .legal.under{outline:3px solid #fff2ba;box-shadow:0 0 28px #efbd5073,inset 0 0 52px #efc95d65}
 .under.legal:after{background:#ffe39e;color:#162329}
+.battle .piece.legal:not(.under):after{display:none}
+.battle .piece.legal.under:after{bottom:105%;pointer-events:none}
+.battle .piece.legal.under{z-index:8}
 @keyframes glimmer{to{box-shadow:0 0 13px #7df2dbb3,inset 0 0 5px #72cbc15c;outline-color:#b3fff9}}
 @media(hover:hover){.units .piece:hover{transform:scale(1.55);z-index:6}}
 @media(max-width:1100px){
