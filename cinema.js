@@ -9,7 +9,7 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   img.src=path.endsWith("/run-d2.webp")?path+"?v=4":/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
+   img.src=path.endsWith("/run-d2.webp")?path+"?v=5":/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=2'
@@ -70,6 +70,82 @@ function impacts(cuts){
    }
  }catch{return null}
 }
+// Paint one continuous shot across two Queue windows. Keep the strip in
+// the gutter as well, so neither a hand nor a boot vanishes at the split.
+function pursuitWindows(queue,box,stage,jump,frameQueue){
+ const track=queue.closest('.timeline'),target=queue.closest('.era')
+ const columns=Array.from(track.querySelectorAll(':scope > .era'))
+ const from=columns[jump.from],origin=from?.querySelector('.queue')
+ if(!origin||jump.from>=jump.to||columns[jump.to]!==target)return
+ const skipped=columns.slice(jump.from+1,jump.to)
+ const source=document.createElement('div')
+ source.className='queue-pursuit-origin'
+ source.setAttribute('aria-hidden','true')
+ const caption=document.createElement('span')
+ caption.textContent=box.querySelector('.film-title').textContent
+ const left=surface(1,1),right=surface(1,1),seam=surface(1,1)
+ seam.className='pursuit-seam'
+ seam.setAttribute('aria-hidden','true')
+ source.append(left,caption)
+ origin.append(source)
+ box.classList.add('pursuit-arrival')
+ box.querySelector('video').after(right)
+ // Keep this absolutely positioned strip out of the indexed Era children.
+ track.append(seam)
+ track.classList.add('pursuing')
+ for(const col of skipped)col.classList.add('pursuit-skipped')
+ let slices=[],painted=false
+ function draw(){
+   if(!painted)return
+   for(const {ctx,x,w} of slices){
+     const {width,height}=ctx.canvas
+     ctx.drawImage(stage,x,0,w,720,0,0,width,height)
+   }
+ }
+ function layout(){
+   if(!source.isConnected||!box.isConnected)return
+   const base=track.getBoundingClientRect()
+   const l=source.getBoundingClientRect(),r=box.getBoundingClientRect()
+   const top=Math.max(l.top,r.top)+1,bottom=Math.min(l.bottom,r.bottom)-32
+   const mid=(l.right+r.left)/2,gap=r.left-l.right+2
+   // Preserve the painted aspect ratio and the complete stride even on a
+   // short landscape screen. Both windows share a common horizon.
+   const height=Math.min(bottom-top,Math.min(mid-l.left-1,r.right-mid-1)*9/8)
+   if(height<1||gap<=0)return
+   const scale=height/720,width=640*scale-gap/2,y=top+(bottom-top-height)/2
+   const edge=width/scale
+   if(edge<=0)return
+   function strip(canvas,start,end,pixels,offset,anchor){
+     const ratio=Math.min(2,window.devicePixelRatio||1)
+     canvas.width=Math.max(1,Math.round(pixels*ratio))
+     canvas.height=Math.max(1,Math.round(height*ratio))
+     Object.assign(canvas.style,{width:pixels+'px',height:height+'px',top:offset+'px',...anchor})
+     return {ctx:canvas.getContext('2d'),x:start,w:end-start}
+   }
+   slices=[
+     strip(left,0,edge,width,y-l.top-1,{right:'0px'}),
+     strip(seam,edge,1280-edge,gap,y-base.top+track.scrollTop,{left:l.right-1-base.left+track.scrollLeft+'px'}),
+     strip(right,1280-edge,1280,width,y-r.top-1,{left:'0px'})
+   ]
+   track.scrollTo({left:track.scrollLeft+mid-base.left-track.clientWidth/2,behavior:'instant'})
+   frameQueue?.(queue)
+   draw()
+ }
+ const observer=new ResizeObserver(layout)
+ observer.observe(track);observer.observe(source);observer.observe(box)
+ layout()
+ return {
+   paint(){painted=true;draw()},
+   close(){
+     observer.disconnect()
+     source.remove();seam.remove()
+     track.classList.remove('pursuing')
+     for(const col of skipped)col.classList.remove('pursuit-skipped')
+     if(queue.isConnected)frameQueue?.(queue)
+   }
+ }
+}
+
 export function theater({muted,toggle,failed,icon,frameQueue}){
  // Only the archive and finales take focus. The table has a separate,
  // non-modal screen so its other cards and controls remain usable.
@@ -77,7 +153,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
  theater.className='theater'
  theater.setAttribute('aria-label','Cinematic')
  document.body.append(theater)
- let box,done=null,frame,watch,trackFX,pending=[],syncSound
+ let crossing,box,done=null,frame,watch,trackFX,pending=[],syncSound
  const inQueue=()=>!!done&&box!==theater
  function stop(notify=false,advance=false){
    if(!advance)pending=[]
@@ -89,6 +165,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
    cancelAnimationFrame(frame)
    const queue=box===theater?null:box.parentElement
    const film=box.querySelector('video')
+   crossing?.close();crossing=null
    syncSound=null
    film.onended=film.onerror=film.ontimeupdate=null
    film.pause()
@@ -133,14 +210,17 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
 
    done=exit
    box=queue?document.createElement('div'):theater
+   const jump=queue&&source==='d2'&&scene?.moves?.[0]
    if(queue){
      box.className='queue-film'
      const label=C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
      box.setAttribute('role','group')
      box.setAttribute('aria-label',label)
      queue.append(box)
-     frameQueue?.(queue)
-     requestAnimationFrame(()=>{if(queue.isConnected&&inQueue()&&box.parentElement===queue)frameQueue?.(queue)})
+     if(!jump){
+       frameQueue?.(queue)
+       requestAnimationFrame(()=>{if(queue.isConnected&&inQueue()&&box.parentElement===queue)frameQueue?.(queue)})
+     }
    }
    box.innerHTML='<video playsinline preload="auto" disablepictureinpicture></video><div class="cast"></div><div class="transport"><button type="button" class="volume"></button><button type="button" class="skip">Skip ›</button></div>'
    const film=box.querySelector('video'),volume=box.querySelector('.volume'),layer=box.querySelector('.cast')
@@ -148,7 +228,6 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
      const title=document.createElement('span')
      title.className='film-title'
      title.textContent=box.getAttribute('aria-label')
-     const jump=source==='d2'&&scene?.moves?.[0]
      if(jump){
        const count=scene.moves.length>1?' ×'+scene.moves.length:''
        title.textContent+=count+' · '+eras[jump.from]+' → '+eras[jump.to]
@@ -157,7 +236,8 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
      box.append(title)
    }
    const stage=plan?surface(1280,720):null
-   if(stage)film.after(stage)
+   if(jump&&stage)crossing=pursuitWindows(queue,box,stage,jump,frameQueue)
+   if(stage&&!crossing){film.after(stage);if(jump)frameQueue?.(queue)}
    const ctx=stage?.getContext('2d')
    const active=()=>done&&box.contains(film)
    const fail=()=>{if(active()){stop(true);failed()}}
@@ -197,6 +277,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
      if(ctx&&shown!==exposureAt(t)){
        shown=exposureAt(t)
        ;(escort?paintEscort:chapter?paintStory:paintAction)(ctx,plan,images,shown/fps)
+       crossing?.paint()
      }
      box.classList.toggle('blackout',t>=cut)
      layer.classList.toggle('entered',t>=(terror?.08:2.16)&&t<(terror?1.52:5.43))

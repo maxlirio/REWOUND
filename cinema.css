@@ -83,3 +83,36 @@ dialog.epilogue[open]{animation:none}
  .queue-film .cast{bottom:32px}
 }
 @media(prefers-reduced-motion:reduce){.queue-film{animation:none}}
+
+/* Relentless Pursuit keeps both Era windows on the same painted horizon. */
+.battle .timeline.pursuing{overflow-x:hidden;scroll-snap-type:none;overflow-anchor:none}
+.battle .pursuing .era.pursuit-skipped{display:none}
+.battle .pursuing .queue:has(>.queue-pursuit-origin)>button{visibility:hidden;pointer-events:none}
+.battle .pursuing .queue:has(>.queue-pursuit-origin){min-height:118px}
+.queue-pursuit-origin,.queue-film.pursuit-arrival{
+ position:absolute;inset:0;overflow:hidden;z-index:5;isolation:isolate;
+ background:radial-gradient(ellipse at center,#253b43,#061417 92%);
+ border:1px solid #c8ae76;box-shadow:0 3px 10px #020a0ba1;
+ animation:none
+}
+.queue-pursuit-origin{border-radius:5px 0 0 5px}
+.queue-film.pursuit-arrival{border-radius:0 5px 5px 0}
+.queue-pursuit-origin canvas,.queue-film.pursuit-arrival canvas,.pursuit-seam{
+ position:absolute;inset:auto;display:block;pointer-events:none;object-fit:fill
+}
+.pursuit-seam{z-index:6;filter:drop-shadow(0 0 6px #74eaff52)}
+.queue-pursuit-origin span,.queue-film.pursuit-arrival .transport{
+ position:absolute;inset:auto 0 0;height:31px;background:#051619;border-top:1px solid #bda57454
+}
+.queue-pursuit-origin span{
+ font:600 clamp(12px,1.1vw,17px)/30px SerifTitle;text-align:left;padding-left:8px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f5e6c8
+}
+.queue-film.pursuit-arrival .film-title{display:none}
+@media(max-width:750px){
+ .battle .table .timeline.pursuing{grid-template-columns:repeat(5,calc((100% - .72rem)/2));gap:.72rem}
+ .battle .timeline.pursuing .lane{overflow:hidden}
+ .battle .timeline.pursuing .erahead{font-size:.86rem;letter-spacing:.06em;gap:.1rem}
+ .battle .timeline.pursuing .queue{min-width:0}
+ .battle .timeline.pursuing .queue>button{min-width:0}
+}

@@ -61,6 +61,37 @@ async function checkFilm(source,e){
   await shot(source)
   return film
 }
+// Read both halves on one browser tick so an advancing film can't skew
+// the alignment check on a phone or during a slow WebKit screenshot.
+async function checkCrossing(film){
+  const layout=await film.evaluate(destination=>{
+    const origin=document.querySelector('.era[data-era="0"] .queue .queue-pursuit-origin')
+    const seam=document.querySelector('.pursuit-seam')
+    const rect=el=>el.getBoundingClientRect().toJSON()
+    function half(box){
+      const canvas=box.matches('canvas')?box:box.querySelector('canvas')
+      const pixel=canvas.getContext('2d').getImageData(canvas.width>>1,canvas.height>>1,1,1).data
+      return {queue:rect(box.closest('.queue')),picture:rect(canvas),pixel:Array.from(pixel)}
+    }
+    return {
+      left:half(origin),right:half(destination),seam:rect(seam),
+      width:innerWidth,height:innerHeight,tracks:document.querySelectorAll('.timeline video').length
+    }
+  })
+  const {left,right,seam,width,height,tracks}=layout
+  assert.equal(tracks,1)
+  const reason=JSON.stringify(layout)
+  for(const {queue,picture,pixel} of [left,right]){
+    assert.ok(picture.width>0&&picture.height>0&&pixel[3]>0,reason)
+    assert.ok(picture.left>=Math.max(0,queue.left)-1&&picture.right<=Math.min(width,queue.right)+1&&
+      picture.top>=Math.max(0,queue.top)-1&&picture.bottom<=Math.min(height,queue.bottom)+1,reason)
+  }
+  assert.notDeepEqual(left.pixel,right.pixel,'Each Era must show its own half of the painting')
+  const x=seam.left+seam.width/2
+  const mid=r=>r.top+r.height/2
+  assert.ok(seam.width>0&&seam.height>0&&left.picture.right-1<=x&&x<=right.picture.left+1,reason)
+  assert.ok(Math.abs(mid(left.picture)-mid(right.picture))<4&&seam.top<mid(left.picture)&&seam.bottom>mid(left.picture),reason)
+}
 async function skip(film){
   await press(film.locator('.skip'))
   await page.waitForSelector('.queue-film',{state:'detached',timeout:1200})
@@ -140,12 +171,16 @@ try{
     },{capture:true,once:true})
   })
   await page.waitForFunction(()=>document.querySelector('.queue-film video')?.currentTime>1.36)
+  await checkCrossing(pursuit)
   await shot('pursuit')
+  await page.waitForFunction(()=>document.querySelector('.queue-film video')?.currentTime>2.42||window.pursuitEnd)
+  await shot('pursuit-arrival')
   await page.waitForFunction(()=>window.pursuitEnd)
   const end=await page.evaluate(()=>window.pursuitEnd)
   assert.equal(end.serial,advanced.serial)
   assert.ok(end.time>3)
   await page.waitForSelector('.queue-film[aria-label^="Relentless"]',{state:'detached'})
+  assert.equal(await page.locator('.queue-pursuit-origin, .pursuit-seam').count(),0)
   await page.waitForSelector('.queue-film')
   const media=await page.locator('.queue-film video').elementHandle()
   await act('menu')

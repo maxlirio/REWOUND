@@ -88,7 +88,7 @@ The archive has 31 directed matchups at printed Power. The rules allow equal or 
 
 ## Relentless Pursuit
 
-Stalker plays only when its passive actually moves it at the end of an Era. The film belongs to the destination Queue, including after an empty Era is skipped. The caption uses the actual departure and arrival. Two simultaneous Stalkers share a crossing and the caption counts them. A cleanup film finishes first. A deployment, a blocked move or another card moving Stalker never triggers this sequence.
+Stalker plays only when its passive actually moves it at the end of an Era. The departure and arrival Queues share one clock and one painting. The painted blue fracture occupies the gutter between them. An empty Era in the middle folds away for the crossing, then the original board returns. Keep the watch on the near wrist and alternate the arm swing opposite the stepping leg. The caption uses the actual departure and arrival. Two simultaneous Stalkers share a crossing and the caption counts them. A cleanup film finishes first. A deployment, a blocked move or another card moving Stalker never triggers this sequence.
 
 ## Motion and sound
 
