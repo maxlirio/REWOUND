@@ -1,7 +1,7 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=10'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=11'
 import {matchups,encounter} from './battle.js?v=5'
-import {theater,finale} from './cinema.js?v=17'
-import {mixer} from './sound.js?v=5'
+import {theater,finale} from './cinema.js?v=18'
+import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=2';
 import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd} from './engine.js?v=17';
@@ -463,7 +463,7 @@ function refresh(v){
    if(dlg.open)dlg.close()
    document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
    if((!v.scene||films!=='all')&&v.win===null){
-     if(old&&v.effects.length)mix.effects(v.effects)
+     if(old&&v.effects.length)mix.effects(v.effects,v.scene)
      else if(!old||v.round!==old.round)sound(true)
    }
  }

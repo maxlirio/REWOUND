@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=5'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=10'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=11'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=11'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=12'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -47,7 +47,7 @@ function impacts(cuts){
    bus.connect(limit).connect(context.destination)
    const cues=cuts.map(({sample,at,gain})=>{
      if(!samples.has(sample)){
-       samples.set(sample,fetch(sample+"?v=4").then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
+       samples.set(sample,fetch(sample+"?v=5").then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).catch(()=>null))
      }
      return {at,gain,sample}
    })
@@ -303,7 +303,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
    if(plan){
      film.hidden=true
      volume.disabled=true
-     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v=4"
+     film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v=5"
      Promise.all(Object.entries(plan.files).map(async([name,path])=>{
        images[name]=await loadPainting(path)
      })).then(()=>{

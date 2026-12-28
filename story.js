@@ -1,11 +1,11 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan,physical} from './action.js?v=11'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=12'
 import {battlePlan,paintBattle,troops} from './battle.js?v=5'
-import {rupture} from './rupture.js?v=3'
+import {phaseAway} from './rupture.js?v=4'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=1'
 import {paintStasis} from './stasis.js?v=1'
-import {reactionCells} from './action.js?v=11'
+import {reactionCells} from './action.js?v=12'
 import {cards} from './cards.js?v=2'
 import {unit,historic,assassin,cmd,pool} from './engine.js?v=17'
 const root='films/story/'
@@ -293,7 +293,7 @@ function assembly(c,p,m,t){
      const height=aircraft?438:engine?Math.min(581,1060/cast.length):x.k==='paratrooper'?680:595-30*index
      march(x,frame,pos,height,dir,aircraft?451-j*4:engine?697:724)
    })
-   for(const {target,at,end} of cuts)physical(c,m,target.k,(t-at)/(end-at))
+   for(const {target,at,end} of cuts)phaseAway(c,m,target,(t-at)/(end-at))
    return
  }
  if(k==='d11'||k==='p4'||cuts.length||s.mark||s.protected){
@@ -327,8 +327,7 @@ function assembly(c,p,m,t){
      const w=h*16/9
      const phase=(t-at)/(end-at)
      const u=x-contact(target.k).x*w/1280
-     if(target.result==='glass')rupture(c,m,target,phase,u,724-h,w,h)
-     else physical(c,m,target.k,phase,u,724-h,w,h)
+     phaseAway(c,m,target,phase,u,724-h,w,h)
    })
    return
  }

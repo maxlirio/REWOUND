@@ -1,7 +1,9 @@
 # REWOUND sound
 
-The local mix uses Kenney’s CC0 [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Casino Audio](https://kenney.nl/assets/casino-audio). Sound generated the effects for crowds, paper, hammers, fabric, wind, machinery, weapons and glass. The controls use short mechanical clicks. Table cues combine card samples with paper movement and muted contact sounds.
+The local mix uses Kenney’s CC0 [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Casino Audio](https://kenney.nl/assets/casino-audio). Sound generated the effects for crowds, paper, hammers, fabric, wind, machinery and weapons. The controls use short mechanical clicks. Table cues combine card samples with paper movement and muted contact sounds.
 
 Footsteps and hoofbeats have been removed from the film mixes. The Courier’s coat and letter catch the wind as he jumps. The Paris soundtrack retains the original blade slide and impact, with a crowd layered over synthetic French voices from eSpeak NG chanting “Liberté !”
+
+Erasure uses a passing gust of wind layered with fabric, bellows and sea spray. Time Lance reverses the gust as the target returns. The short table cue uses the same sounds. Direct combat keeps its own impacts.
 
 The films, effects and interface sounds were mixed locally in stereo. Separate impact cues follow the order and number of affected units. Mirroring the Assassin shot reverses the stereo channels. The screen goes black before the scaffold impact. The review plays one synchronized mix per comparison screen to avoid stacking identical effects.

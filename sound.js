@@ -8,7 +8,7 @@ export function mixer(silent){
  const bytes=new Map(),samples=new Map(),active=new Set()
  function fetchSample(key){
    if(!bytes.has(key)){
-     const task=Promise.resolve().then(()=>fetch('audio/'+key+'.mp3?v=5'))
+     const task=Promise.resolve().then(()=>fetch('audio/'+key+'.mp3?v=6'))
        .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null)
      bytes.set(key,task)
    }
@@ -77,12 +77,17 @@ export function mixer(silent){
      active.add(source)
    }catch{} // Audio never blocks a turn.
  }
- function effects(list){
+ function effects(list,scene){
+   // An erased token still emits a rules-level purge. Only that unit
+   // gets the phase sound when films are off. Keep combat impacts.
+   const phased=['command','release','bomb','aftermath'].includes(scene?.kind)||scene?.kind==='terror'&&scene.tie
+     ?scene.cast:scene?.kind==='story'?scene.losses:[]
    if(silent()||document.hidden)return
    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
    const dropped=performance.now()-lastDrop<320
    lastDrop=-Infinity
-   list.slice(0,4).forEach(({kind,e},j)=>{
+   list.slice(0,4).forEach(({kind,e,id},j)=>{
+     if(kind==='purge'&&phased?.some(x=>x.id===id))kind='erase'
      if(!cue[kind])return
      // Follow the visible era instead of the seat, including a scrolled timeline.
      const rect=Number.isInteger(e)&&document.querySelector('.table [data-era="'+e+'"]')?.getBoundingClientRect()

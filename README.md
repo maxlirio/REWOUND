@@ -50,7 +50,9 @@ Open **Cinema** from the title screen. Search for a card or choose a chapter. Se
 
 Each of the four scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.
 
-- Assassin alternates directions. The projectile meets the painted target. Erased units fracture with the surrounding landscape. Purged tokens fall or are wrecked. Time Lance shows the fracture and the intact returning unit.
-- Time Bomb opens on the device in place. Large groups break side by side in resolution order. Reign of Terror follows the selected prisoner to the scaffold or shows the units erased on an Initiative tie.
+- Erased units turn blue and drift away on a breeze. The scenery stays still. This includes tokens, which return to the reserve. A Commander erasing themself appears alone. When a Commander erases another unit, you see both participants.
+- Assassin fires from either side. A non-token target fades into the breeze after the bullet hits. A token takes a physical hit or becomes a wreck.
+- Time Lance briefly sends the target out of view. The breeze reverses as the unit reforms and returns intact to the Queue.
+- Time Bomb detonates in place. Affected units fade in resolution order, with larger groups shown side by side. Reign of Terror follows the selected prisoner to the scaffold for a purge. An Initiative tie shows the actual units erased.
 - Each chosen Attrition or Barrage exchange plays before the capture. The flag belongs to the winning Objective and flies over the battlefield you just took. Capturing without exchanges plays the flag alone.
 - Paris uses the winning Commander. The other endings follow the winning faction. See [the scene catalogue](CINEMATICS.md) and [audio credits](audio/CREDITS.md).

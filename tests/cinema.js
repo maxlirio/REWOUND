@@ -109,9 +109,23 @@ try{
    await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.34)
    const self=k==='c4'
    await shot(self?'commander-alone':'commander-order')
-   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>1.86)
-   await shot(self?'commander-self-split':'commander-target-split')
-   // Once all splinters clear, the only difference between the two
+   await p.waitForFunction(()=>{
+     const video=document.querySelector('.theater video')
+     if(!video||video.currentTime<2.22)return false
+     video.pause()
+     return true
+   })
+   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+   const blue=await p.locator('.theater canvas').evaluate((canvas,self)=>{
+     const data=canvas.getContext('2d').getImageData(self?445:736,185,330,340).data
+     let count=0
+     for(let i=0;i<data.length;i+=4)if(data[i+2]>data[i]+32&&data[i+1]>data[i]+20)count++
+     return count
+   },self)
+   assert.ok(blue>4500,'Expected blue phase on '+k+', counted '+blue+' pixels')
+   await shot(self?'commander-self-phase':'commander-target-phase')
+   await p.locator('.theater video').evaluate(video=>video.play())
+   // After all wisps clear, the only difference between the two
    // views is Soren on the left. Both use the same Paris background.
    await p.waitForFunction(()=>{
      const video=document.querySelector('.theater video')

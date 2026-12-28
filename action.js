@@ -1,7 +1,8 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
+import {paintOrder} from './order.js?v=1'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
-import {rupture,selfRupture} from './rupture.js?v=3'
+import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=4'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
 import {impact,impactPath,impactContact} from './battle.js?v=5'
 import {cmd,token} from './engine.js?v=17'
@@ -22,7 +23,7 @@ export const centers={
  infantry:[.55,.36],engineer:[.42,.35],paratrooper:[.49,.38],revolutionary:[.44,.35],
  armor:[.48,.5],artillery:[.54,.56],fighter:[.5,.49]
 }
-// One self-contained transparent animation for each unit in the roster.
+// Only the first, intact cell of each transparent cast sheet is used.
 export const reactionCells=Object.fromEntries(Object.keys(centers).map(k=>[k,['glass-'+k,0]]))
 // Compress the cuts, never the list. A long cast gets a shorter shot per unit.
 function sequence(targets,begin){
@@ -30,7 +31,7 @@ function sequence(targets,begin){
  return targets.map((target,j)=>{
    const start=begin+span*j,at=start+Math.min(.68,span*.36)
    const end=start+span
-   const sound=target.result==='hit'?'collapse':target.result==='wreck'?'destroy':'split'+j%3
+   const sound='split'+j%3
    return {target,start,at,end,sample:root+sound+'.mp3',gain:Math.min(.83,.84*Math.sqrt(span))}
  })
 }
@@ -51,9 +52,13 @@ export function actionPlan(key,cast,fromRight=false,source,scene){
    key==='command'&&source===cast[0].k||
    key==='release'&&(source==null||source===cast[0].k)
  )
- const targets=cast.map(x=>({...x,result:key==='lance'?'queue':!token(x)?'glass':people.includes(x.k)?'hit':'wreck'}))
- const kinds=new Set(targets.map(x=>x.result))
- const sound=['release','command','aftermath'].includes(key)?'command':key==='bomb'?'detonation':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
+ // The cause selects the performance. A token goes back to the supply
+ // in either case. Only a bullet warrants the physical impact paintings.
+ const targets=cast.map(x=>({...x,result:key==='lance'?'queue':
+   key!=='assassin'||!token(x)?'phase':people.includes(x.k)?'hit':'wreck'}))
+ const outcome=targets[0]?.result
+ const sound=key==='assassin'?'assassin-'+(outcome==='phase'?'glass':outcome)
+   :key==='verdict'?'verdict-glass':key==='bomb'?'detonation':key==='lance'?key:'command'
  const files={}
  actors(targets,files)
  const set=loadSet(files,{source:scene?.location||key,mode:scene?.mode},targets)
@@ -61,7 +66,10 @@ export function actionPlan(key,cast,fromRight=false,source,scene){
  if(key==='bomb')files.blow=file('detonation')
  if(key==='lance')files.shaft=roll('d14')
  if(key==='verdict')files.order=roll('f8')
- if(key==='command'&&!selfErase)files.lead=file('lead-order-'+source)
+ if(key==='command'&&!selfErase){
+   files.lead=file('lead-order-'+source)
+   if(source==='c4')files.gesture=roll('order-c4')
+ }
  if(key==='release'&&!selfErase)files.clock=roll('sandglass')
  const cuts=key==='aftermath'?sequence(targets,0):key==='bomb'?sequence(targets,1.205):['release','command'].includes(key)?sequence(targets,1.04):[]
  const mirrored=key==='assassin'&&fromRight
@@ -93,6 +101,7 @@ export function prepareArt(plan,images,surface){
    const {k}=target
    const layer=lethal(target)?k==='revolutionary'?'fall':'impact-'+k:'glass-'+k
    if(!images[layer])throw Error('Missing '+layer)
+   if(!lethal(target))preparePhase(images,target,surface,centers[k])
  }
 }
 export function projectile(t,x,y){
@@ -134,7 +143,7 @@ export function physical(c,m,k,phase,x=0,y=0,w=1280,h=720){
 }
 function outcome(c,m,target,phase){
  if(lethal(target))physical(c,m,target.k,phase)
- else rupture(c,m,target,phase)
+ else phaseAway(c,m,target,phase)
 }
 function reaction(c,m,cut,t){
  const {target,at,end}=cut
@@ -181,41 +190,24 @@ export function reactCast(c,m,cuts,t){
    c.restore()
  }
 }
-// Sample only complete paintings. Soren's later poses lose the cloak
-// and arm, and Silas's penultimate pose drops the pointing arm. Let the
-// gesture settle and withdraw along the intact part of the same sheet.
-const orders={
- c4:[0,1,2,4,6,7,7,7,7,7,7,7,6,5,4,3,2,1],
- c6:[0,1,3,4,6,7,8,9,10,11,12,13,12,11,10,9,8,7]
-}
 function montage(c,p,m,t){
  const {cuts,key,set}=p
  if(p.selfErase){
    landscape(c,m,set)
-   selfRupture(c,m,cuts[0].target,exposureAt(t))
+   soloPhase(c,m,cuts[0].target,exposureAt(t))
    return
  }
  if(key==='command'){
-   const {target,start,at,end}=cuts[0]
-   // WWII hit plates include their own scenery. Cut to that camera
-   // after the order. All other targets share the Commander's shot.
-   const separate=lethal(target)&&target.k!=='revolutionary'
-   if(separate&&t>=start){
-     reaction(c,m,cuts[0],t)
-     return
-   }
+   const {target,at,end}=cuts[0]
    landscape(c,m,set)
    const j=exposureAt(t)
-   const frame=orders[p.source]?.[Math.min(17,j)]??Math.min(15,Math.floor(t*(separate?15:8)))
-   if(separate){
-     lead(c,m,frame)
-     return
-   }
    shadow(c,332,675,270)
-   lead(c,m,frame,p.source==='c4'?-113:-208,77,1144,644)
+   paintOrder(c,m,p.source,j,p.source==='c4'?-113:-208,77,1144,644)
    const phase=(t-at)/(end-at)
-   if(lethal(target))physical(c,m,target.k,phase,280,60,1190,670)
-   else rupture(c,m,target,phase,303,59,1180,664)
+   // Keep wide vehicles beside the Commander and fighters above ground.
+   if(['armor','fighter','artillery'].includes(target.k)){
+     phaseAway(c,m,target,phase,594,target.k==='fighter'?-3:344,678,381)
+   }else phaseAway(c,m,target,phase,303+Math.max(0,(.51-centers[target.k][0])*1180),59,1180,664)
    return
  }
  if(t<cuts[0].start){
@@ -235,7 +227,7 @@ function gun(c,p,m,t){
    landscape(c,m,p.set)
    // Poses 5 and 10 contain only pieces of the shooter. Hold the
    // intact aim through the report, then lift the barrel for recoil.
-   lead(c,m,[0,3,6,8,12,15][Math.min(5,exposureAt(t))])
+   lead(c,m,[0,3,6,8,13,14][Math.min(5,exposureAt(t))])
  }else if(t<1.625){
    const u=(t-1.02)/.605
    cover(c,m.stage,p.set,1.87,.52,.44)
@@ -252,7 +244,7 @@ function gun(c,p,m,t){
 }
 // Cel 10 (third row, third column) has the complete painted tip just before it
 // crosses the right edge. Continue that same stroke into the target shot.
-// The point reaches the unit's fracture origin on the last pre-impact beat.
+// The point reaches the unit's phase origin on the last pre-impact beat.
 function lanceContact(c,img,k,t){
  if(t<1.8)return
  const {x,y}=contact(k)
@@ -287,7 +279,7 @@ export function paintAction(c,p,m,t){
    else {
      const target=p.targets[0]
      landscape(c,m,p.set)
-     rupture(c,m,target,(t-2.045)/1.37)
+     phaseAway(c,m,target,(t-2.045)/1.37)
      if(t<2.045)lanceContact(c,m.shaft,target.k,t)
    }
  }else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')

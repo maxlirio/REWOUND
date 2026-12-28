@@ -1,51 +1,55 @@
 # REWOUND cinematic coverage
 
-Use the public card ID to match the card painting in `assets/ID.webp` to the movement and fracture paintings in `films/cast/act-ID.webp` and `films/cast/glass-ID.webp`. A scaffold number names the corresponding escort and stock sheet, followed by its zero-based cell. A dash means that the unit cannot be sent to the scaffold.
+Match each public card ID to the card painting in `assets/ID.webp`, the movement poses in `films/cast/act-ID.webp` and the intact unit in the first cell of `films/cast/glass-ID.webp`. The last column gives the scaffold sheet and its zero-based cell. A dash marks a unit that cannot go to the scaffold.
 
-| ID | Unit | Erasure, Assassin and Time Bomb | Time Lance | Reign of Terror purge |
-| --- | --- | --- | --- | --- |
-| d1 | Courier | Painted fracture | Fracture and return | 0 / 0 |
-| d2 | Stalker | Painted fracture | Fracture and return | 0 / 1 |
-| d5 | Concealer | Painted fracture | Fracture and return | 0 / 2 |
-| d6 | Informant | Painted fracture | Fracture and return | 0 / 3 |
-| d7 | Assassin | Painted fracture | Fracture and return | 1 / 0 |
-| d9 | Brute | Painted fracture | Fracture and return | 1 / 1 |
-| d11 | Pruner | Painted fracture | Fracture and return | 1 / 2 |
-| d12 | Channeler | Painted fracture | Fracture and return | 1 / 3 |
-| d13 | Whisperer | Painted fracture | Fracture and return | 2 / 0 |
-| d15 | Manipulator | Painted fracture | Fracture and return | 2 / 1 |
-| d18 | Echo | Painted fracture | Fracture and return | 2 / 2 |
-| d20 | Iconoclast | Painted fracture | Fracture and return | 2 / 3 |
-| f3 | Lafayette | Painted fracture | Fracture and return | 3 / 0 |
-| f6 | Olympe de Gouges | Painted fracture | Fracture and return | 3 / 1 |
-| f9 | Napoleon Bonaparte | Painted fracture | Fracture and return | 3 / 2 |
-| f7 | Robespierre | Painted fracture | Fracture and return | — |
-| r1 | Mark Antony | Painted fracture | Fracture and return | — |
-| r4 | Gaius Cassius | Painted fracture | Fracture and return | — |
-| r5 | Marcus Brutus | Painted fracture | Fracture and return | — |
-| r7 | Decimus Brutus | Painted fracture | Fracture and return | — |
-| r9 | Gaius Trebonius | Painted fracture | Fracture and return | — |
-| p1 | John Huss | Painted fracture | Fracture and return | — |
-| p3 | Philipp Melanchthon | Painted fracture | Fracture and return | — |
-| p5 | Frederick the Wise | Painted fracture | Fracture and return | — |
-| p9 | Charles V | Painted fracture | Fracture and return | — |
-| luther | Martin Luther | Painted fracture | Fracture and return | — |
-| pope | Pope Leo X | Painted fracture | Fracture and return | — |
-| c1 | Mara Vale | Painted fracture | Fracture and return | — |
-| c2 | Idris Okoro | Painted fracture | Fracture and return | — |
-| c3 | Lin Ren | Painted fracture | Fracture and return | — |
-| c4 | Soren Voss | Painted fracture | Fracture and return | — |
-| c5 | Noor Azad | Painted fracture | Fracture and return | — |
-| c6 | Silas Grey | Painted fracture | Fracture and return | — |
-| infantry | Infantry | Physical hit | Fracture and return | — |
-| engineer | Engineer | Physical hit | Fracture and return | — |
-| paratrooper | Paratrooper | Physical hit | Fracture and return | — |
-| revolutionary | Revolutionary | Physical hit | Fracture and return | 3 / 3 |
-| armor | Armor | Wreck | Fracture and return | — |
-| artillery | Artillery | Wreck | Fracture and return | — |
-| fighter | Fighter | Wreck | Fracture and return | — |
+**Blue fade** means the unit turns blue and blows away on a breeze. It applies to erasures by Commanders, Time Bomb, voluntary release, cleanup and historical effects, including erased tokens. Assassin hits on tokens and physical combat have their own outcomes. Time Lance temporarily displaces the unit and returns it intact to the Queue.
 
-Only French Revolution participants can appear in Reign of Terror. On an Initiative tie, show the actual erasures, including Commanders or Robespierre when applicable. The Assassin alternates the whole shot and stereo perspective. Time Lance returns its target to the Queue intact.
+| ID | Unit | Erasure | Assassin hit | Time Lance | Reign of Terror purge |
+| --- | --- | --- | --- | --- | --- |
+| d1 | Courier | Blue fade | Blue fade | Phase and return | 0 / 0 |
+| d2 | Stalker | Blue fade | Blue fade | Phase and return | 0 / 1 |
+| d5 | Concealer | Blue fade | Blue fade | Phase and return | 0 / 2 |
+| d6 | Informant | Blue fade | Blue fade | Phase and return | 0 / 3 |
+| d7 | Assassin | Blue fade | Blue fade | Phase and return | 1 / 0 |
+| d9 | Brute | Blue fade | Blue fade | Phase and return | 1 / 1 |
+| d11 | Pruner | Blue fade | Blue fade | Phase and return | 1 / 2 |
+| d12 | Channeler | Blue fade | Blue fade | Phase and return | 1 / 3 |
+| d13 | Whisperer | Blue fade | Blue fade | Phase and return | 2 / 0 |
+| d15 | Manipulator | Blue fade | Blue fade | Phase and return | 2 / 1 |
+| d18 | Echo | Blue fade | Blue fade | Phase and return | 2 / 2 |
+| d20 | Iconoclast | Blue fade | Blue fade | Phase and return | 2 / 3 |
+| f3 | Lafayette | Blue fade | Blue fade | Phase and return | 3 / 0 |
+| f6 | Olympe de Gouges | Blue fade | Blue fade | Phase and return | 3 / 1 |
+| f9 | Napoleon Bonaparte | Blue fade | Blue fade | Phase and return | 3 / 2 |
+| f7 | Robespierre | Blue fade | Blue fade | Phase and return | — |
+| r1 | Mark Antony | Blue fade | Blue fade | Phase and return | — |
+| r4 | Gaius Cassius | Blue fade | Blue fade | Phase and return | — |
+| r5 | Marcus Brutus | Blue fade | Blue fade | Phase and return | — |
+| r7 | Decimus Brutus | Blue fade | Blue fade | Phase and return | — |
+| r9 | Gaius Trebonius | Blue fade | Blue fade | Phase and return | — |
+| p1 | John Huss | Blue fade | Blue fade | Phase and return | — |
+| p3 | Philipp Melanchthon | Blue fade | Blue fade | Phase and return | — |
+| p5 | Frederick the Wise | Blue fade | Blue fade | Phase and return | — |
+| p9 | Charles V | Blue fade | Blue fade | Phase and return | — |
+| luther | Martin Luther | Blue fade | Blue fade | Phase and return | — |
+| pope | Pope Leo X | Blue fade | Blue fade | Phase and return | — |
+| c1 | Mara Vale | Blue fade | Blue fade | Phase and return | — |
+| c2 | Idris Okoro | Blue fade | Blue fade | Phase and return | — |
+| c3 | Lin Ren | Blue fade | Blue fade | Phase and return | — |
+| c4 | Soren Voss | Blue fade | Blue fade | Phase and return | — |
+| c5 | Noor Azad | Blue fade | Blue fade | Phase and return | — |
+| c6 | Silas Grey | Blue fade | Blue fade | Phase and return | — |
+| infantry | Infantry | Blue fade | Physical hit | Phase and return | — |
+| engineer | Engineer | Blue fade | Physical hit | Phase and return | — |
+| paratrooper | Paratrooper | Blue fade | Physical hit | Phase and return | — |
+| revolutionary | Revolutionary | Blue fade | Physical hit | Phase and return | 3 / 3 |
+| armor | Armor | Blue fade | Wreck | Phase and return | — |
+| artillery | Artillery | Blue fade | Wreck | Phase and return | — |
+| fighter | Fighter | Blue fade | Wreck | Phase and return | — |
+
+Only French Revolution participants can appear in Reign of Terror. On an Initiative tie, show the actual erasures, including Commanders or Robespierre when applicable.
+
+Mirror the entire Assassin shot and stereo perspective together. The bullet reaches its target before the fade, fall or wreck.
 
 ## Place and identity
 
@@ -94,9 +98,13 @@ Stalker plays only when its passive actually moves it at the end of an Era. The 
 
 A full-length action sheet holds 16 consecutive paintings. The game samples the media clock in [cels.js](cels.js) at five frames per second and draws only when the exposure changes. The review uses the same painters. Film times come from the media, so holding the last pose does not delay the next turn.
 
-Each actor has eight poses in two rows of four, with the left and right edges registered for that actor. Stasis Field freezes that exact figure. The three-by-three fracture sheet holds an intact figure, painted cracks, the burst and its fading fragments. Only the subject and splinters have opacity. A physical hit or wreck replaces erasure for tokens. The Senate keeps the resolved conspirators together through the last shot. Hired Muscle resolves as a separate follow-up after the Event.
+Each actor has eight poses in two rows of four, with the left and right edges registered for that actor. Stasis Field freezes that exact figure. Erasure and Time Lance use only cell zero of the three-by-three unit sheet. Keep the scenery and bystanders still as the blue silhouette disperses. The Senate keeps the resolved conspirators together through the last shot. Hired Muscle resolves as a separate follow-up after the Event.
 
-For a Commander erasing themself, use the resolved target after any protection. Keep that Commander alone on the same set from the first frame to the last splinter. This also applies to voluntary release and cleanup. When erasing another unit, check the pointing arm and cloak through the entire order, and check the Assassin's silhouette through recoil in both directions. Some source poses have incomplete cutouts. Play only the intact poses selected in [action.js](action.js).
+Use the passing gust and cloth sounds for erasure. Reverse the gust for the return in Time Lance. Keep the Assassin’s gunshot, physical hits on tokens and battlefield impacts distinct. Keep footsteps out of these shots.
+
+Choose the resolved target after protection. When a Commander erases themself, keep the Commander alone on the same set from the first frame until the breeze clears. This includes voluntary release and cleanup. When the target is another unit, keep the Commander visible through the target’s fade.
+
+Check [the Commander gestures](order.js) in the Queue and at full size. Lin begins with her empty hand raised. Soren’s reaching arm and cloak use the original painting in `films/story/run-order-c4.webp`. Check the pointing hand, sleeve and cloak on every exposure. Check [the Assassin’s grip](action.js) through recoil in both directions.
 
 ## Review catalogue
 
