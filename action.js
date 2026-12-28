@@ -1,9 +1,9 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {loadFlight,flyby} from './flight.js?v=4'
+import {loadFlight,flyby,flight,sky} from './flight.js?v=5'
 import {paintOrder,prepareOrder} from './order.js?v=5'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
-import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=8'
+import {paintIntact,phaseAway,soloPhase,preparePhase} from './rupture.js?v=9'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=3'
 import {impact,impactPath,impactContact} from './battle.js?v=6'
 import {cmd,token} from './engine.js?v=19'
@@ -106,7 +106,7 @@ export function prepareArt(plan,images,surface){
    const {k}=target
    const layer=lethal(target)?k==='revolutionary'?'fall':'impact-'+k:reactionCells[k][0]
    if(!images[layer])throw Error('Missing '+layer)
-   if(!lethal(target)&&target.result!=='purge')preparePhase(images,target,surface,centers[k])
+   if(target.result==='phase')preparePhase(images,target,surface,centers[k])
  }
 }
 export function projectile(t,x,y){
@@ -293,8 +293,8 @@ function lanceContact(c,img,k,t){
  c.moveTo(383,72);c.lineTo(320,120);c.lineTo(333,98)
  c.lineTo(273,119);c.lineTo(287,111);c.lineTo(185,149)
  c.lineTo(215,135);c.lineTo(169,155)
- c.lineTo(84,181);c.lineTo(51,190);c.lineTo(0,207)
- c.lineTo(0,180);c.lineTo(113,145);c.lineTo(83,158)
+ c.lineTo(84,181);c.lineTo(51,190);c.lineTo(0,204)
+ c.lineTo(92,159);c.lineTo(36,173);c.lineTo(113,145);c.lineTo(83,158)
  c.lineTo(191,119);c.lineTo(171,129)
  c.lineTo(266,95);c.lineTo(316,82);c.lineTo(270,68)
  c.closePath()
@@ -302,24 +302,36 @@ function lanceContact(c,img,k,t){
  c.drawImage(img,img.width/2,Math.round(img.height/2),img.width/4,Math.floor(img.height/4),0,0,418,235)
  c.restore()
 }
+// A single forward impulse carries the whole unit away. Hold the empty
+// set for the last exposures, even if playback skips past the impact.
+function lance(c,p,m,t){
+ if(t<1.45)return rollAt(c,m.shaft,t,1.45,'d14')
+ const target=p.targets[0],plane=target.k==='fighter'
+ if(plane)sky(c,m)
+ else landscape(c,m,p.set)
+ const s=t-2.045
+ if(s>=.92)return
+ const dx=1550*Math.max(0,s)**2
+ const lift=plane ? .31*dx : 0
+ if(s>0){
+   c.save()
+   c.translate(dx,-lift)
+   c.globalAlpha=Math.min(1,(.92-s)*3)
+   lanceContact(c,m.shaft,target.k,t)
+   c.restore()
+ }
+ if(plane)flight(c,m,640+s*146+dx,353-s*51-lift,824+s*80)
+ else paintIntact(c,m,target,dx)
+ if(s<=0)lanceContact(c,m.shaft,target.k,t)
+}
 export function paintAction(c,p,m,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
  if(p.mirrored){c.translate(1280,0);c.scale(-1,1)}
  if(t>=3.72){c.fillStyle='#000';c.fillRect(0,0,1280,720)}
  else if(p.cuts.length)montage(c,p,m,t)
  else if(p.key==='assassin')gun(c,p,m,t)
- else if(p.key==='lance'){
-   if(t<1.45)rollAt(c,m.shaft,t,1.45,'d14')
-   else {
-     const target=p.targets[0]
-     if(target.k==='fighter')flyby(c,m,target,t,2.045,3.415)
-     else{
-       landscape(c,m,p.set)
-       phaseAway(c,m,target,(t-2.045)/1.37)
-     }
-     if(t<2.045)lanceContact(c,m.shaft,target.k,t)
-   }
- }else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')
+ else if(p.key==='lance')lance(c,p,m,t)
+ else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')
  else{
    const span=2.19/p.targets.length
    const cuts=p.targets.map((target,j)=>{

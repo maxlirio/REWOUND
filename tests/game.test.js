@@ -985,7 +985,7 @@ test('Only shot tokens take physical hits or wrecks across all 43 actors and bot
        const at=t=>traceFrame(plan,paintAction,t).map(d=>d[0])
        assert.ok(at(1.8).includes(shot?physical:sheet),key+' '+k)
        if(shot)assert.ok(at(3.4).includes(physical))
-       else assert.equal(at(3.4).includes(sheet),key==='lance',key+' '+k)
+       else assert.equal(at(3.4).includes(sheet),false,key+' '+k)
      }
    }
  }
@@ -1345,24 +1345,20 @@ test('All public role films ship with their animation sheets and impact recordin
  for(const name of ['d1','d2','p2','d14','sandglass','safe'])assert.ok(sheets.has('films/story/run-'+name+'.webp'))
 })
 
-test('Erasure progresses to a clear hold while Lance reverses and restores the actor',async()=>{
+test('Erasure progresses to a clear hold',async()=>{
  const {phaseTime}=await import('../rupture.js')
- for(const returns of [false,true]){
-   const samples=Array.from({length:101},(_,i)=>phaseTime(i/100,returns))
-   assert.equal(phaseTime(-.01,returns),0)
-   assert.ok(samples.every(v=>v>=0&&v<=1))
-   const first=samples.indexOf(1),last=samples.lastIndexOf(1)
-   assert.ok(first>0&&last>first)
-   assert.equal(samples.at(-1),returns?0:1)
-   for(let i=1;i<samples.length;i++){
-     const change=samples[i]-samples[i-1]
-     assert.ok(Math.abs(change)<.03)
-     assert.ok(i<=first?change>0:i<=last?change===0:change<=0)
-   }
+ const samples=Array.from({length:101},(_,i)=>phaseTime(i/100))
+ assert.equal(phaseTime(-.01),0)
+ assert.ok(samples.every(v=>v>=0&&v<=1))
+ const first=samples.indexOf(1)
+ assert.ok(first>0&&first<samples.length-1)
+ for(let i=1;i<samples.length;i++){
+   const change=samples[i]-samples[i-1]
+   assert.ok(i<=first?change>0&&change<.03:change===0)
  }
 })
 
-test('Time Lance flies alone, meets the target and restores it on the same set',async()=>{
+test('Time Lance carries each intact target away and holds the empty scene',async()=>{
  const {actionPlan,contact,paintAction,reactionCells}=await import('../action.js')
  const {preview,storyPlan}=await import('../story.js')
  const sheet=storyPlan(preview('d14')).files.main
@@ -1371,13 +1367,16 @@ test('Time Lance flies alone, meets the target and restores it on the same set',
    assert.equal(plan.files.shaft,sheet)
    const intact=traceFrame(plan,paintAction,1.6)
    assert.deepEqual(intact.map(d=>d[0]),[k==='fighter'?'sky':'stage',reactionCells[k][0]])
-   assert.deepEqual(traceFrame(plan,paintAction,2.6),[intact[0]])
-   const restored=traceFrame(plan,paintAction,3.4)
-   if(k==='fighter'){
-     assert.deepEqual(restored[0],intact[0])
-     assert.equal(restored[1][0],'airborne')
-     assert.ok(restored[1][1]>intact[1][1])
-   }else assert.deepEqual(restored,intact)
+   let x=intact[1].at(-4)
+   for(const t of [2.2,2.4,2.6,2.8]){
+     const [set,trail,unit]=traceFrame(plan,paintAction,t)
+     assert.deepEqual(set,intact[0])
+     assert.equal(trail[0],'shaft')
+     assert.deepEqual(unit.slice(0,-4),intact[1].slice(0,-4))
+     assert.ok(unit.at(-4)>x,k)
+     x=unit.at(-4)
+   }
+   for(const t of [3,3.2,3.4,3.55])assert.deepEqual(traceFrame(plan,paintAction,t),[intact[0]],k)
    const shaft={width:1672,height:941},images={shaft}
    for(const name in plan.files)images[name]??={width:1024,height:576}
    const layers=[],origins=[]

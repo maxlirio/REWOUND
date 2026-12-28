@@ -19,7 +19,7 @@ For erasure, first let the viewer recognize the intact figure. Let the silhouett
 
 A Commander erasing themself appears alone throughout the shot. For an order against another unit, hold the Commander in view as the target fades. Check Soren’s outstretched palm, Lin’s empty raised hand, the lantern in Silas’s grip and the Assassin’s gun hand through recoil. Use [the selected Commander poses](order.js) and the original paintings for Soren’s reach.
 
-Time Lance opens on the blue and ivory streak from its card flying alone above the rooftops. Keep the thrower off screen. At contact the target briefly phases away. Reverse the gust as the same figure reforms intact and returns to the Queue.
+Time Lance opens on the blue and ivory streak from its card flying alone above the rooftops. Keep the thrower off screen. On contact carry the intact target out in the direction of the strike. Hold the empty scene as the gust fades.
 
 A captured battlefield gets its own scenery and a short loop of painted flag folds. Use physical impacts and wrecks for Attrition and Barrage, with a separate shot for each exchange. Hold the camera steady. Keep extra particles and additional casualties out of these shots.
 
@@ -45,4 +45,4 @@ Whenever a unit is added, add its card painting and new unit-specific painted ac
 
 ## The Shard of Time Travel
 
-Keep the oil daubs broad. Frame Historical Rights Activists as an anonymous crowd on the steps, with small shoulder-to-shoulder figures and two red flags streaming left from visible poles as the crowd advances up and right. Keep the Funding coins blank, Donovan without spectacles, and Dr. Eames out of Breakthrough. The first two Kairos machines have twin coils and a central capsule. Keep the camera on one passenger at the door until it closes and glows. End the shot there. Kairos 3.0 connects to the same angular landscape shard used for Breakthrough.
+Keep the oil daubs broad. Paint Historical Rights Activists from within the crowd on the steps. Keep the figures varied and loosely painted, with a cardboard Hands Off History sign and a smaller red hourglass sign. The back of Donovan’s plan is plain blue. In Going Public he holds the microphone in his right hand and lifts his left palm from behind his coat. Keep the Funding coins blank, Donovan without spectacles, and Dr. Eames out of Breakthrough. The first two Kairos machines have twin coils and a central capsule. Keep the camera on one passenger at the door until it closes and glows. End the shot there. Kairos 3.0 connects to the same angular landscape shard used for Breakthrough. Each lower clamp has one hose ending at a brass socket on the steel housing.

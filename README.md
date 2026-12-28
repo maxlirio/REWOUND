@@ -60,7 +60,7 @@ Each of the five scenarios has ten historical chapters. Short films use 3–4 se
 
 - Erased units turn blue and drift away on a breeze. The scenery stays still. This includes tokens, which return to the reserve. A Commander erasing themself appears alone. When a Commander erases another unit, you see both participants.
 - Assassin fires from either side. A non-token target fades into the breeze after the bullet hits. A token takes a physical hit or becomes a wreck.
-- Time Lance briefly sends the target out of view. The breeze reverses as the unit reforms and returns intact to the Queue.
+- Time Lance carries the intact target off screen to the bottom of the Queue.
 - Time Bomb detonates in place. Affected units fade in resolution order, with larger groups shown side by side. Reign of Terror follows the selected prisoner to the scaffold for a purge. An Initiative tie shows the actual units erased.
 - Each chosen Attrition or Barrage exchange plays before the capture. The flag belongs to the winning Objective and flies over the battlefield you just took. Capturing without exchanges plays the flag alone.
 - Paris uses the winning Commander. The Shard ends with the public opening of the institute. The other endings follow the winning faction. See [the scene catalogue](CINEMATICS.md) and [audio credits](audio/CREDITS.md).

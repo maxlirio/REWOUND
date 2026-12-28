@@ -37,9 +37,13 @@ try{
        await watch(1.38);await shot('first-target')
      }
      const name=key.slice(5)
-     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8','p4','f7','s3','s4','s5','s6','s7','s8','s9','funding'].includes(name)){
+     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8','p4','f7','s1','s10','d6','s3','s4','s5','s6','s7','s8','s9','funding'].includes(name)){
        await watch(name==='command'?1.96:name==='terror'?1.19:2.31)
        await shot(name)
+       if(name==='lance'){
+         await watch(2.62);await shot('lance-displacement')
+         await watch(3.16);await shot('lance-empty')
+       }
      }
      assert.ok(await p.locator('.theater canvas').evaluate(c=>c.getContext('2d').getImageData(590,315,1,1).data[3]===255))
 

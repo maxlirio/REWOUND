@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=6'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=15'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=16'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=16'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=17'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -9,8 +9,9 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   if(/\/(run-s[356]|act-s5|glass-s5)\.webp$/.test(path))img.src=path+'?v=2'
-   else if(path.endsWith('/glass-d2.webp'))img.src=path+'?v=2'
+   if(/\/(run|act|glass)-s5\.webp$/.test(path))img.src=path+'?v=3'
+   else if(/\/run-s(1|3|6|9|10)\.webp$/.test(path))img.src=path+'?v=2'
+   else if(path.endsWith('/glass-d2.webp')||path.endsWith('/run-d6.webp'))img.src=path+'?v=2'
    else if(path.endsWith('/run-d2.webp'))img.src=path+'?v=5'
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
@@ -325,7 +326,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
    if(plan){
      film.hidden=true
      volume.disabled=true
-     const audioVersion=source==='s3'||source==='s6'?6:5
+     const audioVersion=key==='lance'||source==='s3'||source==='s6'?6:5
      film.src=plan.audio.includes("?")?plan.audio:plan.audio+"?v="+audioVersion
      Promise.all(Object.entries(plan.files).map(async([name,path])=>{
        images[name]=await loadPainting(path)

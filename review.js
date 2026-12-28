@@ -72,7 +72,7 @@ export function review(){
  run('Reign of Terror','Initiative tie','verdict')
  run('Assassin','Fire from the left','assassin')
  run('Assassin','Fire from the right','assassin',true)
- run('Time Lance','Phase and return to Queue','lance')
+ run('Time Lance','To the bottom of the Queue','lance')
  run('Time Bomb','Detonation','bomb')
  run('Erasure','Voluntary erasure','release')
  for(const k of chiefs)run('Commanders',n(k),'command',false,k)

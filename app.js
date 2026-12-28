@@ -1,6 +1,6 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=15'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=16'
 import {matchups,encounter} from './battle.js?v=6'
-import {theater,finale} from './cinema.js?v=22'
+import {theater,finale} from './cinema.js?v=23'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
@@ -30,9 +30,10 @@ const icons={
 };
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>';
-const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+(k==='s5'?'?v=2':'')+'">';
-const updatedFaces=new Set(['bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB','s5'])
-const faceURL=(k,owner=me)=>'faces/'+k+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':'');
+const shardArtVersion=k=>k==='s5'?'?v=3':k==='s9'?'?v=2':''
+const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+shardArtVersion(k)+'">';
+const updatedFaces=new Set(['bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB'])
+const faceURL=(k,owner=me)=>'faces/'+k+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':shardArtVersion(k));
 const face=(k,owner=me)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner)+'" draggable="false">';
 const tag=t=>'<span class="tag">'+t+'</span>', disabled=v=>v?'disabled':'', tip=t=>'title="'+esc(t)+'" aria-label="'+esc(t)+'"';
 const dialog=(html,cl='')=>{clearLook();dlg.className=cl;dlg.innerHTML=btn('close',icon('close'),'corner',tip('Close'))+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
@@ -660,7 +661,7 @@ function cardStacks(i){
  return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+stack('Discard',p.discard.length,top?face(top.k,top.o):'')
 }
 function historicalBack(){
- return '<img class="historical-back" alt="" draggable="false" src="faces/back-'+mode+'.webp'+(mode==='s'?'?v=2':'')+'">'
+ return '<img class="historical-back" alt="" draggable="false" src="faces/back-'+mode+'.webp'+(mode==='s'?'?v=3':'')+'">'
 }
 // Reconstruct groups from counts so the fan never exposes the actual hand order.
 function opposingBacks(limit=Infinity){

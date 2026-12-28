@@ -114,14 +114,14 @@ function draw(c,m,actor,t,x=0,y=0,w=1280,h=720){
 }
 
 // At five exposures per second, reserve a clean hold after the last wisp.
-// Lance is a displacement. Reverse the wash and return the unit intact.
-export function phaseTime(phase,returns=false){
- if(phase<0)return 0
- if(returns)return clamp(Math.min(phase*2.48,(.94-phase)*2.14))
- return clamp(.045+phase*1.13)
+export function phaseTime(phase){
+ return phase<0?0:clamp(.045+phase*1.13)
 }
 export function phaseAway(c,m,actor,phase,...box){
- draw(c,m,actor,phaseTime(phase,actor.result==='queue'),...box)
+ draw(c,m,actor,phaseTime(phase),...box)
+}
+export function paintIntact(c,m,actor,x=0,y=0,w=1280,h=720){
+ intact(c,portrait(m,actor),actor,x,y,w,h)
 }
 const solo=[0,0,0,0,.06,.10,.14,.18,.23,.29,.37,.46,.57,.66,.76,.88]
 export function soloPhase(c,m,actor,frame){
