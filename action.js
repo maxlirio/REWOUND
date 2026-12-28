@@ -1,9 +1,9 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {loadFlight,flyby} from './flight.js?v=1'
-import {paintOrder,prepareOrder} from './order.js?v=2'
+import {loadFlight,flyby} from './flight.js?v=2'
+import {paintOrder,prepareOrder} from './order.js?v=3'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
-import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=5'
+import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=6'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
 import {impact,impactPath,impactContact} from './battle.js?v=5'
 import {cmd,token} from './engine.js?v=17'
@@ -12,7 +12,7 @@ const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'
 // Chest or hull coordinates in each original painting. Re-check when art changes.
 export const centers={
- d1:[.49,.4],d2:[.52,.36],d5:[.5,.35],d6:[.49,.37],
+ d1:[.49,.4],d2:[.535,.415],d5:[.5,.35],d6:[.49,.37],
  d7:[.55,.39],d9:[.49,.35],d11:[.51,.38],d12:[.45,.39],
  d13:[.46,.35],d15:[.48,.35],d18:[.52,.34],d20:[.47,.37],
  f3:[.54,.36],f6:[.5,.33],f9:[.5,.33],f7:[.51,.37],

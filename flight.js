@@ -1,5 +1,5 @@
 import {file} from './cast.js?v=1'
-import {phaseAway} from './rupture.js?v=5'
+import {phaseAway} from './rupture.js?v=6'
 
 // The aircraft is a single full-frame painting with its wheels up. Keep
 // the land far below it, including when a shared spell has several targets.

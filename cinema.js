@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=5'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=12'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=13'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=13'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=14'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -9,7 +9,9 @@ function loadPainting(path){
    const img=new Image()
    img.onload=()=>resolve(img)
    img.onerror=reject
-   img.src=path.endsWith("/run-d2.webp")?path+"?v=5":/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
+   if(path.endsWith('/glass-d2.webp'))img.src=path+'?v=2'
+   else if(path.endsWith('/run-d2.webp'))img.src=path+'?v=5'
+   else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=2'

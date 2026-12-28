@@ -1,10 +1,10 @@
 import {tile,article} from './cast.js?v=1'
 
-// The fighter has a dedicated painting. Other subjects occupy the first
-// frame of their matching 3 × 3 sheets.
+// Stalker and Fighter have dedicated paintings. The older 3 × 3 sheets
+// store the intact portrait in the first frame.
 const portrait=(m,actor)=>actor.k==='fighter'?m.airborne:article(m,'glass-',actor)
 function intact(c,sheet,actor,x,y,w,h){
- if(actor.k==='fighter')c.drawImage(sheet,x,y,w,h)
+ if(actor.k==='fighter'||actor.k==='d2')c.drawImage(sheet,x,y,w,h)
  else tile(c,sheet,3,3,0,x,y,w,h)
 }
 

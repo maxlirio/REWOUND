@@ -1474,11 +1474,13 @@ test('The Assassin and ordering Commanders keep complete silhouettes through the
    const sequence=[]
    for(let frame=0;frame<n;frame++){
      const leads=traceFrame(plan,paintAction,frame/5).filter(d=>d[0]==='lead'||d[0]==='gesture')
-     assert.equal(leads.length,1,plan.source+' frame '+frame)
+     assert.ok(leads.length,plan.source+' frame '+frame)
      const cell=pose(leads[0])
      assert.ok(allowed.includes(cell),plan.source+' pose '+cell)
      const restored=plan.source==='c4'&&cell>=9
-     assert.equal(leads[0][0],restored?'gesture':'lead')
+     // During Soren’s reach a clipped glove from cel 4 follows the cuff.
+     assert.deepEqual(leads.map(d=>d[0]),restored?['gesture','gesture']:['lead'])
+     if(restored)assert.equal(pose(leads[1]),4)
      sequence.push(cell)
    }
    assert.ok(new Set(sequence).size>=5)
@@ -1516,9 +1518,7 @@ test('The Commander and ground vehicles share a road, with no miniature vehicles
    assert.ok(x+w*(k==='armor'?1160:1265)/1280<1280,k+' should fit')
    assert.ok(height>casterHeight*(k==='armor'?1.35:1.02),k+' too small')
    const final=traceFrame(plan,paintAction,3.4)
-   assert.equal(final[0][0],'stage')
-   assert.ok(['gesture','lead'].includes(final[1][0]))
-   assert.equal(final.length,2)
+   assert.deepEqual(final.map(d=>d[0]),chief==='c4'?['stage','gesture','gesture']:['stage','lead'])
  }
 })
 
@@ -1584,8 +1584,9 @@ test('Every archive frame has a real source layer and finite coordinates',async(
      const layers=traceFrame(plan,paint,frame/25)
      // No prepared pixel buffers in this harness. The fallback must sample
      // only the intact top-left cell of each legacy 3×3 actor sheet.
-     for(const [name,x,y,w,h] of layers)if(name.startsWith('glass-')){
-       assert.deepEqual([x,y,w,h],[1,1,1664/3-2,936/3-2],name)
+     for(const [name,...box] of layers)if(name.startsWith('glass-')){
+       if(name==='glass-d2')assert.equal(box.length,4,'Stalker uses a full portrait')
+       else assert.deepEqual(box.slice(0,4),[1,1,1664/3-2,936/3-2],name)
      }
      if(frame<55)assert.ok(layers.length,plan.scene?.source||plan.key)
    }
