@@ -111,7 +111,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(!paced)return
    let film=recording
    if(!film){film=story('funding',e,i);appendScene(film)}
-   else if(!/^s\d+$/.test(film.source)){
+   // Iconoclast already shows the erased coin, including when Echo copies it.
+   else if(!/^s\d+$/.test(film.source)&&film.mark?.k!=='funding'){
      while(film.after)film=film.after
      if(film.source!=='funding')film=film.after=story('funding',e,i)
    }
@@ -307,6 +308,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
         options.push({...opt('Erase '+C[key].n,seat,key,who(seat),seat===i?0:2),flag:e+'-'+seat})
       }
       a=yield* ask(i,k==='d20'?'Erase a Legacy in '+era(e):'Choose a Legacy or effect',options,k)
+      // Flags are counts, not cards. The chosen seat (including zero) identifies the token.
+      if(k==='d20'&&recording&&a!=null)recording.mark=typeof a==='number'?{k:a===side?'pam':'bull',i:a}:publicUnit(a)
       if(a==='bonus')x.bonus=g.round+1
       else if(typeof a==='number'){
         b.flags[a]--
@@ -434,8 +437,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'paratrooper':yield* shift(i,k,[x],nums.filter(n=>!us(n,i).length));break;
     case 's3':
       if(yield* payFunding(x,i,2)){
-        purge(yield* pick(i,'Purge one opposing unit',foe,k,false,y=>rev(y)&&!cmd(y)?6:1))
-        purge(yield* pick(i,'Purge one friendly unit',own,k,false,y=>rev(y)&&!cmd(y)?1:6))
+        // Funding is the cost. Resolve each purge independently in card order.
+        if(foe.length)purge(yield* pick(i,'Purge one opposing unit',foe,k,false,y=>rev(y)&&!cmd(y)?6:1))
+        if(own.length)purge(yield* pick(i,'Purge one friendly unit',own,k,false,y=>rev(y)&&!cmd(y)?1:6))
       }
       break
     case 's5':funding(j,e).forEach(purge);break
@@ -520,7 +524,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          if((passage||repeatable(a))&&!actionTargets(a,i).length)continue
          if(a.k==='p2'&&!E[loc(a)].flags.some(Boolean))continue
          if(a.k==='p6'&&(!E[loc(a)].flags[i]||!(i===side?available():adj(loc(a)).some(n=>E[n].flags[side]))))continue
-         if(a.k==='s3'&&(!us(loc(a),i).length||!us(loc(a),1-i).length||budget(a,i).length<minimum(i,2)))continue
+         if(a.k==='s3'&&budget(a,i).length<minimum(i,2))continue
          if(a.k==='s5'&&!funding(1-i,loc(a)).length)continue
          if(a.k==='s6'&&!budget(a,i).length)continue
          if(a.k==='s9'&&(cur<=2||budget(a,i).length<minimum(i,3)))continue

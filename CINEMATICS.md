@@ -99,6 +99,8 @@ Stalker plays only when its passive actually moves it at the end of an Era. The 
 
 ## The Shard of Time Travel
 
+Iconoclast shows the chosen Legacy in a window of time. On contact the artwork turns blue and blows away, leaving the plaza empty. The same shot applies when Echo copies the ability. Without a target, the hammer stays down. The gallery lets you preview all 13 Legacies, including Funding and both Reformation tokens.
+
 The ten chapters use [shard.js](shard.js). At the protest, the crowd calls up the steps and raises the two placards in succession. Kairos 1.0 and 2.0 each show a single passenger at the capsule. The doors open, the passenger steps inside, and the doors shut. Hold the glow through the final frame. Both use the same shot for every target. Kairos 2.0 still purges its passenger at round end without replaying a film. Kairos 3.0 uses the wired shard. Breakthrough opens in an empty hall. A recovered Revisionist steps through only when the effect succeeds.
 
 The Funding reel uses blank gold coins. Its captions count gains, payments and transfers, including the route between Eras. The shared 12-second ending moves from a page turning in the ledger to the first crossing and sunrise above the institute.

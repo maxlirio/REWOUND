@@ -15,7 +15,7 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 
 Both players pursue **Profiting Off Time**. Secure a Historical card to put one of the 15 shared Funding tokens in its Era. At the end of an Era, choose how much Funding to carry forward. Spent and purged Funding returns to the common supply. Select the Funding pile to see the reserve and each player’s purged Revisionists.
 
-You cannot discard units, add Legacies to a Queue or play Rewind cards. Tap Dr. Eames when he glows to spend a local Funding and move a friendly unit into an earlier Era. Activate Kairos 3.0 in Era IV or V to return to III. Legacies and Funding stay put.
+You cannot discard units, add Legacies to a Queue or play Rewind cards. Kairos 1.0 costs two local Funding before discounts. Purge one opposing unit if present, then one friendly unit if present. If your opponent is alone in the Era, only their unit is purged. Tap Dr. Eames when he glows to spend a local Funding and move a friendly unit into an earlier Era. Activate Kairos 3.0 in Era IV or V to return to III. Legacies and Funding stay put.
 
 Once someone Secures **Going Public** while Era V is current, the player with fewer purged Revisionists wins. Initiative breaks a tie.
 

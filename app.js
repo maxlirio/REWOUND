@@ -1,10 +1,10 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=16'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=17'
 import {matchups,encounter} from './battle.js?v=6'
-import {theater,finale} from './cinema.js?v=23'
+import {theater,finale} from './cinema.js?v=24'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=19';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=20';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -845,7 +845,9 @@ function gallery(){
      return [s==='d'?'Revisionists':s==='x'?'Rewinds':S[s][0],group]
    }),['Endings',[...chiefs,'rA','rB','pA','pB','wA','wB','sA']]
  ]
- const options=Object.keys(C).filter(k=>unit({k})).sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')
+ const targets=(label,accept)=>'<optgroup label="'+esc(label)+'">'+Object.keys(C).filter(accept)
+   .sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')+'</optgroup>'
+ const options=targets('Units',k=>unit({k}))+targets('Legacies · '+C.d20.n,k=>canTarget('d20',k))
  const extras='<details class="filmsettings"><summary>Cast &amp; battlefield options</summary><div>'+
    '<label>Shared effects<select id="film-setting"><option value="">Match the cast</option>'+Object.entries(S).map(([key,[name]])=>'<option value="'+key+'">'+esc(name)+'</option>').join('')+'</select></label>'+
    '<label>Revisionist target<select id="film-seat"><option value="">Original colors</option><option value="0">Blue</option><option value="1">Red</option></select></label>'+

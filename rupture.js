@@ -39,9 +39,41 @@ const sources=new WeakMap()
 export function preparePhase(m,actor,surface,center){
  if(!surface)return
  const sheet=portrait(m,actor)
+ prepareWash(sheet,surface,center,ctx=>intact(ctx,sheet,actor,0,0,W,H))
+}
+
+// Iconoclast strikes the selected Legacy as a window into its own scene.
+// Keep the public card image sharp until the moment of contact.
+function windowArt(c,sheet){
+ c.save()
+ c.beginPath()
+ c.moveTo(817,364);c.lineTo(849,204);c.lineTo(1250,160)
+ c.lineTo(1215,414);c.lineTo(1140,530);c.lineTo(877,520);c.closePath()
+ c.lineWidth=7;c.strokeStyle='#d9ffff'
+ c.shadowBlur=28;c.shadowColor='#80edff'
+ c.stroke();c.shadowBlur=0;c.clip()
+ const size=Math.max(436/sheet.width,376/sheet.height)
+ const w=sheet.width*size,h=sheet.height*size
+ c.drawImage(sheet,1033-w/2,345-h/2,w,h)
+ c.lineWidth=8;c.strokeStyle='#d3fbffe6';c.stroke()
+ c.restore()
+}
+export function prepareLegacy(sheet,surface){
+ if(surface)prepareWash(sheet,surface,[.64,.50],ctx=>{
+   ctx.scale(W/1280,H/720);windowArt(ctx,sheet);ctx.resetTransform()
+ },true)
+}
+export function eraseLegacy(c,sheet,phase){
+ const t=phaseTime(phase)
+ if(t>=1)return
+ const state=sources.get(sheet)
+ if(!state||!t)return windowArt(c,sheet)
+ c.drawImage(dissolve(state,t),0,0,1280,720)
+}
+function prepareWash(sheet,surface,center,render,fromLeft=false){
  if(sources.has(sheet))return
  const canvas=surface(W,H),ctx=canvas.getContext('2d',{willReadFrequently:true})
- intact(ctx,sheet,actor,0,0,W,H)
+ render(ctx)
  const src=ctx.getImageData(0,0,W,H)
  const data=src.data,{fold}=flow()
  const front=new Float32Array(W*H),radius=new Float32Array(W*H)
@@ -51,7 +83,7 @@ export function preparePhase(m,actor,surface,center){
  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
    if(!data[4*i+3])continue
    const u=x-W*center[0],v=y-H*center[1]
-   const edge=.48-u/970+v/1560+fold[i]*.87
+   const edge=(fromLeft ? .17+u/390 : .48-u/970)+v/1560+fold[i]*.87
    front[i]=edge
    radius[i]=Math.sqrt(u*u+v*v)/308+fold[i]*.44
    if(data[4*i+3]<112||rand()>.026)continue

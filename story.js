@@ -1,15 +1,15 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=17'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=18'
 import {battlePlan,paintBattle,troops} from './battle.js?v=6'
-import {shardKeys,shardPlan,paintShard} from './shard.js?v=3'
-import {loadFlight,flight,flyby,sky} from './flight.js?v=5'
-import {phaseAway} from './rupture.js?v=9'
+import {shardKeys,shardPlan,paintShard} from './shard.js?v=4'
+import {loadFlight,flight,flyby,sky} from './flight.js?v=6'
+import {phaseAway,eraseLegacy} from './rupture.js?v=10'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=3'
 import {paintStasis} from './stasis.js?v=4'
-import {reactionCells} from './action.js?v=17'
+import {reactionCells} from './action.js?v=18'
 import {cards} from './cards.js?v=3'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=19'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=20'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
@@ -31,6 +31,13 @@ export function storyPlan(scene){
  if(scene.kind==='assassin')return actionPlan('assassin',scene.cast,scene.fromRight,'d7',scene)
  const k=scene.source
  if(shardKeys.includes(k))return shardPlan(scene)
+ if(k==='d20'||scene.copied?.k==='d20'){
+   const target=scene.mark?.k
+   const files={main:roll('d20')}
+   if(canTarget('d20',target))files.legacy='assets/'+target+'.webp'
+   return {key:'story',scene,files,targets:[],cuts:[],iconoclast:true,
+     audio:root+(files.legacy?'iconoclast':'cloth')+'.mp3'}
+ }
  const name=k[0]==='x'?'sandglass':k==='r10'&&!scene.assassinated?'safe':k
  const files={main:roll(name)}
  const victims=(scene.losses||[]).filter(unit)
@@ -90,6 +97,7 @@ export function inScenario(mode,k){
  return k[0]===mode
 }
 export function canTarget(source,k,chief){
+ if(source==='d20')return cards[k]?.t==='Legacy'
  if(!Object.hasOwn(reactionCells,k))return false
  switch(source){
    case 'assassin':case 'lance':case 'bomb':case 'release':
@@ -116,7 +124,7 @@ export function canTarget(source,k,chief){
    default:return false
  }
 }
-const examples={d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18:'d13',
+const examples={d20:'s3',d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18:'d13',
  f4:'d9',f5:'f6',f7:'f6',f9:'f3',f10:'f7',p4:'luther',pope:'luther',
  r4:'r1',r6:'r5',r7:'r1',r8:'r4',r9:'r1',r10:'r4',
  w1:'infantry',w3:'infantry',w5:'armor',w7:'paratrooper',w9:'fighter',
@@ -132,6 +140,7 @@ export function preview(source,target=examples[source]){
  const shift=(from,to,via=source)=>base.moves.push({...who,from,to,via})
  const funds=(amount,i=0)=>base.changes=[{k:'funding',amount,i,e}]
  switch(source){
+   case 'd20':base.mark=who;break
    case 's1':funds(2);break
    case 's2':funds(1);break
    case 's3':funds(-2);break
@@ -169,6 +178,7 @@ export function preview(source,target=examples[source]){
    case 'r4':arrival(target,who.id);break
    case 'd18':
      base.copied=who
+     if(target==='d20')base.mark={k:examples.d20,id:52,i:1}
      if(target==='d7')return {...base,kind:'assassin',cast:[{k:'d9',id:52,i:1}]}
      if(target==='d13')base.moves.push({k:'d9',id:52,i:1,from:e,to:e+1,via:'d13'})
      break
@@ -401,6 +411,14 @@ function assembly(c,p,m,t){
 }
 function paintChapter(c,p,m,t){
  const {scene:s,gain}=p,k=s.source
+ if(p.iconoclast){
+   // The hammer meets the left edge of the window on exposure nine.
+   // With no Legacy in the Era he stops without swinging.
+   const j=Math.min(15,exposureAt(t))
+   drawCel(c,m.main,m.legacy?j:[0,0,0,0,1,1,1,2,2,2,2,2,2,2,2,2][j],'d20')
+   if(m.legacy)eraseLegacy(c,m.legacy,(t-1.6)/1.45)
+   return
+ }
  if(s.condemned){
    if(t<2.6)rollAt(c,m.main,t,2.6,k)
    else cell(c,m.sentence,rescues.indexOf(k))

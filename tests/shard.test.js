@@ -101,6 +101,51 @@ test('Discounted Kairos 1.0 purges both targets, Breakthrough rescues its own un
   assert.equal(last.win,1)
 })
 
+for(const [keep,label] of [[1,'only opposing units'],[0,'only friendly units'],[null,'no units']]){
+  test('Kairos 1.0 pays local Funding and resolves with '+label+' in its Era',()=>{
+    // Both sides deploy for cleanup. Courier gives Blue the power to Secure
+    // Kairos before either side clears its units from Era II.
+    const players=teams()
+    players[0].picks=[...events,'d11','d1']
+    const {states,scene}=match((v,p,find)=>{
+      if(v.round===2){
+        if(p.kind==='turn')return find(deploy)
+        if(p.source==='funding')return 'Leave all'
+        if(p.title.startsWith('Cleanup')&&p.i!==keep)return find(o=>o.k)
+      }
+      if(v.round===3){
+        if(p.kind==='turn')return find(action('s3'))
+        if(p.source==='s1')return 'Pay 2'
+        if(p.source==='s3')return o=>o.k==='d11'
+      }
+    },0,players)
+    const before=states.find(v=>v.round===3&&v.prompt?.kind==='turn')
+    const units=before.E[1].rows.filter(unit)
+    assert.deepEqual([...new Set(units.map(x=>x.i))],keep===null?[]:[keep])
+    assert.ok(before.prompt.opts.some(action('s3')))
+    const after=scene('s3')
+    assert.equal(coins(after,0,1),coins(before,0,1)-2)
+    assert.equal(after.reserve.funding,before.reserve.funding+2)
+    assert.deepEqual(after.scene.changes,[{k:'funding',i:0,e:1,amount:-2}])
+    const removed=units.filter(x=>x.k==='d11')
+    assert.equal(removed.length,keep===null?0:1)
+    assert.deepEqual(after.scene.losses,removed.map(({id,k,i})=>({id,k,i,kind:'purge'})))
+    assert.deepEqual(after.ban.map(x=>x.id),removed.map(x=>x.id))
+  })
+}
+
+test('Kairos 1.0 cannot spend Funding carried to another Era',()=>{
+  const {states}=match((v,p,find)=>{
+    if(v.round===2&&p.i===0&&p.kind==='turn')return find(deploy)
+    if(v.round===2&&p.source==='funding')return 'Move 4'
+  })
+  const v=states.find(v=>v.round===3&&v.prompt?.kind==='turn')
+  assert.ok(v.E[1].rows.some(x=>x.k==='s3'&&x.i===v.prompt.i))
+  assert.equal(coins(v,0,1),0)
+  assert.equal(coins(v,0,2),4)
+  assert.ok(!v.prompt.opts.some(action('s3')))
+})
+
 test('Combustion permits a Revisionist payment, and Activists remove only opposing local Funding',()=>{
   const {scene,result}=match((v,p,find)=>{
     if(v.round===2&&p.i===1&&p.kind==='turn')return find(deploy)

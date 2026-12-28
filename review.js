@@ -87,6 +87,8 @@ export function review(){
      units(section,n(k),batch.filter(t=>canTarget(k,t)),t=>storyPlan(preview(k,t)))
    }
  }
+ const legacies=Object.keys(C).filter(k=>canTarget('d20',k))
+ insert('Revisionist choices',n('d20'),legacies.map(k=>seat(n(k),storyPlan(preview('d20',k)),[k])))
  const section=main.s+' · choices'
  const cost=amount=>[{k:'funding',amount,e:2,i:0}]
  const cases=[

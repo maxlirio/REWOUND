@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=6'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=16'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=17'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=17'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=18'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -11,13 +11,14 @@ function loadPainting(path){
    img.onerror=reject
    if(/\/(run|act|glass)-s5\.webp$/.test(path))img.src=path+'?v=3'
    else if(/\/run-s(1|3|6|9|10)\.webp$/.test(path))img.src=path+'?v=2'
+   else if(path==='assets/s9.webp'||path.endsWith('/run-d20.webp'))img.src=path+'?v=2'
    else if(path.endsWith('/glass-d2.webp')||path.endsWith('/run-d6.webp'))img.src=path+'?v=2'
    else if(path.endsWith('/run-d2.webp'))img.src=path+'?v=5'
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=3'
-import {eras} from './engine.js?v=19'
+import {eras} from './engine.js?v=20'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
@@ -28,6 +29,7 @@ export function finale(v){
 // Eras, and a Secure bonus can coincide with a cost in the same scene.
 export function queueCaption(label,scene){
  const k=scene?.source
+ if((k==='d20'||scene?.copied?.k==='d20')&&scene.mark)return label+' · '+C[scene.mark.k].n
  if(k!=='funding'&&!/^s\d+$/.test(k))return label
  const move=scene.moves?.[0]
  if(move){

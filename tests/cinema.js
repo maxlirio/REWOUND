@@ -65,11 +65,20 @@ try{
 
    await p.locator('.skip').click()
  }
- assert.equal(await p.locator('#preview-unit option').count(),44)
+ assert.equal(await p.locator('#preview-unit option').count(),57)
  const offered=k=>p.locator('[data-a="film:'+k+'"]').isVisible()
+ for(const legacy of ['f1','r2','p2','p6','p8','p10','pam','bull','s2','s3','s6','s9','funding']){
+   await p.selectOption('#preview-unit',legacy)
+   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d20'],legacy)
+ }
+ await p.selectOption('#preview-unit','s9')
+ await click('film:d20')
+ await p.waitForFunction(()=>document.querySelector('.theater video')?.currentTime>2.31)
+ await shot('iconoclast-kairos-3')
+ await p.locator('.skip').click()
  await p.selectOption('#preview-unit','s7')
  for(const k of ['s7','d15'])assert.ok(await offered(k))
- for(const k of ['s3','s4','s6','s8','terror','verdict'])assert.equal(await offered(k),false)
+ for(const k of ['d20','s3','s4','s6','s8','terror','verdict'])assert.equal(await offered(k),false)
  await p.selectOption('#preview-unit','d2')
  assert.ok(await offered('s8'))
  await p.selectOption('#preview-unit','luther')
