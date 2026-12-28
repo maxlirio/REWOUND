@@ -113,7 +113,13 @@ try{
    await shot(self?'commander-self-split':'commander-target-split')
    // Once all splinters clear, the only difference between the two
    // views is Soren on the left. Both use the same Paris background.
-   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>3.27)
+   await p.waitForFunction(()=>{
+     const video=document.querySelector('.theater video')
+     if(!video||video.currentTime<3.27)return false
+     video.pause()
+     return true
+   })
+   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
    const hasCommander=await p.locator('.theater canvas').evaluate(async canvas=>{
      const image=new Image()
      image.src='films/cast/settings.webp'
@@ -130,7 +136,8 @@ try{
    })
    assert.equal(hasCommander,!self)
    await shot(self?'commander-empty':'commander-remains')
-   await p.locator('.skip').click()
+   await p.locator('.theater video').evaluate(video=>video.play())
+   await p.waitForSelector('.theater',{state:'hidden',timeout:3500})
  }
  await p.selectOption('#preview-unit','')
  await p.selectOption('#film-setting','p')
