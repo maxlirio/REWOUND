@@ -1,12 +1,12 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {loadFlight,flyby} from './flight.js?v=2'
-import {paintOrder,prepareOrder} from './order.js?v=3'
+import {loadFlight,flyby} from './flight.js?v=3'
+import {paintOrder,prepareOrder} from './order.js?v=4'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
-import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=6'
-import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
-import {impact,impactPath,impactContact} from './battle.js?v=5'
-import {cmd,token} from './engine.js?v=17'
+import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=7'
+import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=2'
+import {impact,impactPath,impactContact} from './battle.js?v=6'
+import {cmd,token} from './engine.js?v=18'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'
@@ -16,6 +16,7 @@ export const centers={
  d7:[.55,.39],d9:[.49,.35],d11:[.51,.38],d12:[.45,.39],
  d13:[.46,.35],d15:[.48,.35],d18:[.52,.34],d20:[.47,.37],
  f3:[.54,.36],f6:[.5,.33],f9:[.5,.33],f7:[.51,.37],
+ s1:[.5,.35],s5:[.5,.82],s7:[.5,.35],
  r1:[.46,.36],r4:[.53,.38],r5:[.5,.36],r7:[.49,.34],
  r9:[.45,.37],p1:[.5,.36],p3:[.5,.35],p5:[.48,.35],
  p9:[.41,.34],luther:[.44,.36],pope:[.46,.4],
@@ -105,7 +106,7 @@ export function prepareArt(plan,images,surface){
    const {k}=target
    const layer=lethal(target)?k==='revolutionary'?'fall':'impact-'+k:reactionCells[k][0]
    if(!images[layer])throw Error('Missing '+layer)
-   if(!lethal(target))preparePhase(images,target,surface,centers[k])
+   if(!lethal(target)&&target.result!=='purge')preparePhase(images,target,surface,centers[k])
  }
 }
 export function projectile(t,x,y){

@@ -33,6 +33,9 @@ Match each public card ID to the card painting in `assets/ID.webp`, the movement
 | p9 | Charles V | Blue fade | Blue fade | Phase and return | — |
 | luther | Martin Luther | Blue fade | Blue fade | Phase and return | — |
 | pope | Pope Leo X | Blue fade | Blue fade | Phase and return | — |
+| s1 | Donovan Hiedrich | Blue fade | Blue fade | Phase and return | — |
+| s5 | Historical Rights Activists | Blue fade | Blue fade | Phase and return | — |
+| s7 | Dr. Eames | Blue fade | Blue fade | Phase and return | — |
 | c1 | Mara Vale | Blue fade | Blue fade | Phase and return | — |
 | c2 | Idris Okoro | Blue fade | Blue fade | Phase and return | — |
 | c3 | Lin Ren | Blue fade | Blue fade | Phase and return | — |
@@ -59,18 +62,18 @@ In the archive, select a target to narrow the available films. Open **Cast & bat
 
 ## Historical chapters
 
-| No. | French Revolution | Reformation | Ides of March | World War II |
-| --- | --- | --- | --- | --- |
-| 01 | Tennis Court Oath | John Huss | Mark Antony | Evacuation of Dunkirk |
-| 02 | Storming of the Bastille | The Ninety-Five Theses | Dictator for Life | Battle of Britain |
-| 03 | Lafayette | Philipp Melanchthon | The Lupercalia | Operation Barbarossa |
-| 04 | March on Versailles | Diet of Worms | Gaius Cassius | Battle of Moscow |
-| 05 | Flight to Varennes | Frederick the Wise | Marcus Brutus | Battle of Midway |
-| 06 | Olympe de Gouges | German New Testament | Calpurnia’s Dream | Stalingrad |
-| 07 | Robespierre | Augsburg Confession | Decimus Brutus | Operation Husky |
-| 08 | Reign of Terror | Schmalkaldic League | Artemidorus’s Warning | Monte Cassino |
-| 09 | Napoleon Bonaparte | Charles V | Gaius Trebonius | D-Day |
-| 10 | Fall of Robespierre | Peace of Augsburg | The Ides of March | Battle of the Bulge |
+| No. | French Revolution | Reformation | Ides of March | World War II | The Shard of Time Travel |
+| --- | --- | --- | --- | --- | --- |
+| 01 | Tennis Court Oath | John Huss | Mark Antony | Evacuation of Dunkirk | Donovan Hiedrich |
+| 02 | Storming of the Bastille | The Ninety-Five Theses | Dictator for Life | Battle of Britain | Project Rewind |
+| 03 | Lafayette | Philipp Melanchthon | The Lupercalia | Operation Barbarossa | Kairos 1.0 |
+| 04 | March on Versailles | Diet of Worms | Gaius Cassius | Battle of Moscow | Unscheduled Combustion |
+| 05 | Flight to Varennes | Frederick the Wise | Marcus Brutus | Battle of Midway | Historical Rights Activists |
+| 06 | Olympe de Gouges | German New Testament | Calpurnia’s Dream | Stalingrad | Kairos 2.0 |
+| 07 | Robespierre | Augsburg Confession | Decimus Brutus | Operation Husky | Dr. Eames |
+| 08 | Reign of Terror | Schmalkaldic League | Artemidorus’s Warning | Monte Cassino | Breakthrough |
+| 09 | Napoleon Bonaparte | Charles V | Gaius Trebonius | D-Day | Kairos 3.0 |
+| 10 | Fall of Robespierre | Peace of Augsburg | The Ides of March | Battle of the Bulge | Going Public |
 
 There are also twenty deck cards, four Rewinds, Martin Luther and Pope Leo X. Public events are assembled after targeting and protection. Private hands, rejected choices and hidden draws do not drive cinematics.
 
@@ -94,6 +97,12 @@ The archive has 31 directed matchups at printed Power. The rules allow equal or 
 
 Stalker plays only when its passive actually moves it at the end of an Era. The departure and arrival Queues share one clock and one painting. The painted blue fracture occupies the gutter between them. An empty Era in the middle folds away for the crossing, then the original board returns. Keep the watch on the near wrist and alternate the arm swing opposite the stepping leg. The caption uses the actual departure and arrival. Two simultaneous Stalkers share a crossing and the caption counts them. A cleanup film finishes first. A deployment, a blocked move or another card moving Stalker never triggers this sequence.
 
+## The Shard of Time Travel
+
+The ten chapters use [shard.js](shard.js). Keep the protest in a distant view of the whole crowd. Kairos 1.0 cuts to the two actual units, Kairos 2.0 moves the selected unit or machine, and Kairos 3.0 uses the wired shard. Breakthrough opens in an empty hall. A recovered Revisionist steps through only when the effect succeeds.
+
+The Funding reel uses blank gold coins. Its captions count gains, payments and transfers, including the route between Eras. The shared 12-second ending moves from an investor signing the ledger to the first crossing and sunrise above the institute.
+
 ## Motion and sound
 
 A full-length action sheet holds 16 consecutive paintings. The game samples the media clock in [cels.js](cels.js) at five frames per second and draws only when the exposure changes. The review uses the same painters. Film times come from the media, so holding the last pose does not delay the next turn.
@@ -108,6 +117,6 @@ Check [the Commander gestures](order.js) in the Queue and at full size. Lin begi
 
 ## Review catalogue
 
-[review.js](review.js) builds 594 screens with 1805 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, twelve endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
+[review.js](review.js) builds 775 screens with 2,404 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, thirteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
 
 When adding a unit, follow the [art checklist](ART-DIRECTION.md), update the assignments and run the rules, rendering and two-browser tests. Refresh the review and index before publishing.

@@ -28,6 +28,7 @@ const centre={
  luther:[164,167,171,171,181,171,186,203],
  pope:[158,158,161,167,169,178,185,201],
  f7:[185,179,194,200,209,196,226,245],
+ s1:Array(8).fill(208),s5:Array(8).fill(208),s7:Array(8).fill(208),
  c1:[145,148,166,149,172,183,193,203],
  c2:[198,200,206,227,241,246,236,220],
  c3:[178,180,184,184,186,184,189,211],
@@ -49,14 +50,22 @@ export function placeOf(scene,actors=[]){
    if(!k)continue
    if(k==='pope'||k==='luther')return 'p'
    if(k==='revolutionary')return 'f'
-   if(/^[frpw]\d/.test(k))return k[0]
+   if(k==='funding')return 's'
+   if(/^[frpws]\d/.test(k))return k[0]
    if(['infantry','artillery','fighter','paratrooper','armor','engineer'].includes(k))return 'w'
  }
  return 'f'
 }
 const sites={r10:4,p4:5,verdict:6,f4:7,f5:8,w7:9,w1:10,w9:11,f9:12,r6:13,w5:14,w3:15}
 export function loadSet(files,scene,actors=[]){
- const site=sites[scene?.source]??'frpw'.indexOf(placeOf(scene,actors))
+ const place=placeOf(scene,actors)
+ // The new laboratory is one complete painting. Negative tile numbers
+ // select a full frame for the wide shot and the Assassin's close view.
+ if(place==='s'){
+   files.stage=file('shard')
+   return -1
+ }
+ const site=sites[scene?.source]??'frpw'.indexOf(place)
  files.stage=file(['settings','interiors','fronts','rally'][site>>2])
  return site%4
 }
@@ -64,6 +73,7 @@ export function loadActors(files,cast){
  for(const actor of cast)files['act-'+actor.k]=file('act-'+actor.k)
 }
 export function landscape(c,m,tile){
+ if(tile<0){c.drawImage(m.stage,0,0,1280,720);return}
  const img=m.stage,w=img.width/2,h=img.height/2
  c.drawImage(img,w*(tile%2)+5,h*(tile>>1)+4,w-10,h-8,0,0,1280,720)
 }
@@ -124,7 +134,8 @@ export function player(c,m,actor,index,x=640,height=688,flip=false,y=724){
  c.save()
  if(flip){c.translate(2*x,0);c.scale(-1,1)}
  if(k==='armor'||k==='artillery')shadow(c,x,y-height*.115,w*.37)
- if(['d1','d2','d5','d6','d15','d18','d20','c3','c4','c6','paratrooper'].includes(k))shadow(c,x,y-height*(k==='paratrooper'?.12:.014),w*.23)
+ if(k==='s5')shadow(c,x,y-height*.014,w*.33)
+ if(['d1','d2','d5','d6','d15','d18','d20','c3','c4','c6','paratrooper','s1','s7'].includes(k))shadow(c,x,y-height*(k==='paratrooper'?.12:.014),w*.23)
  tile(c,img,4,2,frame,x-centre[k][frame]*w/416,y-height,w,height)
  c.restore()
 }

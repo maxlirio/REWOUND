@@ -1,7 +1,7 @@
-import {fieldScenes} from './battle.js?v=5'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=13'
+import {fieldScenes} from './battle.js?v=6'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=14'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=14'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=15'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -14,12 +14,32 @@ function loadPainting(path){
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
-import {cards as C} from './cards.js?v=2'
-import {eras} from './engine.js?v=17'
-const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB'])
+import {cards as C} from './cards.js?v=3'
+import {eras} from './engine.js?v=18'
+const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
+ if(v.mode==='s')return 'sA'
  return v.mode==='f'?v.P[v.win].chief.k:v.mode+(v.win===v.side?'A':'B')
+}
+// Count the actual public transfers. A single payment may span several
+// Eras, and a Secure bonus can coincide with a cost in the same scene.
+export function queueCaption(label,scene){
+ const k=scene?.source
+ if(k!=='funding'&&!/^s\d+$/.test(k))return label
+ const move=scene.moves?.[0]
+ if(move){
+   const count=k==='funding'&&scene.moves.length>1?' ×'+scene.moves.length:''
+   return label+count+' · '+eras[move.from]+' → '+eras[move.to]
+ }
+ if(scene.restored)return label+' · '+C[scene.restored.k].n
+ if(k==='s6'&&scene.losses?.length)return label+' · Purge'
+ const changes=scene.changes?.filter(x=>x.k==='funding')||[]
+ const gain=changes.reduce((n,x)=>n+Math.max(0,x.amount),0)
+ const spent=changes.reduce((n,x)=>n+Math.max(0,-x.amount),0)
+ if(k==='s9'&&spent)return label+' → '+eras[2]
+ const count=[gain?'+'+gain:'',spent?'−'+spent:''].filter(Boolean).join(' / ')
+ return count?label+' · '+count+(k==='funding'?'':' Funding'):label
 }
 function warrants(layer,cast){
  for(const {k,e,i} of cast){
@@ -217,7 +237,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
      box.className='queue-film'
      const label=plan?.selfErase?C[plan.targets[0].k].n+' · Self-erasure':C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
      box.setAttribute('role','group')
-     box.setAttribute('aria-label',label)
+     box.setAttribute('aria-label',queueCaption(label,scene))
      queue.append(box)
      if(!jump){
        frameQueue?.(queue)

@@ -42,3 +42,7 @@ Whenever a unit is added, add its card painting and new unit-specific painted ac
 - For every new unit painting, mark the chest or hull in the centers table in action.js. Verify that shots from both sides meet that point. Play Time Bomb as one explosion followed by individual reactions in resolution order, showing larger groups in parallel with synchronized gusts.
 - Update [the coverage table](CINEMATICS.md), reactionCells in action.js and the escort order in story.js together. Add new artwork for each new unit. Never reuse a different character in a reaction. Keep the camera and set reference next to the card painting when generating or checking a new shot.
 - Run the unit tests, then preview both Assassin directions, Lance, a group erasure and the appropriate purge. The game composes the scenes from public IDs and media time. Keep private choices and unplayed cards out of the animation data.
+
+## The Shard of Time Travel
+
+Keep the oil daubs broad. Frame Historical Rights Activists as an anonymous crowd on the steps, with banners and smoke carrying the movement. Keep the Funding coins blank, Donovan without spectacles, and Dr. Eames out of Breakthrough. The first two Kairos machines have twin coils and a central capsule. Kairos 3.0 connects to the same angular landscape shard used for Breakthrough.

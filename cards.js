@@ -804,5 +804,119 @@ export const cards = {
    "ON PLAY / COMMON GROUND",
    "You may move one token from an adjacent Era to this Era."
   ]
+ },
+ "s1": {
+  "n": "Donovan Hiedrich",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / I HAVE A PROPOSITION...",
+   "Gain one Funding in this Era.",
+   "PASSIVE / ...THAT WILL CHANGE HISTORY",
+   "When resolving the action of a friendly legacy, you may purge one less Funding (to a minimum of one)."
+  ]
+ },
+ "s2": {
+  "n": "Project Rewind",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "PASSIVE / GOVERNMENT SUPPORT",
+   "Whenever another friendly non-token legacy enters or leaves the play area, gain one Funding in that Era."
+  ]
+ },
+ "s3": {
+  "n": "Kairos 1.0",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "ACTION / UNSTABLE EXPERIMENT",
+   "Purge two friendly Funding in this Era. Purge one opposing unit in this Era. Purge one friendly unit in this Era."
+  ]
+ },
+ "s4": {
+  "n": "Unscheduled Combustion",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "When you play this card from your hand, you may play it under your opponent's control instead of your own.\n\nThe player who controls this card must either purge two friendly Funding from any Era or purge a Revisionist."
+  ]
+ },
+ "s5": {
+  "n": "Historical Rights Activists",
+  "t": "Unit",
+  "p": 2,
+  "r": [
+   "ACTION / DON'T PLAY WITH FIRE!",
+   "Purge all opposing Funding in this Era."
+  ]
+ },
+ "s6": {
+  "n": "Kairos 2.0",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "ACTION / THE TASTE OF POWER",
+   "Purge one friendly Funding in this Era. Move a unit from this Era to any Era, or move this legacy from this Era to any Era. If you moved a unit, purge that unit at the end of this round."
+  ]
+ },
+ "s7": {
+  "n": "Dr. Eames",
+  "t": "Unit",
+  "p": 2,
+  "r": [
+   "ON PLAY / ONE STEP AHEAD",
+   "If the top card of this Era's Queue is an Event and you have at least 3 Funding in this Era, purge all friendly Funding in this Era and secure that event.",
+   "PASSIVE / TOYING WITH TIME",
+   "Once per turn, you may purge one friendly Funding in this Era. If you do, move a friendly unit from this Era into any previous Era."
+  ]
+ },
+ "s8": {
+  "n": "Breakthrough",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Return a friendly purged Revisionist to your discard. If your opponent controls Historical Rights Activists, discard this card into your opponent's discard. Otherwise, discard this card."
+  ]
+ },
+ "s9": {
+  "n": "Kairos 3.0",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "ACTION / THE REAL DEAL",
+   "Purge three friendly Funding. [REWIND] to Era III."
+  ]
+ },
+ "s10": {
+  "n": "Going Public",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Place this card on the bottom of the Era V Queue."
+  ]
+ },
+ "funding": {
+  "n": "Funding",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "PASSIVE / MONEY SOLVES EVERYTHING",
+   "At the end of this Era, you may move this legacy to the next Era."
+  ]
+ },
+ "sA": {
+  "n": "Profiting Off Time",
+  "t": "Objective",
+  "p": null,
+  "r": [
+   "PASSIVE / INVENTING TIME TRAVEL",
+   "Players may not play Rewind cards. Legacies cannot be put into the Queue. When a player secures a Historical card, they gain one Funding in that Era. Units may not be discarded.",
+   "VICTORY / GATHER INVESTORS",
+   "When Going Public is secured while Era V is the current Era, the player who has the fewest purged friendly Revisionists wins the game. In a tie, the player with initiative wins."
+  ]
  }
 };

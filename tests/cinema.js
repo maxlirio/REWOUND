@@ -14,7 +14,8 @@ try{
  await p.waitForTimeout(500)
  await shot('gallery')
  const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
- assert.equal(keys.length,82)
+ assert.equal(keys.length,94)
+ for(const k of ['funding','sA',...Array.from({length:10},(_,j)=>'s'+(j+1))])assert.ok(keys.includes('film:'+k))
  assert.equal(new Set(keys).size,keys.length)
  for(const key of keys){
    await click(key)
@@ -36,7 +37,7 @@ try{
        await watch(1.38);await shot('first-target')
      }
      const name=key.slice(5)
-     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8','p4','f7'].includes(name)){
+     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8','p4','f7','s3','s4','s5','s6','s7','s8','s9','funding'].includes(name)){
        await watch(name==='command'?1.96:name==='terror'?1.19:2.31)
        await shot(name)
      }
@@ -60,8 +61,13 @@ try{
 
    await p.locator('.skip').click()
  }
- assert.equal(await p.locator('#preview-unit option').count(),41)
+ assert.equal(await p.locator('#preview-unit option').count(),44)
  const offered=k=>p.locator('[data-a="film:'+k+'"]').isVisible()
+ await p.selectOption('#preview-unit','s7')
+ for(const k of ['s3','s6','s7','d15'])assert.ok(await offered(k))
+ for(const k of ['s4','s8','terror','verdict'])assert.equal(await offered(k),false)
+ await p.selectOption('#preview-unit','d2')
+ assert.ok(await offered('s8'))
  await p.selectOption('#preview-unit','luther')
  assert.ok(await offered('d4'))
  assert.ok(await offered('p4'))

@@ -2,14 +2,22 @@
 
 [Play on GitHub Pages](https://maxlirio.github.io/REWOUND/) · [Full tabletop rules](https://maxlirio.github.io/REWOUND/rules.pdf)
 
-A two-player card game across five Eras. Choose a Commander, build a ten-card deck and rewrite history in the French Revolution, the Ides of March, World War II or the Protestant Reformation.
+A two-player card game across five Eras. Choose a Commander, build a ten-card deck and rewrite history in the French Revolution, the Ides of March, World War II, the Protestant Reformation or The Shard of Time Travel.
 
 ## Play with a friend
 
 1. Select **Create room**, pick a scenario and share the six-character code or invite link with one friend.
 2. Your friend can open the link or select **Join room** and type the code.
-3. Choose different Commanders. Keep the starter deck or swap cards. Each player selects **Choose Rewind**, picks one card and selects **Ready up**.
+3. Choose different Commanders. Keep the starter deck or swap cards. Select **Choose Rewind** and pick one card unless you’re playing The Shard of Time Travel. Then select **Ready up**.
 4. Drag a hand card onto a lit Era to play it. Release outside a highlighted space to cancel. Tap a hand card for its complete action list.
+
+## The Shard of Time Travel
+
+Both players pursue **Profiting Off Time**. Secure a Historical card to put one of the 15 shared Funding tokens in its Era. At the end of an Era, choose how much Funding to carry forward. Spent and purged Funding returns to the common supply. Select the Funding pile to see the reserve and each player’s purged Revisionists.
+
+You cannot discard units, add Legacies to a Queue or play Rewind cards. Tap Dr. Eames when he glows to spend a local Funding and move a friendly unit into an earlier Era. Activate Kairos 3.0 in Era IV or V to return to III. Legacies and Funding stay put.
+
+Once someone Secures **Going Public** while Era V is current, the player with fewer purged Revisionists wins. Initiative breaks a tie.
 
 ## At the table
 
@@ -22,7 +30,7 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 
 The host sets Queue speed in Settings or the Duel menu. Standard gives each card 1.45 seconds to reveal and 2.5 seconds to show the result. Quick uses 0.76 and 1.2 seconds. When a film plays, the host’s countdown waits for it to finish or be skipped. Required choices wait for the player. Either player can **Pause** the Queue, use **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
 
-Tokens sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
+Tokens other than Funding sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
 
 When advancing after cleanup, skip Eras with empty Queues. If Era II is empty, the game can go directly from Era I to Era III without an extra round or draw. Rewind still goes to the Era named on its card.
 
@@ -48,11 +56,11 @@ During play, each short film temporarily covers the cards in the affected Era’
 
 Open **Cinema** from the title screen. Search for a card or choose a chapter. Select a target above the gallery to change the cast. Open **Cast & battlefield options** to select a Commander, a capture flag or a token matchup before a capture. **Flag only** is the default.
 
-Each of the four scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.
+Each of the five scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.
 
 - Erased units turn blue and drift away on a breeze. The scenery stays still. This includes tokens, which return to the reserve. A Commander erasing themself appears alone. When a Commander erases another unit, you see both participants.
 - Assassin fires from either side. A non-token target fades into the breeze after the bullet hits. A token takes a physical hit or becomes a wreck.
 - Time Lance briefly sends the target out of view. The breeze reverses as the unit reforms and returns intact to the Queue.
 - Time Bomb detonates in place. Affected units fade in resolution order, with larger groups shown side by side. Reign of Terror follows the selected prisoner to the scaffold for a purge. An Initiative tie shows the actual units erased.
 - Each chosen Attrition or Barrage exchange plays before the capture. The flag belongs to the winning Objective and flies over the battlefield you just took. Capturing without exchanges plays the flag alone.
-- Paris uses the winning Commander. The other endings follow the winning faction. See [the scene catalogue](CINEMATICS.md) and [audio credits](audio/CREDITS.md).
+- Paris uses the winning Commander. The Shard ends with the public opening of the institute. The other endings follow the winning faction. See [the scene catalogue](CINEMATICS.md) and [audio credits](audio/CREDITS.md).
