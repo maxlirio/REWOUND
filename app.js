@@ -602,8 +602,21 @@ function listCard(x,sub='',action='detail:'+x.k+':'+(x.o??me)){
 function queueFace(x,j){
  return '<span class="position">'+(x.secured===view.round?'✓ ':'')+String(j+1).padStart(2,'0')+(j===0?' · Top':'')+'</span>'+face(x.k,x.o)
 }
+// Match the token majorities scored at the Peace of Augsburg. The
+// Protestant seat can belong to either player, independent of team color.
+function eraControl(b){
+ if(mode!=='p')return {crest:'',summary:''}
+ const pamphlets=b.flags[side],bulls=b.flags[1-side]
+ const counts=pamphlets+' Pamphlet'+(pamphlets===1?'':'s')+' · '+bulls+' Bull'+(bulls===1?'':'s')
+ if(pamphlets===bulls)return {crest:'',summary:pamphlets?'Tied · '+counts:'No tokens'}
+ const protestant=pamphlets>bulls
+ const crest='<i class="control-crest" data-faction="'+(protestant?'pam':'bull')+'" aria-hidden="true"></i>'
+ return {crest,summary:(protestant?'Protestant control':'Papal control')+' · '+counts}
+}
 function inspectEra(n){
  const b=view.E[n];
+ const {crest,summary}=eraControl(b)
+ const control=summary?'<div class="era-control">'+crest+summary+'</div>':''
  const moves=legalMoves()
  const piece=x=>{
    const status=canActivate(moves,x.id)?' · ✦ Activate':x.muted?' · Silenced':x.acted===view.round?' · Action used':''
@@ -614,7 +627,7 @@ function inspectEra(n){
    const desc=[x.o!=null?names[x.o]+'’s card':field(x)&&b.hold!=null?'Held by '+names[b.hold]:'Shared',fixed(x)?'Protected':'',x.secured===view.round?'Secured this round':''].filter(Boolean).join(' · ');
    return btn('zoom:'+n+':'+index,queueFace(x,index)+'<small>'+esc(desc)+'</small>','expanded',tip('Inspect '+C[x.k].n))
  }).join('');
- dialog(tag('Face-up Queue · '+b.q.length+' cards')+'<h2>'+era(n)+(view.cur===n?' · Current':'')+'</h2><div class="spread">'+(cards||'<p>Queue empty</p>')+'</div><div class="rowdetail">'+line(other())+line(me)+'</div>','large era-view')
+ dialog(tag('Face-up Queue · '+b.q.length+' cards')+'<h2>'+era(n)+(view.cur===n?' · Current':'')+'</h2>'+control+'<div class="spread">'+(cards||'<p>Queue empty</p>')+'</div><div class="rowdetail">'+line(other())+line(me)+'</div>','large era-view')
 }
 const passage=k=>k==='c2'||k==='c6'
 const passageChoice=p=>passage(p.source)&&p.opts.some(o=>o.cardId!=null)
@@ -670,6 +683,7 @@ const freeCard=o=>o.free&&['d6','r2','s7'].includes(o.k)
 const canActivate=(moves,id)=>moves.some(o=>o.op==='action'&&o.actionId===id)
 function timeline(b,n){
  const moves=legalMoves()
+ const {crest,summary}=eraControl(b)
  function lane(i){
    const row=b.rows.filter(x=>x.i===i)
    // Display a stack unless a choice requires selecting individual tokens.
@@ -681,12 +695,13 @@ function timeline(b,n){
      const hint=watch>=0?' · '+moves[watch].label+(x.k==='s7'?'':' for free'):canUse?' · Activate in '+era(n):''
      return btn(watch>=0?'choose:'+watch:'piece:'+x.id,face(x.k,x.o)+(stack&&x.k==='funding'?'<i class="coins">×'+coins.length+'</i>':'')+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),watch>=0?'piece watching':'piece',tip(C[x.k].n+(stack&&x.k==='funding'?' × '+coins.length:'')+' · '+label(i)+hint)+' data-piece="'+x.id+'" data-card="'+x.id+'"')
    }).join('')
-   const flags=b.flags[i]?btn('detail:'+(i===side?'pam':'bull'),'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'"'):''
+   const token=i===side?'pam':'bull'
+   const flags=b.flags[i]?btn('detail:'+token,'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'" '+tip(C[token].n+' × '+b.flags[i])):''
    return '<div class="lane '+color(i)+(row.length||b.power[i]?' occupied':' vacant')+'" data-seat="'+i+'"><strong>'+b.power[i]+'</strong><div class="units">'+pieces+'</div>'+flags+'</div>'
  }
  const q=b.q.map((x,j)=>btn('era:'+n,queueFace(x,j),'queued','data-card="'+x.id+'" data-queue="'+x.id+'" '+tip((j+1)+' · '+C[x.k].n))).join('')
  return '<section class="era '+(n===view.cur?'current':'')+'" data-era="'+n+'">'+
- btn('era:'+n,'<span>'+era(n)+'</span>'+(b.hold!=null?'<span class="'+color(b.hold)+'">'+icon('flag')+'</span>':''),'erahead',tip('Inspect '+era(n)+' · '+b.q.length+' in Queue'))+
+ btn('era:'+n,'<span>'+era(n)+'</span>'+crest+(b.hold!=null?'<span class="'+color(b.hold)+'">'+icon('flag')+'</span>':''),'erahead'+(crest?' controlled':''),tip('Inspect '+era(n)+(summary?' · '+summary:'')+' · '+b.q.length+' in Queue'))+
  lane(other())+'<div class="queue'+(b.q.length>2?' deep':'')+'">'+(q||btn('era:'+n,'Queue empty','empty'))+'</div>'+lane(me)+'</section>'
 }
 function cardStacks(i){
