@@ -11,7 +11,15 @@ export function exposureIndex(phase,returns=false){
  }
  return Math.min(7,1+Math.floor(phase*7.5))
 }
-export function rupture(c,m,actor,phase,x=0,y=0,w=1280,h=720){
- const n=exposureIndex(phase,actor.result==='queue')
+function paintFracture(c,m,actor,n,x,y,w,h){
  if(n<7)tile(c,article(m,'glass-',actor),3,3,n,x,y,w,h)
+}
+export function rupture(c,m,actor,phase,x=0,y=0,w=1280,h=720){
+ paintFracture(c,m,actor,exposureIndex(phase,actor.result==='queue'),x,y,w,h)
+}
+// Keep one silhouette in place. The first crack lands on the opening pulse
+// at 0.8 s. The split follows the glass cue and leaves the same set empty.
+const solo=[0,0,0,0,1,1,1,1,1,2,3,4,4,5,6,6]
+export function selfRupture(c,m,actor,frame){
+ paintFracture(c,m,actor,solo[frame]??7,0,0,1280,720)
 }

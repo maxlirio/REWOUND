@@ -101,6 +101,38 @@ try{
  await p.locator('.skip').click()
  await p.selectOption('#preview-unit','')
  await p.click('.filmsettings summary')
+ // Compare actual decoded gallery frames against the resolved cast.
+ await p.selectOption('#film-chief','c4')
+ for(const k of ['c4','d6']){
+   await p.selectOption('#preview-unit',k)
+   await click('film:command')
+   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.34)
+   const self=k==='c4'
+   await shot(self?'commander-alone':'commander-order')
+   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>1.86)
+   await shot(self?'commander-self-split':'commander-target-split')
+   // Once all splinters clear, the only difference between the two
+   // views is Soren on the left. Both use the same Paris background.
+   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>3.27)
+   const hasCommander=await p.locator('.theater canvas').evaluate(async canvas=>{
+     const image=new Image()
+     image.src='films/cast/settings.webp'
+     await image.decode()
+     const bg=document.createElement('canvas')
+     bg.width=1280;bg.height=720
+     const ctx=bg.getContext('2d')
+     ctx.drawImage(image,5,4,image.width/2-10,image.height/2-8,0,0,1280,720)
+     const read=c=>c.getImageData(100,150,400,500).data
+     const a=read(ctx),b=read(canvas.getContext('2d'))
+     let changed=0
+     for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>15)changed++
+     return changed>5000
+   })
+   assert.equal(hasCommander,!self)
+   await shot(self?'commander-empty':'commander-remains')
+   await p.locator('.skip').click()
+ }
+ await p.selectOption('#preview-unit','')
  await p.selectOption('#film-setting','p')
  await p.selectOption('#preview-unit','d6')
  await p.selectOption('#film-seat','1')

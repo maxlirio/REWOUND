@@ -311,7 +311,7 @@ for(const timing of ['before','after'])test('Dictator for Life erases itself for
  assert.equal(g.prompt.i,timing==='before'?0:1)
 })
 
-for(const protect of [false,true])test('Soren can erase a rival only when the friendly unit is erased · protection '+protect,()=>{
+for(const protect of [false,true])test('Soren can erase a rival only when the friendly unit is erased · protection '+protect,async()=>{
  const {g,step,rounds,choose}=match('f',10)
  rounds(2)
  step('deploy');step('deploy')
@@ -320,6 +320,13 @@ for(const protect of [false,true])test('Soren can erase a rival only when the fr
  choose(o=>o.label===(protect?'Erase Lafayette':'Decline'))
  assert.equal(g.view(0).P[0].zone,!protect)
  assert.equal(g.prompt.title==='Erase an opponent as well?',!protect)
+ const {actionPlan}=await import('../action.js')
+ const {scene}=g.view(0)
+ assert.equal(scene.kind,'command')
+ assert.equal(scene.cast[0].k,protect?'f3':'c4')
+ const plan=actionPlan(scene.kind,scene.cast,false,scene.source,scene)
+ assert.equal(!!plan.selfErase,!protect)
+ if(protect)assert.equal(plan.files.lead,'films/cast/lead-order-c4.webp')
 })
 
 test('Open Debate flips and draws once, then transfers the Theses into the opposing discard',()=>{
@@ -657,7 +664,7 @@ test('Safe Passage requires a future target and erases the chosen unit even when
 })
 
 for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
- test(commander+' can erase an opponent and move to that Era',()=>{
+ test(commander+' can erase an opponent and move to that Era',async()=>{
    const g=game('f',[{...players[0],chief},{...players[1],chief:'c3'}],0,0,77,{paced:true})
    function doMove(op){
      const {i,opts}=g.prompt
@@ -679,6 +686,11 @@ for(const [chief,commander] of [['c2','Idris Okoro'],['c6','Silas Grey']]){
    assert.equal(scene.e,eraBefore)
    assert.equal(scene.source,chief)
    assert.deepEqual(scene.cast,[{id:target,k:'c3',i:1}])
+   const {actionPlan}=await import('../action.js')
+   const plan=actionPlan(scene.kind,scene.cast,false,scene.source,scene)
+   assert.ok(!plan.selfErase)
+   assert.equal(plan.files.lead,'films/cast/lead-order-'+chief+'.webp')
+   assert.equal(plan.files['glass-c3'],'films/cast/glass-c3.webp')
    assert.deepEqual(scene,g.view(1).scene)
    assert.equal(g.prompt.opts[0].label,'Move')
    assert.ok(g.choose(0,0))
@@ -1330,6 +1342,92 @@ function traceFrame(plan,paint,t){
  paint(context,plan,images,t)
  return draws
 }
+
+test('Every Commander shatters alone on voluntary erasure and at cleanup',async()=>{
+ const {actionPlan,paintAction}=await import('../action.js')
+ for(const chief of ['c1','c2','c3','c4','c5','c6'])for(const kind of ['release','command']){
+   const rival=chief==='c1'?'c2':'c1'
+   const g=game('r',[{...players[0],chief},{...players[1],chief:rival}],0,0,77,{paced:true})
+   function pick(match){
+     const {i,opts,title}=g.prompt,index=opts.findIndex(match)
+     assert.ok(index>=0,title)
+     assert.ok(g.choose(i,index))
+   }
+   pick(o=>o.op==='deploy')
+   if(kind==='release'){
+     pick(o=>o.op==='discard')
+     pick(o=>o.op==='erase')
+     pick(o=>o.k===chief)
+   }else{
+     // Hold Era I to secure Mark Antony and decline his protection.
+     for(let n=0;n<30&&!g.prompt.title?.startsWith('Cleanup');n++){
+       if(g.prompt.kind==='queue')assert.ok(g.advance(g.view(0).serial))
+       else pick(o=>o.op==='discard'||o.op==='end'||o.label==='Skip')
+     }
+     assert.match(g.prompt.title,/^Cleanup/)
+     pick(o=>o.k===chief)
+     pick(o=>o.label==='Decline')
+   }
+   const {scene,P}=g.view(0)
+   assert.deepEqual(scene,g.view(1).scene)
+   assert.equal(scene.kind,kind)
+   assert.deepEqual(scene.cast,[{id:P[0].chief.id,k:chief,i:0}])
+   const plan=actionPlan(kind,scene.cast,false,scene.source,{...scene,mode:'r'})
+   const layer='glass-'+chief
+   assert.equal(plan.selfErase,true,kind+' '+chief)
+   assert.equal(plan.key,kind)
+   assert.equal(plan.files.lead,undefined)
+   assert.equal(plan.files.clock,undefined)
+   assert.equal(plan.files[layer],'films/cast/'+layer+'.webp')
+   assert.equal(plan.cuts.length,1)
+   const {end}=plan.cuts[0]
+   const poses=new Set()
+   const opening=traceFrame(plan,paintAction,0)
+   assert.deepEqual(opening.map(d=>d[0]),['stage',layer])
+   for(let t=0;t<end;t+=.1){
+     const [stage,...actors]=traceFrame(plan,paintAction,t)
+     assert.deepEqual(stage,opening[0])
+     assert.ok(actors.length<=1&&actors.every(d=>d[0]===layer))
+     if(actors.length)poses.add(actors[0].slice(1,3).join())
+   }
+   assert.ok(poses.size>1,'Expected the Commander to fracture before disappearing')
+   assert.deepEqual(traceFrame(plan,paintAction,end),[opening[0]])
+ }
+})
+
+test('Only the lone, releasing Commander gets the self-erasure film',async()=>{
+ const {actionPlan}=await import('../action.js')
+ const chief={k:'c3',id:2,i:1},unit={k:'d2',id:3,i:1}
+ assert.ok(!actionPlan('release',[chief],false,'c2').selfErase)
+ assert.ok(!actionPlan('release',[chief,unit]).selfErase)
+ assert.ok(!actionPlan('release',[unit]).selfErase)
+})
+
+test('The Assassin and ordering Commanders keep complete silhouettes through their shots',async()=>{
+ const {actionPlan,paintAction}=await import('../action.js')
+ // Decode the painter's 4x4 crop using traceFrame's simulated sheet size.
+ const pose=([,x,y])=>(x-1)/416+4*(y-1)/234
+ function check(plan,n,bad){
+   const sequence=[]
+   for(let frame=0;frame<n;frame++){
+     const leads=traceFrame(plan,paintAction,frame/5).filter(d=>d[0]==='lead')
+     assert.equal(leads.length,1)
+     const cell=pose(leads[0])
+     assert.ok(Number.isInteger(cell)&&cell>=0&&cell<16&&!bad.includes(cell),plan.source+' pose '+cell)
+     sequence.push(cell)
+   }
+   assert.ok(new Set(sequence).size>=5)
+ }
+ for(const right of [false,true])for(const k of ['d11','infantry','armor']){
+   check(actionPlan('assassin',[{k}],right,'d7'),6,[5,10])
+ }
+ for(const chief of ['c1','c2','c3','c4','c5','c6']){
+   const bad=chief==='c4'?[8,9,10,11,12,13,14,15]:chief==='c6'?[14]:[]
+   for(const k of ['d6','revolutionary','infantry','armor']){
+     check(actionPlan('command',[{k}],false,chief),['d6','revolutionary'].includes(k)?18:6,bad)
+   }
+ }
+})
 
 test('Every archive frame has a real source layer and finite coordinates',async()=>{
  const {review}=await import('../review.js')

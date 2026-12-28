@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=5'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=9'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=10'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=10'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=11'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -213,7 +213,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
    const jump=queue&&source==='d2'&&scene?.moves?.[0]
    if(queue){
      box.className='queue-film'
-     const label=C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
+     const label=plan?.selfErase?C[plan.targets[0].k].n+' · Self-erasure':C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
      box.setAttribute('role','group')
      box.setAttribute('aria-label',label)
      queue.append(box)

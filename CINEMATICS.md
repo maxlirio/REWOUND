@@ -96,6 +96,8 @@ A full-length action sheet holds 16 consecutive paintings. The game samples the 
 
 Each actor has eight poses in two rows of four, with the left and right edges registered for that actor. Stasis Field freezes that exact figure. The three-by-three fracture sheet holds an intact figure, painted cracks, the burst and its fading fragments. Only the subject and splinters have opacity. A physical hit or wreck replaces erasure for tokens. The Senate keeps the resolved conspirators together through the last shot. Hired Muscle resolves as a separate follow-up after the Event.
 
+For a Commander erasing themself, use the resolved target after any protection. Keep that Commander alone on the same set from the first frame to the last splinter. This also applies to voluntary release and cleanup. When erasing another unit, check the pointing arm and cloak through the entire order, and check the Assassin's silhouette through recoil in both directions. Some source poses have incomplete cutouts. Play only the intact poses selected in [action.js](action.js).
+
 ## Review catalogue
 
 [review.js](review.js) builds 594 screens with 1805 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, twelve endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.

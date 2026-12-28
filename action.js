@@ -1,10 +1,10 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {rollAt,roll} from './cels.js?v=1'
-import {rupture} from './rupture.js?v=2'
+import {rollAt,roll,exposureAt} from './cels.js?v=1'
+import {rupture,selfRupture} from './rupture.js?v=3'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
 import {impact,impactPath,impactContact} from './battle.js?v=5'
-import {token} from './engine.js?v=17'
+import {cmd,token} from './engine.js?v=17'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'
@@ -43,7 +43,14 @@ export function actors(targets,files){
    }else files['glass-'+k]=file('glass-'+k)
  }
 }
-export function actionPlan(key,cast,fromRight=false,source='c2',scene){
+export function actionPlan(key,cast,fromRight=false,source,scene){
+ // Commanders are unique in a match. Use the final cast after protection
+ // redirects. A voluntary release can have no ordering Commander at all.
+ if(key==='command')source??='c2'
+ const selfErase=cast.length===1&&cmd(cast[0])&&(
+   key==='command'&&source===cast[0].k||
+   key==='release'&&(source==null||source===cast[0].k)
+ )
  const targets=cast.map(x=>({...x,result:key==='lance'?'queue':!token(x)?'glass':people.includes(x.k)?'hit':'wreck'}))
  const kinds=new Set(targets.map(x=>x.result))
  const sound=['release','command','aftermath'].includes(key)?'command':key==='bomb'?'detonation':key==='lance'?key:key+'-'+(kinds.size>1?(kinds.has('glass')?'mixed':'hit'):targets[0].result)
@@ -54,13 +61,11 @@ export function actionPlan(key,cast,fromRight=false,source='c2',scene){
  if(key==='bomb')files.blow=file('detonation')
  if(key==='lance')files.shaft=roll('d14')
  if(key==='verdict')files.order=roll('f8')
- if(key==='command'){
-    files.lead=file('lead-order-'+source)
- }
- if(key==='release')files.clock=roll('sandglass')
+ if(key==='command'&&!selfErase)files.lead=file('lead-order-'+source)
+ if(key==='release'&&!selfErase)files.clock=roll('sandglass')
  const cuts=key==='aftermath'?sequence(targets,0):key==='bomb'?sequence(targets,1.205):['release','command'].includes(key)?sequence(targets,1.04):[]
  const mirrored=key==='assassin'&&fromRight
- return {key,source,targets,files,cuts,set,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
+ return {key,source,targets,files,cuts,set,selfErase,mirrored,audio:root+sound+(mirrored?'-right':'')+'.mp3'}
 }
 export function cover(c,img,n,z=1,x=.5,y=.5,dx=0,dy=0,w=1280,h=720){
  const a=img.width/(n<0?1:2),b=img.height/(n<0?1:2)
@@ -176,28 +181,42 @@ export function reactCast(c,m,cuts,t){
    c.restore()
  }
 }
+// Sample only complete paintings. Soren's later poses lose the cloak
+// and arm, and Silas's penultimate pose drops the pointing arm. Let the
+// gesture settle and withdraw along the intact part of the same sheet.
+const orders={
+ c4:[0,1,2,4,6,7,7,7,7,7,7,7,6,5,4,3,2,1],
+ c6:[0,1,3,4,6,7,8,9,10,11,12,13,12,11,10,9,8,7]
+}
 function montage(c,p,m,t){
  const {cuts,key,set}=p
+ if(p.selfErase){
+   landscape(c,m,set)
+   selfRupture(c,m,cuts[0].target,exposureAt(t))
+   return
+ }
  if(key==='command'){
-   const {target,at,end}=cuts[0]
-   const frame=Math.min(15,Math.floor(t*8))
-   // A commander can erase herself. In that case put her alone in
-   // the follow-through so the order can't leave a second copy alive.
-   if(target.k===p.source||lethal(target)&&target.k!=='revolutionary'){
-     if(t<cuts[0].start){
-       landscape(c,m,set)
-       lead(c,m,Math.floor(t*15))
-       return
-     }
-   }else{
-     landscape(c,m,set)
-     shadow(c,332,675,270)
-     lead(c,m,frame,p.source==='c4'?-113:-208,77,1144,644)
-     const phase=(t-at)/(end-at)
-     if(lethal(target))physical(c,m,target.k,phase,280,60,1190,670)
-     else rupture(c,m,target,phase,303,59,1180,664)
+   const {target,start,at,end}=cuts[0]
+   // WWII hit plates include their own scenery. Cut to that camera
+   // after the order. All other targets share the Commander's shot.
+   const separate=lethal(target)&&target.k!=='revolutionary'
+   if(separate&&t>=start){
+     reaction(c,m,cuts[0],t)
      return
    }
+   landscape(c,m,set)
+   const j=exposureAt(t)
+   const frame=orders[p.source]?.[Math.min(17,j)]??Math.min(15,Math.floor(t*(separate?15:8)))
+   if(separate){
+     lead(c,m,frame)
+     return
+   }
+   shadow(c,332,675,270)
+   lead(c,m,frame,p.source==='c4'?-113:-208,77,1144,644)
+   const phase=(t-at)/(end-at)
+   if(lethal(target))physical(c,m,target.k,phase,280,60,1190,670)
+   else rupture(c,m,target,phase,303,59,1180,664)
+   return
  }
  if(t<cuts[0].start){
    if(key==='bomb'){
@@ -214,7 +233,9 @@ function gun(c,p,m,t){
  const target=p.targets[0]
  if(t<1.02){
    landscape(c,m,p.set)
-   lead(c,m,[0,3,7,10,13,15][Math.min(5,Math.round(t*5))])
+   // Poses 5 and 10 contain only pieces of the shooter. Hold the
+   // intact aim through the report, then lift the barrel for recoil.
+   lead(c,m,[0,3,6,8,12,15][Math.min(5,exposureAt(t))])
  }else if(t<1.625){
    const u=(t-1.02)/.605
    cover(c,m.stage,p.set,1.87,.52,.44)
