@@ -1,7 +1,7 @@
 // Two fresh browser contexts. No saved profile data, no mock network.
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {historic} from '../engine.js'
+import {historic,unit} from '../engine.js'
 import {mkdirSync} from 'node:fs'
 mkdirSync('shots',{recursive:true})
 let browser=await chromium.launch(), errors=[]
@@ -205,7 +205,9 @@ try{
       await p.waitForTimeout(220)
     }
     await drag(p,opt.hand,opt.e,p===host?'drag':null)
-    await p.waitForSelector('.flight',{state:'attached',timeout:2300})
+    await p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial)
+    const {scene,prompt:next}= (await state(p)).view
+    if(unit(opt)||!scene&&next?.source!==opt.k)assert.equal(await p.locator('.flight.play').count(),0)
   }else if(prompt.kind!=='turn'&&await p.locator('[data-pick="'+index+'"]').count()){
     await p.locator('[data-pick="'+index+'"]').first().click()
   }else{

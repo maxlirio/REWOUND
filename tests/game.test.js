@@ -711,10 +711,9 @@ test('Stalker waits through play and securing, then pursues at the Era transitio
    const r=s.resolution
    if(r?.stage!=='result')return
    results.push(r.k)
-   if(r.k==='d2'){
-     assert.equal(s.scene,undefined)
-     assert.ok(s.E[0].rows.some(x=>x.id===id))
-   }else assert.equal(s.scene.source,r.k)
+   assert.equal(s.scene,undefined)
+   if(r.k==='d2')assert.ok(s.E[0].rows.some(x=>x.id===id))
+   if(r.k==='p1')assert.match(r.outcome,/\+1 token in Era I/)
  })
  assert.deepEqual(results,['p1','p2','d2'])
  const v=g.view(0)
@@ -1727,15 +1726,17 @@ test('Stasis holds the selected actor on the same set and erasure leaves it empt
 test('Hired Muscle plays separately even when the original event had no target',async()=>{
  const {storyPlan,paintStory}=await import('../story.js')
  const {actionPlan,paintAction}=await import('../action.js')
- let checked=0
- for(let seed=1;seed<=7;seed++){
+ let checked=0,standalone=0
+ for(const seed of [1,2,3,4,5,6,7,10]){
    const g=game('r',players,seed%2,0,seed,{paced:true})
    let rng=seed
    for(let tick=0;g.prompt&&tick<210;tick++){
      const {scene,serial}=g.view(0)
-     if(scene?.after?.source==='d9'){
-       const a=scene.after
-       assert.deepEqual(a,g.view(1).scene.after)
+     if(scene?.kind==='aftermath'||scene?.after?.source==='d9'){
+       const a=scene.kind==='aftermath'?scene:scene.after
+       assert.deepEqual(scene,g.view(1).scene)
+       assert.equal(a.source,'d9')
+       if(a===scene)standalone++
        assert.equal(a.kind,'aftermath')
        assert.ok(a.cast.length)
        if(scene.kind==='story'){
@@ -1752,5 +1753,5 @@ test('Hired Muscle plays separately even when the original event had no target',
      else {rng=(Math.imul(1664525,rng)+1013904223)>>>0;g.choose(g.prompt.i,rng%g.prompt.opts.length)}
    }
  }
- assert.ok(checked>0)
+ assert.ok(standalone>0&&checked>standalone)
 })

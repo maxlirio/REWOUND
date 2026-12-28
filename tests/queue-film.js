@@ -1,5 +1,5 @@
 // A real, seeded practice game. Stalker waits for the Era to close, then
-// travels to the Commander Era after its remote Queue film and cleanup.
+// travels to the Commander Era after Lafayette resolves and cleanup ends.
 import {chromium,webkit} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -32,6 +32,13 @@ async function spend(card,op,e){
   await act('hand:'+id)
   await act('choose:'+index)
   await page.waitForFunction(s=>JSON.parse(window.render_game_to_text()).view.serial>s,serial)
+}
+async function quietEntry(k,e){
+  const state=await view()
+  assert.ok(state.E[e].rows.some(x=>x.k===k),k+' entered Era '+(e+1))
+  assert.equal(state.scene,undefined,k+' should not play an entrance film')
+  assert.equal(await page.locator('.queue-film, .theater[open], .flight').count(),0)
+  return state
 }
 async function checkFilm(source,e){
   const location='.era[data-era="'+e+'"] .queue'
@@ -107,8 +114,20 @@ try{
   await page.waitForSelector('.handcard')
   await page.waitForTimeout(850)
   await spend('d8','deploy',0)
+  assert.equal(await page.locator('.flight.deploy, .queue-film').count(),0)
   await spend('d13','move',1)
-  const first=await checkFilm('d9',0)
+  // Wait for the bot's card to land before checking for a silent turn.
+  await playerTurn()
+  await quietEntry('d9',0)
+  await spend('d2','play',0)
+  assert.equal((await quietEntry('d2',0)).cur,0)
+  await playerTurn()
+  await quietEntry('d6',0)
+  assert.equal(await page.locator('[data-era="1"] .queue .queued:visible').count(),2)
+  // The first film is the bot's resolved mark on Stalker.
+  await spend('d3','discard')
+  const first=await checkFilm('d4',0)
+  assert.equal((await view()).scene.mark.k,'d2')
   const audio=first.locator('video')
   const muted=await audio.evaluate(v=>v.muted)
   await press(first.locator('.volume'))
@@ -116,17 +135,6 @@ try{
   await act('sound')
   assert.equal(await audio.evaluate(v=>v.muted),muted)
   await skip(first)
-  await spend('d2','play',0)
-  const entry=await view()
-  assert.equal(entry.cur,0)
-  assert.ok(entry.E[0].rows.some(x=>x.k==='d2'))
-  assert.equal(entry.scene,undefined)
-  assert.equal(await page.locator('.queue-film').count(),0)
-  await skip(await checkFilm('d6',0))
-  await playerTurn()
-  assert.equal(await page.locator('[data-era="1"] .queue .queued:visible').count(),2)
-  await spend('d3','discard')
-  await skip(await checkFilm('d4',0))
   await spend('d6','discard')
   await page.waitForSelector('.queue-step')
   await act('pace:pause')
@@ -143,10 +151,16 @@ try{
   const final=await checkFilm('f2',0)
   await skip(final)
   await act('pace:next')
-  assert.equal((await view()).resolution.k,'f3')
+  const reveal=(await view()).resolution
+  assert.equal(reveal.k,'f3')
+  assert.equal(reveal.stage,'reveal')
+  assert.match(await page.locator('.queue-copy .tag').textContent(),/Securing/)
   await act('pace:next')
-  const remote=await checkFilm('f3',1)
-  await skip(remote)
+  const remote=await quietEntry('f3',1)
+  assert.equal(remote.resolution.id,reveal.id)
+  assert.equal(remote.resolution.stage,'result')
+  assert.match(await page.locator('.queue-copy .tag').textContent(),/Secured/)
+  assert.ok(remote.resolution.outcome)
   await act('pace:next')
   const cleanup=await view()
   assert.equal(cleanup.phase,'Cleanup')

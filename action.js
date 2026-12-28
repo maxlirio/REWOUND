@@ -6,7 +6,7 @@ import {rollAt,roll,exposureAt} from './cels.js?v=1'
 import {paintIntact,phaseAway,soloPhase,preparePhase,prepareLegacy} from './rupture.js?v=10'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=3'
 import {impact,impactPath,impactContact} from './battle.js?v=6'
-import {cmd,token} from './engine.js?v=20'
+import {cmd,token} from './engine.js?v=21'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'

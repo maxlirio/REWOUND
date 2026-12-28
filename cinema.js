@@ -1,7 +1,7 @@
 import {fieldScenes} from './battle.js?v=6'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=17'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort} from './story.js?v=18'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=18'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=19'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -18,7 +18,7 @@ function loadPainting(path){
  })
 }
 import {cards as C} from './cards.js?v=3'
-import {eras} from './engine.js?v=20'
+import {eras} from './engine.js?v=21'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null

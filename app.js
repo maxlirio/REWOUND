@@ -1,10 +1,10 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=17'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=18'
 import {matchups,encounter} from './battle.js?v=6'
-import {theater,finale} from './cinema.js?v=24'
+import {theater,finale} from './cinema.js?v=25'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=20';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=21';
 import {roomCode,connect} from './room.js?v=2';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -311,14 +311,15 @@ function updatePace(){
 }
 function queuePanel(r){
  const reveal=r.stage==='reveal'
+ const status=unit(r)?(reveal?'Securing':'Secured'):(reveal?'Resolving':'Resolved')
  const why=r.reason==='eames'?'Dr. Eames · One Step Ahead':r.reason==='owner'?'Owner · automatic':r.reason==='initiative'?'Tied '+r.power.join('–')+' · Initiative':r.power[r.i]+' to '+r.power[1-r.i]+' Power'
  return '<section class="queue-step '+color(r.i)+'" aria-label="Queue resolution">'+
    btn('examine:'+r.k,face(r.k,r.o),'queue-art',tip('Inspect '+C[r.k].n))+
-   '<div class="queue-copy" aria-live="polite">'+tag(era(r.e)+' · '+(r.e===view.cur?'Queue':'Commander')+' · '+(reveal?'Resolving':'Resolved'))+
+   '<div class="queue-copy" aria-live="polite">'+tag(era(r.e)+' · '+(r.e===view.cur?'Queue':'Commander')+' · '+status)+
    '<h3>'+esc(C[r.k].n)+'</h3><div><b>'+label(r.i)+'</b> '+(reveal?'will Secure it':'Secured it')+' · '+why+'</div>'+
    (reveal?'':'<p>'+esc(r.outcome)+'</p>')+'</div>'+
    '<div class="queue-keys">'+btn('pace:pause','Pause','outline pace-toggle')+
-   btn('pace:next',(reveal?'Resolve':'Continue')+icon('arrow'),'gold')+'</div>'+
+   btn('pace:next',(reveal?(unit(r)?'Secure':'Resolve'):'Continue')+icon('arrow'),'gold')+'</div>'+
    '<i class="queue-time '+r.stage+'"></i></section>'
 }
 function publish(){
@@ -450,7 +451,15 @@ function refresh(v){
  }
  const animate=changed&&motion()&&!document.hidden&&v.win===null
  const before=animate&&old?cardPlaces():new Map()
- const effects=animate&&old?(v.effects||[]):[]
+ // A placement is still public, but only a resolved ability gets a
+ // presentation. Keep the original IDs out of the card-reorder animation.
+ const cues=v.effects.filter(f=>{
+   if(f.kind==='deploy')return false
+   if(f.kind!=='play'&&f.kind!=='secure')return true
+   if(unit(f))return false
+   return !!v.scene||v.prompt?.kind==='choice'&&v.prompt.source===f.k
+ })
+ const effects=animate&&old?cues:[]
  const origins=effects.map(f=>{
    const query=f.kind==='secure'?'[data-queue="'+Number(f.id)+'"]':f.kind==='play'||f.kind==='discard'?'[data-a="hand:'+Number(f.id)+'"]':'[data-piece="'+Number(f.id)+'"]'
    if(dropOrigin&&dropOrigin.serial===old.serial&&f.id===dropOrigin.id)return {...dropOrigin,released:true}
@@ -465,7 +474,7 @@ function refresh(v){
    if(dlg.open)dlg.close()
    document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
    if((!v.scene||films!=='all')&&v.win===null){
-     if(old&&v.effects.length)mix.effects(v.effects,v.scene)
+     if(old&&cues.length)mix.effects(cues,v.scene)
      else if(!old||v.round!==old.round)sound(true)
    }
  }
@@ -480,7 +489,7 @@ function refresh(v){
    }
  }
  if(animate){
-   slideCards(before,new Set(effects.map(f=>f.id)))
+   slideCards(before,new Set(v.effects.map(f=>f.id)))
    const ids=new Set(old?.P[me].hand.map(x=>x.id)||[])
    const deck=point($('.stocks .deck'),innerWidth-36,innerHeight-60)
    let deal=0

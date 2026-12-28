@@ -67,6 +67,7 @@ test('Shard uses a shared 15-token reserve, no Rewind cards and no unit discards
 test('Each Secure grants Funding, Donovan adds one, Project Rewind ignores itself and token moves',()=>{
   const {states,result,last}=match()
   assert.equal(coins(result('s1'),0,0),2)
+  assert.equal(result('s1').scene.source,'s1')
   assert.equal(coins(result('s2'),0,0),3)
   const carry=states.find(v=>v.scene?.source==='funding')
   assert.equal(carry.scene.moves.length,3)
@@ -75,7 +76,11 @@ test('Each Secure grants Funding, Donovan adds one, Project Rewind ignores itsel
   assert.equal(coins(result('s3'),1,1),1)
   assert.equal(coins(result('s4'),1,1),0)
   assert.equal(coins(result('s6'),0,2),6)
-  assert.deepEqual(result('s6').scene.changes,[{k:'funding',i:0,e:2,amount:2}])
+  for(const k of ['s2','s3','s5','s6','s7','s8','s9']){
+    assert.equal(result(k).scene,undefined,k+' received only a Secure reward')
+    assert.match(result(k).resolution.outcome,/\+\d+ Funding/)
+  }
+  assert.match(result('s6').resolution.outcome,/Blue \+2 Funding in Era III/)
   assert.equal(last.win,last.init)
   assert.match(last.reason,/Initiative/)
 })
@@ -155,6 +160,7 @@ test('Combustion permits a Revisionist payment, and Activists remove only opposi
     if(v.round===4&&p.kind==='turn')return find(action('s5'))
   })
   assert.equal(result('s4').scene.losses[0].i,1)
+  assert.equal(result('s5').scene,undefined)
   const v=scene('s5')
   assert.equal(coins(v,1,1),1)
   assert.equal(coins(v,1,2),0)

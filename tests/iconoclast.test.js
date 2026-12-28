@@ -9,12 +9,10 @@ function setup(mode,side,seed){
   return game(mode,players,side,0,seed,{paced:true})
 }
 
-test('Iconoclast has no mark when the Era contains no Legacy',()=>{
+test('Iconoclast stays quiet when the Era contains no Legacy',()=>{
   const g=setup('p',0,1)
   assert.ok(g.choose(0,g.prompt.opts.findIndex(o=>o.op==='play'&&o.k==='d20')))
-  const {scene}=g.view(0)
-  assert.equal(scene.source,'d20')
-  assert.equal(scene.mark,undefined)
+  for(const i of [0,1])assert.equal(g.view(i).scene,undefined)
 })
 
 // Play the opening Queue normally. In round two, Iconoclast and Echo

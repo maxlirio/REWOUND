@@ -51,14 +51,14 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  const story=(source,e,i)=>({kind:'story',source,i,e,cast:[],moves:[],arrivals:[],losses:[],exchanges:[]})
  function* record(x,e,i,iterator){
-   // Stalker has no entrance film. Its only cue is the successful move
-   // at the end of an Era, including when it first enters through a Queue.
-   if(!paced||cmd(x)||token(x)||x.k==='d2')return yield* iterator
+   if(!paced||cmd(x)||token(x)){yield* iterator;return}
    const previous=recording
    const film=recording={...story(x.k,e,i),sourceId:x.id}
    const flags=E.map(b=>[...b.flags])
-   let complete=false
-   try{yield* iterator;complete=true}
+   // An explicit false means the play had no effect. Keep its public
+   // accounting for the Queue, and let independent triggers play alone.
+   let complete=false,showFilm=true
+   try{showFilm=(yield* iterator)!==false;complete=true}
    catch(err){if(err===finished)complete=true;throw err}
    finally{
      recording=previous
@@ -71,9 +71,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          const amount=b.flags[j]-flags[n][j]
          return amount?[{e:n,i:j,k:j===side?'pam':'bull',amount}]:[]
        }))
-       g.scene=film
+       if(showFilm)g.scene=film
+       else if(film.after)g.scene=film.after
      }
    }
+   return film
  }
  // Only public plays and revealed cards are sent to the other browser.
  function show(kind,x,i,e){
@@ -84,7 +86,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(kind==='purge'&&(recording?.source==='s3'||g.phase==='Cleanup'&&delayed.has(x)))return
    g.effects.push({kind,k:x.k,id:x.id,o:x.o,i,e})
  }
- function draw(i,n){let p=P[i];while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}}
+ function draw(i,n){
+   const p=P[i],before=p.hand.length
+   while(n--){if(!p.deck.length)p.deck=shuffle(p.discard.splice(0));if(p.deck.length)p.hand.push(p.deck.shift())}
+   return p.hand.length>before
+ }
  function remove(x,moving=false){
    const from=mode==='s'&&!moving?loc(x):-1
    for(let b of E){
@@ -127,6 +133,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    place(make('funding'),e,i)
    fundingChange(i,e,1)
    log(who(i)+' gains Funding in '+era(e)+'.')
+   return true
  }
  function move(x,e,via){
    if(!x||!fits(x,e))return false
@@ -226,6 +233,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }else if(candidates.length){
      purge(yield* pick(i,'Purge a friendly Revisionist',candidates,x.k))
    }else log(who(i)+' has neither two Funding nor an eligible Revisionist.')
+   return canPay||candidates.length>0
  }
  const travelTo=(x,from,earlier=false)=>nums.filter(n=>(earlier?n<from:n!==from)&&fits(x,n))
  const eamesTargets=x=>us(loc(x),x.i).filter(y=>travelTo(y,loc(x),true).length)
@@ -244,16 +252,29 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    let es=k==='d16'?[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])&&canQueue(E[a].q[0])):null;
    let list=es?es.map(a=>E[a].q[0]):E[e].q.filter(x=>!fixed(x)),ordered=[];
    while(list.length){let x=yield* pick(i,es?'Choose the top card for '+era(es[ordered.length]):'Choose position '+(ordered.length+1)+' from the top',list,k);rm(list,x);ordered.push(x)}
+   const changed=ordered.some((x,j)=>x!==(es?E[es[j]].q[0]:E[e].q[j]))
    if(es)es.forEach((a,j)=>E[a].q[0]=ordered[j]);else E[e].q.splice(0,ordered.length,...ordered)
+   return changed
  }
  function* play(x,e,i,tie=false){
-   if(!fits(x,e,i)){yield* dest(x,i);log('Revisionist limit reached in '+era(e)+'.');return}
+   if(!fits(x,e,i)){yield* dest(x,i);log('Revisionist limit reached in '+era(e)+'.');return false}
    if(x.k==='s4'&&P[i].hand.includes(x)&&(yield* yes(i,'Who controls Unscheduled Combustion?','Opponent','Keep control',x.k,6))){
      i=1-i
      if(recording)recording.i=i
      log(who(i)+' takes control of Unscheduled Combustion.')
    }
-   place(x,e,i);if(!muted(x))yield* effect(x.k,x,e,i,tie)
+   place(x,e,i)
+   if(muted(x))return false
+   const changed=yield* effect(x.k,x,e,i,tie)
+   // Entering play and earning a scenario's Secure reward are separate
+   // from resolving the card itself. Inspect only its completed effect.
+   if(!recording||recording.sourceId!==x.id)return
+   if(legacy(x)){
+     if(x.k==='f1'||x.k==='r2')return e<4
+     return x.k==='p8'&&E[e].flags[i]>0&&us(e,i).some(historic)
+   }
+   const {mark,moves,arrivals,losses,restored}=recording
+   return !!(changed||mark||moves.length||arrivals.length||losses.length||restored)
  }
  function* effect(k,x,e,i,tie=false,echo=[]){
    let j=1-i,b=E[e],q=b.q,a,t,u;
@@ -271,15 +292,25 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    const own=us(e,i),foe=us(e,j),units=row(e).filter(unit),targets=foe.filter(y=>okErase(y,i)),take=(s,l,skip=false)=>pick(i,s,l,k,skip),eraseOne=function*(list,skip=false){return yield* erase(yield* take('Choose a unit to erase',list,skip),i)},lose=()=>dest(x,i),army=l=>l.filter(token);
    switch(k){
     case 'd1':yield* erase(yield* take('Erase an Event in '+era(e),row(e).filter(z=>C[z.k].t==='Event')),i);break;
-    case 'd3':case 'f6':draw(i,2);a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'));if(a)yield* dest(a,i,k==='d3'?'deck':'discard');if(k==='d3')yield* lose();break;
+    case 'd3':case 'f6':{
+      const drew=draw(i,2)
+      a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'))
+      if(a)yield* dest(a,i,k==='d3'?'deck':'discard')
+      if(k==='d3')yield* lose()
+      return drew||!!a
+    }
     case 'd4':a=yield* take('Set opposing Power to zero',foe);if(a){a.zero=g.round;if(recording)recording.mark=publicUnit(a)};yield* lose();break;
     case 'd5':if(q.length&&!fixed(q[0])){
       let options=adj(e).filter(n=>canQueue(q[0])&&E[n].q.length&&!fixed(E[n].q[0])&&canQueue(E[n].q[0])).map(n=>({...opt('Swap with '+era(n),n,E[n].q[0].k,name(E[n].q[0])),cardId:E[n].q[0].id,owner:E[n].q[0].o}));
       if(q.length>1&&!fixed(q.at(-1)))options.push({...opt('Swap top and bottom',e,q.at(-1).k,name(q.at(-1))),cardId:q.at(-1).id,owner:q.at(-1).o});
       t=yield* ask(i,'Swap '+name(q[0]),options,k);
       if(t===e)[q[0],q[q.length-1]]=[q.at(-1),q[0]];else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
+      return t!=null
     }break;
-    case 'd6':if(e>0&&q.length&&!fixed(q[0])&&canQueue(q[0])&&(yield* yes(i,'Send '+name(q[0])+' to '+era(e-1)+'?','Move card','Keep here',k)))put(q[0],e-1,true);break;
+    case 'd6':if(e>0&&q.length&&!fixed(q[0])&&canQueue(q[0])&&(yield* yes(i,'Send '+name(q[0])+' to '+era(e-1)+'?','Move card','Keep here',k))){
+      put(q[0],e-1,true)
+      return true
+    }break;
     case 'd7':
       yield* erase(yield* take('Choose a unit to erase',targets),i,false,cast)
       scene('assassin');break;
@@ -288,16 +319,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       for(let z of own)if(loc(z)===e)yield* erase(z,i,false,cast)
       scene('bomb');yield* lose();break;
     case 'd13':yield* shift(i,k,units,adj(e));break;
-    case 'd14':a=yield* take('Send to the bottom of this Queue',foe);if(a)yield* dest(a,j,'Queue',e);if(a&&q.includes(a)){put(a,e);cast.push(publicUnit(a));scene('lance')}break;
-    case 'd16':case 'd17':yield* rearrange(i,e,k);break;
+    case 'd14':
+      a=yield* take('Send to the bottom of this Queue',foe)
+      if(a)yield* dest(a,j,'Queue',e)
+      if(a&&q.includes(a)){put(a,e);cast.push(publicUnit(a));scene('lance')}
+      return !!a
+    case 'd16':case 'd17':return yield* rearrange(i,e,k);
     case 'd18':
       a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')))
       if(a){
         if(recording)recording.copied=publicUnit(a)
-        yield* effect(a.k,x,e,i,false,[...echo,a])
+        return yield* effect(a.k,x,e,i,false,[...echo,a])
       }
       break;
-    case 'd19':g.init=i;purge(x);break;
+    case 'd19':t=g.init;g.init=i;purge(x);return t!==i;
     case 'd20':case 'r3':{
       const options=(k==='d20'?row(e):all().filter(y=>y.i===j))
         .filter(y=>C[y.k].t==='Legacy')
@@ -310,7 +345,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       a=yield* ask(i,k==='d20'?'Erase a Legacy in '+era(e):'Choose a Legacy or effect',options,k)
       // Flags are counts, not cards. The chosen seat (including zero) identifies the token.
       if(k==='d20'&&recording&&a!=null)recording.mark=typeof a==='number'?{k:a===side?'pam':'bull',i:a}:publicUnit(a)
-      if(a==='bonus')x.bonus=g.round+1
+      if(a==='bonus'){x.bonus=g.round+1;return true}
       else if(typeof a==='number'){
         b.flags[a]--
         log((a===side?'Protestant Pamphlet':'Papal Bull')+' erased and returned to the reserve.')
@@ -344,17 +379,24 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'w7':yield* spawn('paratrooper',e,i);yield* spawn('engineer',e+1,i);break;
     case 'w9':yield* spawn('infantry',e,i);yield* spawn('artillery',e,i);yield* shift(i,k,army(all().filter(y=>y.i===i&&loc(y)<e)),[e],true);break;
     case 'engineer':yield* shift(i,k,army(adj(e).flatMap(n=>us(n,i))),[e],true);break;
-    case 'p3':a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>({...opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'),flag:n+'-'+v}))).concat(opt('Skip',null)),k);if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}break;
+    case 'p3':
+      a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>({...opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'),flag:n+'-'+v}))).concat(opt('Skip',null)),k)
+      if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}
+      return !!a
     case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets);if(a){if(recording)recording.mark=publicUnit(a);t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
     case 'p7':{
-      let count=v=>here(e,v).filter(y=>C[y.k].t==='Legacy').length+b.flags[v];if(count(i)>count(j))yield* spread(i,nums,k);else draw(i,1);break}
-    case 's1':gainFunding(i,e);break
-    case 's4':yield* combustion(x,i);break
+      let count=v=>here(e,v).filter(y=>C[y.k].t==='Legacy').length+b.flags[v]
+      if(count(i)>count(j))return yield* spread(i,nums,k)
+      return draw(i,1)
+    }
+    case 's1':return gainFunding(i,e)
+    case 's4':return yield* combustion(x,i)
     case 's7':{
       const top=q[0],coins=funding(i,e)
       if(eligible(top)&&C[top.k].t==='Event'&&(top.o==null||top.o===i)&&coins.length>=3){
         coins.forEach(purge)
         nextEvent={x:top,i,e}
+        return true
       }
       break
     }
@@ -367,7 +409,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       }
       yield* dest(x,all().some(y=>y.i===j&&y.k==='s5')?j:i)
       break
-    case 's10':put(x,4);break
+    case 's10':put(x,4);return true
    }
  }
 
@@ -375,6 +417,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(i===side&&!available())return
    let e=yield* which(i,'Choose an Era for '+(i===side?'a Pamphlet':'a conversion'),es.filter(e=>i===side||E[e].flags[1-i]),k);
    if(e!=null)i===side?flag(e,i):flip(e,1-i)
+   return e!=null
  }
  // Safe Passage looks beyond the current Era. Last Train looks behind
  // Grey himself. Neither restricts the controller of the target.
@@ -458,7 +501,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
         yield* rewind(i,2)
       }
       break
-    case 'p6':if(E[e].flags[i])yield* spread(i,adj(e),k);break;
+    case 'p6':return E[e].flags[i]>0&&(yield* spread(i,adj(e),k));
     case 'p2':case 'pope':{
      let opts=sides.filter(v=>E[e].flags[v]).map(v=>({...opt('Flip '+(v===side?'Pamphlet':'Bull'),v,v===side?'pam':'bull','',v===i?0:2),flag:e+'-'+v}));
      if(k==='pope')for(let y of foe)opts.push(opt('Erase '+name(y),y,y.k));
@@ -472,7 +515,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          log(name(x)+' goes to '+who(j)+'’s discard.')
        }
      }else if(a)yield* erase(a,i)
-     break
+     return a!=null
     }
    }
  }
@@ -603,7 +646,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  // A paced room yields on both sides of the real card effect. No later
  // Queue entry is chosen until any nested choices and this step finish.
  const totals=()=>E.map((b,e)=>sides.map(i=>power(e,i)))
- function outcome(x,e,i,before,hands,flags,rows){
+ function outcome(x,e,i,before,hands,flags,rows,recorded){
    const changes=[],arrivals=new Map()
    for(const y of all()){
      if(y===x||!unit(y)||rows.has(y))continue
@@ -616,10 +659,10 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      changes.push(name(y)+(loc(y)<0?' left '+era(from):' moved to '+era(loc(y))))
    }
    if(mode==='s'){
-     for(let film=g.scene;film;film=film.after)for(const change of film.changes||[]){
+     for(let film=recorded;film;film=film.after)for(const change of film.changes||[]){
        if(change.k==='funding')changes.push(who(change.i)+' '+(change.amount>0?'+':'')+change.amount+' Funding in '+era(change.e))
      }
-     if(g.scene?.restored)changes.push(name(g.scene.restored)+' recovered')
+     if(recorded?.restored)changes.push(name(recorded.restored)+' recovered')
    }
    for(let n of nums)for(let j of sides){
      const delta=power(n,j)-before[n][j],tokens=E[n].flags[j]-flags[n][j]
@@ -659,11 +702,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    const r=g.resolution={id:x.id,k:x.k,o:x.o,e,i,power:v,reason,stage:'reveal'}
    yield {kind:'queue'}
    r.stage='effect'
-   let final=false
-   try{yield* record(x,e,i,applyCard(x,e,i,v,tie,reason))}
+   let final=false,recorded
+   try{recorded=yield* record(x,e,i,applyCard(x,e,i,v,tie,reason))}
    catch(err){if(err!==finished)throw err;final=true}
    r.stage='result'
-   r.outcome=final?g.reason:outcome(x,e,i,before,hands,flags,rows)
+   r.outcome=final?g.reason:outcome(x,e,i,before,hands,flags,rows,recorded)
    if(final){r.winner=g.win;g.win=null}
    yield {kind:'queue'}
    if(final)g.win=r.winner
@@ -689,10 +732,12 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      g.cast=purgedBy(winner).map(publicUnit)
      win(winner,'Going Public · '+a+'–'+b+' purged Revisionists. '+(a===b?'Initiative breaks the tie.':who(winner)+' lost fewer Revisionists.'))
    }
+   let resolved
    if(x.k==='p10'){
+     resolved=false
      if(available()){
        const tokenSide=yield* ask(i,'Peace of Augsburg · place one token',[opt('Protestant Pamphlet',side,'pam','',i===side?4:0),opt('Papal Bull',1-side,'bull','',i!==side?4:0)],x.k)
-       flag(yield* which(i,'Place the token',nums,x.k),tokenSide)
+       resolved=flag(yield* which(i,'Place the token',nums,x.k),tokenSide)
      }
      for(let j of sides)if(E.filter(b=>b.flags[j]>b.flags[1-j]).length>=3)win(j,'Token majorities in three Eras at the Peace of Augsburg.')
    }else{
@@ -701,7 +746,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        if(i===side&&(yield* yes(i,'Purge '+name(x)+' for Hail Caesar?','Purge','Play unit','rA',9))){if(recording)recording.condemned=true;purge(x);return}
        let ce=loc(P[i].chief);if(i!==side&&ce>=0&&ce!==e&&(yield* yes(i,'Secret Meetings','Play in '+era(ce),'Play in '+era(e),'rB')))to=ce
      }
-     yield* play(x,to,i,tie)
+     resolved=yield* play(x,to,i,tie)
    }
    if(C[x.k].t==='Event'){
      // Hired Muscle resolves after the Event. A bodyguard can replace a
@@ -715,6 +760,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        appendScene({kind:'aftermath',source:'d9',location:x.k,cast:removed,e,i},g.scene||parent)
      }
    }
+   return resolved
  }
  const eligible=x=>x&&x.secured!==g.round&&(!['r10','p10'].includes(x.k)||g.cur===4);
  function pursue(from,to){

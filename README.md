@@ -28,7 +28,7 @@ Once someone Secures **Going Public** while Era V is current, the player with fe
 - Each face-up Queue is numbered from the top. Select an Era heading to see all its cards. On small screens, swipe across the hand and timeline, or hold a dragged card near the timeline edge to scroll.
 - With reduced motion enabled the clock and card animations are still. Opponents see committed moves. They never receive a preview of a hand card being dragged.
 
-The host sets Queue speed in Settings or the Duel menu. Standard gives each card 1.45 seconds to reveal and 2.5 seconds to show the result. Quick uses 0.76 and 1.2 seconds. When a film plays, the host’s countdown waits for it to finish or be skipped. Required choices wait for the player. Either player can **Pause** the Queue, use **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
+The host sets Queue speed in Settings or the Duel menu. Standard gives each card 1.45 seconds to reveal and 2.5 seconds to show the result. Quick uses 0.76 and 1.2 seconds. When a film plays, the host’s countdown waits for it to finish or be skipped. Required choices wait for the player. Either player can **Pause** the Queue, use **Secure**, **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
 
 Tokens other than Funding sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
 
@@ -53,6 +53,8 @@ The game uses the Legacies card art and rules. PeerJS and the Cinzel, Cormorant 
 ## Cinema
 
 During play, each short film temporarily covers the cards in the affected Era’s Queue. The rest of the table stays available. Use **Skip** or Escape to reveal the cards early. Endings and Cinema previews fill the screen.
+
+Units enter the board quietly. A film plays when an **ON PLAY** ability takes effect, an action succeeds or a passive triggers. Declining an optional effect or having no valid target skips the film. Queue results still show Power, Funding and token gains.
 
 Open **Cinema** from the title screen. Search for a card or choose a chapter. Select a target above the gallery to change the cast. Open **Cast & battlefield options** to select a Commander, a capture flag or a token matchup before a capture. **Flag only** is the default.
 
