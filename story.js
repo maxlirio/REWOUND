@@ -1,15 +1,15 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=19'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=20'
 import {battlePlan,paintBattle,troops} from './battle.js?v=6'
-import {shardKeys,shardPlan,paintShard} from './shard.js?v=5'
-import {loadFlight,flight,flyby,sky} from './flight.js?v=6'
-import {phaseAway,eraseLegacy} from './rupture.js?v=10'
+import {shardKeys,shardPlan,paintShard} from './shard.js?v=6'
+import {loadFlight,flight,flyby,sky} from './flight.js?v=7'
+import {phaseAway,eraseLegacy,eraseEvent} from './rupture.js?v=11'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=3'
 import {paintStasis} from './stasis.js?v=4'
-import {reactionCells} from './action.js?v=19'
+import {reactionCells} from './action.js?v=20'
 import {cards} from './cards.js?v=3'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=21'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=22'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
@@ -18,7 +18,7 @@ const score={
  p1:'pray',p2:'hammer',p3:'leaf',p4:'council',p5:'cavalry',p6:'press',p7:'council',p8:'cavalry',p9:'cavalry',p10:'seal',luther:'leaf',pope:'seal',
  r1:'army',r2:'tribute',r3:'tribute',r4:'warning',r5:'stamp',r6:'omen',r7:'march',r8:'warning',r9:'escape',r10:'senate',
  w1:'coast',w3:'tank',w5:'fly',w7:'cloth',w9:'coast',
- d1:'run',d2:'pursuit',d3:'magic',d4:'freeze',d5:'magic',d6:'echo',d7:'run',d8:'rift',d9:'crash',d10:'magic',
+ d1:'courier',d2:'pursuit',d3:'magic',d4:'freeze',d5:'magic',d6:'echo',d7:'run',d8:'rift',d9:'crash',d10:'magic',
  d11:'axe',d12:'rift',d13:'echo',d14:'rift',d15:'magic',d16:'crash',d17:'magic',d18:'echo',d19:'rift',d20:'axe'
 }
 export const battlefields=['w2','w4','w6','w8','w10']
@@ -26,11 +26,18 @@ export const chapterKeys=[...Object.keys(score),...battlefields,...shardKeys]
 const rescues=['r4','r5','r7','r9']
 const unique=xs=>xs.filter((x,i)=>xs.findIndex(y=>(x.id!=null&&y.id!=null)?x.id===y.id:x.k===y.k)===i)
 const featured=new Set(['d11','d13','d15','f9','r6','r8','r10'])
+export function courierEvent(scene){
+ if(scene?.source==='d1'||scene?.copied?.k==='d1')
+   return scene.losses?.find(x=>x.kind==='erase'&&canTarget('d1',x.k))
+}
 export function storyPlan(scene){
  if(scene.kind==='battle')return battlePlan(scene)
  if(scene.kind==='assassin')return actionPlan('assassin',scene.cast,scene.fromRight,'d7',scene)
  const k=scene.source
  if(shardKeys.includes(k))return shardPlan(scene)
+ const event=courierEvent(scene)
+ if(event)return {key:'story',scene,courier:true,targets:[],cuts:[],
+   files:{main:roll('d1'),event:'assets/'+event.k+'.webp'},audio:root+score.d1+'.mp3'}
  if(k==='d20'||scene.copied?.k==='d20'){
    const target=scene.mark?.k
    const files={main:roll('d20')}
@@ -97,6 +104,7 @@ export function inScenario(mode,k){
  return k[0]===mode
 }
 export function canTarget(source,k,chief){
+ if(source==='d1')return cards[k]?.t==='Event'
  if(source==='d20')return cards[k]?.t==='Legacy'
  if(!Object.hasOwn(reactionCells,k))return false
  switch(source){
@@ -124,7 +132,7 @@ export function canTarget(source,k,chief){
    default:return false
  }
 }
-const examples={d20:'s3',d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18:'d13',
+const examples={d1:'d17',d20:'s3',d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18:'d13',
  f4:'d9',f5:'f6',f7:'f6',f9:'f3',f10:'f7',p4:'luther',pope:'luther',
  r4:'r1',r6:'r5',r7:'r1',r8:'r4',r9:'r1',r10:'r4',
  w1:'infantry',w3:'infantry',w5:'armor',w7:'paratrooper',w9:'fighter',
@@ -140,6 +148,7 @@ export function preview(source,target=examples[source]){
  const shift=(from,to,via=source)=>base.moves.push({...who,from,to,via})
  const funds=(amount,i=0)=>base.changes=[{k:'funding',amount,i,e}]
  switch(source){
+   case 'd1':base.losses.push({...who,kind:'erase'});break
    case 'd20':base.mark=who;break
    case 's1':funds(2);break
    case 's2':funds(1);break
@@ -178,6 +187,7 @@ export function preview(source,target=examples[source]){
    case 'r4':arrival(target,who.id);break
    case 'd18':
      base.copied=who
+     if(target==='d1')base.losses.push({k:examples.d1,id:52,i:1,kind:'erase'})
      if(target==='d20')base.mark={k:examples.d20,id:52,i:1}
      if(target==='d7')return {...base,kind:'assassin',cast:[{k:'d9',id:52,i:1}]}
      if(target==='d13')base.moves.push({k:'d9',id:52,i:1,from:e,to:e+1,via:'d13'})
@@ -411,6 +421,12 @@ function assembly(c,p,m,t){
 }
 function paintChapter(c,p,m,t){
  const {scene:s,gain}=p,k=s.source
+ if(p.courier){
+   const j=Math.min(15,exposureAt(t))
+   drawCel(c,m.main,j,'d1')
+   eraseEvent(c,m,(j-7)/7,j)
+   return
+ }
  if(p.iconoclast){
    // The hammer meets the left edge of the window on exposure nine.
    // With no Legacy in the Era he stops without swinging.

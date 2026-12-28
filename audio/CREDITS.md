@@ -2,7 +2,7 @@
 
 The local mix uses Kenney’s CC0 [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Casino Audio](https://kenney.nl/assets/casino-audio). Sound generated the effects for crowds, paper, hammers, fabric, wind, machinery and weapons. The controls use short mechanical clicks. Table cues combine card samples with paper movement and muted contact sounds.
 
-Footsteps and hoofbeats have been removed from the film mixes. The Courier’s coat and letter catch the wind as he jumps. The Paris soundtrack retains the original blade slide and impact, with a crowd layered over synthetic French voices from eSpeak NG chanting “Liberté !”
+Footsteps and hoofbeats have been removed from the film mixes. The Courier’s coat rustles as he stops, then a gust follows his hand as he erases the Event. The Paris soundtrack retains the original blade slide and impact, with a crowd layered over synthetic French voices from eSpeak NG chanting “Liberté !”
 
 Erasure uses a passing gust of wind layered with fabric, bellows and sea spray. Time Lance reverses the gust as the target returns. The short table cue uses the same sounds. Direct combat keeps its own impacts.
 

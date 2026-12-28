@@ -1,5 +1,6 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
+import {cards} from '../cards.js'
 import {mkdirSync} from 'node:fs'
 mkdirSync('shots',{recursive:true})
 const browser=await chromium.launch({channel:'chrome'})
@@ -70,8 +71,23 @@ try{
 
    await p.locator('.skip').click()
  }
- assert.equal(await p.locator('#preview-unit option').count(),57)
+ const events=Object.keys(cards).filter(k=>cards[k].t==='Event')
+ assert.equal(await p.locator('#preview-unit option').count(),57+events.length)
  const offered=k=>p.locator('[data-a="film:'+k+'"]').isVisible()
+ const courierOptions=p.locator('#preview-unit optgroup[label="Events · Courier"] option')
+ assert.deepEqual((await courierOptions.evaluateAll(opts=>opts.map(o=>o.value))).sort(),events.sort())
+ for(const event of events){
+   await p.selectOption('#preview-unit',event)
+   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d1'],event)
+ }
+ for(const [target,source] of [['s4','d1'],['d1','d18']]){
+   await p.selectOption('#preview-unit',target)
+   await click('film:'+source)
+   await p.waitForFunction(()=>document.querySelector('.theater video')?.currentTime>1.15)
+   assert.match(await p.locator('.theater video').getAttribute('src'),/courier\.mp3/)
+   await shot(source==='d1'?'courier-combustion':'echo-courier')
+   await p.locator('.skip').click()
+ }
  for(const legacy of ['f1','r2','p2','p6','p8','p10','pam','bull','s2','s3','s6','s9','funding']){
    await p.selectOption('#preview-unit',legacy)
    assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d20'],legacy)

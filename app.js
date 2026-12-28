@@ -1,13 +1,14 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=18'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=19'
 import {matchups,encounter} from './battle.js?v=6'
-import {theater,finale} from './cinema.js?v=25'
+import {theater,finale} from './cinema.js?v=26'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=21';
-import {roomCode,connect} from './room.js?v=2';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=22';
+import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
+import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
  film:'M3 8h18v13H3zM3 8l-1-4 18-3 1 4zM8 3l3 3m4-4 3 3M10 12l5 3-5 3z',
@@ -541,7 +542,8 @@ function refresh(v){
 
 function act(i,index){if(view.win!==null||!engine)return;if(engine.choose(i,index)){publish()}}
 function choose(index){
- if(!view||view.prompt?.i!==me||!view.prompt.opts[index]||view.win!==null)return;
+ if(!view||view.prompt?.i!==me||view.win!==null)return
+ if(Array.isArray(index)?view.prompt.orderEra==null:!view.prompt.opts?.[index])return
  if(!practice&&status!=='Connected'){toast('Waiting for the room to reconnect.');return}
  dlg.close();if(me)net.send({type:'move',index,serial:view.serial,id:roundId});else act(0,index)
 }
@@ -619,6 +621,22 @@ const passageChoice=p=>passage(p.source)&&p.opts.some(o=>o.cardId!=null)
 function showOptions(){
  const p=view?.prompt;
  if(!p||p.i!==me||p.kind==='turn'||view.win!==null)return;
+ if(p.orderEra!=null){
+   const serial=view.serial,id=roundId
+   const locked=view.E[p.orderEra].q.filter(fixed).map(x=>esc(C[x.k].n))
+   dialog(title(esc(C[p.source].n),era(p.orderEra)+' · Queue')+
+     '<p id="order-help">Drag cards into order. The first card resolves first.</p>'+
+     '<ol class="order-list" aria-label="Queue order">'+p.opts.map(o=>
+       '<li class="order-card" data-id="'+o.cardId+'" tabindex="0" aria-describedby="order-help">'+
+       '<span class="order-position"></span>'+face(o.k,o.owner)+'<b>'+esc(o.label)+'</b></li>').join('')+'</ol>'+
+     (locked.length?'<p>Fixed at the bottom · '+locked.join(', ')+'</p>':'')+
+     '<div class="order-status" role="status"></div><div class="order-actions">'+
+     btn('reset-order','Reset','outline order-reset')+btn('apply-order','Confirm order '+icon('check'),'gold order-confirm')+'</div>','queue-order')
+   arrangeQueue(dlg,ids=>{
+     if(view?.serial===serial&&roundId===id)choose(ids)
+   })
+   return
+ }
  const picking=passageChoice(p)
  const caption=picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):p.source?C[p.source].n:era(view.cur)+' · '+view.phase;
  // Binary Commander decisions need two buttons. A large hoverable card
@@ -815,7 +833,7 @@ function board(focusEra=false){
    })
  }
  if(active&&!pick&&p.opts.some(o=>o.op==='move'))$('[data-piece="'+v.P[me].chief.id+'"]')?.classList.add('movable')
- if(pick)lightTargets(p)
+ if(pick&&p.orderEra==null)lightTargets(p)
 }
 
 const examples={
@@ -836,7 +854,7 @@ function previewFilm(k){
  // always takes precedence, including when it is part of the default cast.
  const mode=setting&&(!target||inScenario(setting,target))?setting:undefined
  const side=$('#film-seat')?.value
- const dress=a=>a.k.startsWith('d')&&side?{...a,i:Number(side)}:a
+ const dress=a=>side&&a.k.startsWith('d')&&unit(a)?{...a,i:Number(side)}:a
  if(battlefields.includes(k)){
    const scene=encounter(k,$('#flag-side').value,$('#attrition').value)
    return cinema.play('battle',scene.cast,undefined,undefined,k,scene)
@@ -870,7 +888,9 @@ function gallery(){
  ]
  const targets=(label,accept)=>'<optgroup label="'+esc(label)+'">'+Object.keys(C).filter(accept)
    .sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')+'</optgroup>'
- const options=targets('Units',k=>unit({k}))+targets('Legacies · '+C.d20.n,k=>canTarget('d20',k))
+ const options=targets('Units',k=>unit({k}))
+   +targets('Events · '+C.d1.n,k=>canTarget('d1',k))
+   +targets('Legacies · '+C.d20.n,k=>canTarget('d20',k))
  const extras='<details class="filmsettings"><summary>Cast &amp; battlefield options</summary><div>'+
    '<label>Shared effects<select id="film-setting"><option value="">Match the cast</option>'+Object.entries(S).map(([key,[name]])=>'<option value="'+key+'">'+esc(name)+'</option>').join('')+'</select></label>'+
    '<label>Revisionist target<select id="film-seat"><option value="">Original colors</option><option value="0">Blue</option><option value="1">Red</option></select></label>'+
@@ -885,7 +905,7 @@ function gallery(){
    const setting=$('#film-setting'),seat=$('#film-seat')
    for(const o of setting.options)o.disabled=!!(o.value&&target.value&&!inScenario(o.value,target.value))
    if(setting.selectedOptions[0]?.disabled)setting.value=''
-   seat.disabled=!!target.value&&!target.value.startsWith('d')
+   seat.disabled=!!target.value&&(!target.value.startsWith('d')||!unit({k:target.value}))
    const q=search.value.trim().toLowerCase()
    let visible=0
    dlg.querySelectorAll('.screenings section').forEach((section,j)=>{

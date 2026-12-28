@@ -1,4 +1,5 @@
 import {tile,article} from './cast.js?v=3'
+import {drawCel} from './cels.js?v=1'
 
 // Stalker, Fighter and Shard units have full paintings. The older 3 × 3 sheets
 // store the intact portrait in the first frame.
@@ -69,6 +70,49 @@ export function eraseLegacy(c,sheet,phase){
  const state=sources.get(sheet)
  if(!state||!t)return windowArt(c,sheet)
  c.drawImage(dissolve(state,t),0,0,1280,720)
+}
+
+// The Courier's palm passes in front of a shard on the sunlit skyline.
+// Only the three overlapping poses need a foreground matte. The dark
+// glove is isolated against the light sky in this part of the painting.
+function eventArt(c,sheet){
+ c.save()
+ c.beginPath()
+ c.moveTo(825,315);c.lineTo(907,139);c.lineTo(1231,63)
+ c.lineTo(1186,328);c.lineTo(1084,489);c.lineTo(898,462);c.closePath()
+ c.lineWidth=8;c.strokeStyle='#c3faff'
+ c.shadowColor='#53c5de';c.shadowBlur=24;c.stroke()
+ c.shadowBlur=0;c.clip()
+ const size=Math.max(408/sheet.width,428/sheet.height)
+ const w=sheet.width*size,h=sheet.height*size
+ c.drawImage(sheet,1028-w/2,276-h/2,w,h)
+ c.lineWidth=9;c.strokeStyle='#e1ffffdf';c.stroke()
+ c.restore()
+}
+export function prepareEvent(m,surface){
+ if(!surface||sources.has(m))return
+ prepareWash(m,surface,[.65,.4],ctx=>{
+   ctx.scale(W/1280,H/720);eventArt(ctx,m.event);ctx.resetTransform()
+ },true)
+ const state=sources.get(m)
+ state.gloves={}
+ for(const j of [7,8,9]){
+   const layer=surface(248,292),ctx=layer.getContext('2d')
+   ctx.translate(-790,-106)
+   drawCel(ctx,m.main,j,'d1')
+   const im=ctx.getImageData(0,0,248,292)
+   for(let i=0;i<im.data.length;i+=4)im.data[i+3]=255*smooth((185-im.data[i])/57)
+   ctx.putImageData(im,0,0)
+   state.gloves[j]=layer
+ }
+}
+export function eraseEvent(c,m,phase,j){
+ const t=phaseTime(phase)
+ if(t>=1)return
+ const state=sources.get(m)
+ if(!state||!t)eventArt(c,m.event)
+ else c.drawImage(dissolve(state,t),0,0,1280,720)
+ if(state?.gloves[j])c.drawImage(state.gloves[j],790,106)
 }
 function prepareWash(sheet,surface,center,render,fromLeft=false){
  if(sources.has(sheet))return

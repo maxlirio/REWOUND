@@ -232,6 +232,66 @@ try{
  assert.equal(used.scene.sourceId,actionId)
  assert.equal(used.scene.e,0)
  console.log('Activated the Theses in Era I while II was current and the Commander was undeployed')
+ // Start a fresh, seed-zero duel with Revise History in the opening hand.
+ // The two cards in Era I must stay in their original order until confirmation.
+ await p.setViewportSize({width:390,height:844})
+ await p.goto(target)
+ for(const key of ['practice','scenario:f','begin','quick:d17','swap:d17:d2','ready','rewind:4','lockrewind'])await tap(key)
+ await spend('play','d17')
+ const order=p.locator('dialog.queue-order[open]')
+ const cards=order.locator('.order-list > .order-card[data-id]')
+ const draft=()=>cards.evaluateAll(els=>els.map(el=>Number(el.dataset.id)))
+ const queue=v=>v.E[0].q.map(x=>x.id)
+ await order.waitFor()
+ const before=(await state()).view
+ assert.equal(before.prompt.source,'d17')
+ const original=queue(before),reversed=[...original].reverse()
+ assert.equal(original.length,2)
+ assert.deepEqual(await draft(),original)
+ await cards.locator('.face').evaluateAll(images=>Promise.all(images.map(img=>img.decode())))
+ assert.equal(await cards.locator('.face').count(),2)
+ await cards.last().tap()
+ assert.deepEqual(await draft(),original)
+ assert.deepEqual((await state()).view,before)
+ async function reorder(touch){
+   const centers=await cards.evaluateAll(els=>els.map(el=>{
+     const {x,y,width,height}=el.getBoundingClientRect()
+     return {x:x+width/2,y:y+height/2}
+   }))
+   const [a,b]=centers
+   if(touch){
+     const session=await p.context().newCDPSession(p)
+     const send=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+     await send('touchStart',[a])
+     for(let i=1;i<=12;i++)await send('touchMove',[{x:a.x+(b.x-a.x)*i/12,y:a.y+(b.y-a.y)*i/12}])
+     await send('touchEnd',[])
+     await session.detach()
+   }else{
+     await p.mouse.move(a.x,a.y)
+     await p.mouse.down()
+     await p.mouse.move(b.x,b.y,{steps:12})
+     await p.mouse.up()
+   }
+   assert.deepEqual(await draft(),reversed)
+   assert.deepEqual((await state()).view,before)
+ }
+ await reorder(false)
+ await order.locator('.order-reset').tap()
+ assert.deepEqual(await draft(),original)
+ assert.deepEqual((await state()).view,before)
+ await tap('close')
+ await order.waitFor({state:'hidden'})
+ await tap('options')
+ await order.waitFor()
+ assert.deepEqual(await draft(),original)
+ // Playwright exposes a native touch drag via the Chromium protocol.
+ await reorder(browser.browserType().name()==='chromium')
+ await shot('revise-history')
+ await order.locator('.order-confirm').tap()
+ await p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,before.serial)
+ assert.deepEqual(queue((await state()).view),reversed)
+ await order.waitFor({state:'hidden'})
+ console.log('Revise History preserved the live Queue until its reordered draft was confirmed')
  assert.deepEqual(errors,[])
  console.log('Touch, keyboard, lost clicks, duplicate prevention, blocked storage and drag interruption passed')
 } catch(e){

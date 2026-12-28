@@ -202,7 +202,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3){
    if(!list.length)return null
    let opts=list.map(x=>({...opt(name(x),x,x.k,loc(x)<0?'':era(loc(x))+' · '+who(x.i)+(unit(x)?' · '+val(x)+' power':''),score(x)),owner:x.o,cardId:x.id}));
-   if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1&&['d16','d17'].includes(src)){log(title+' · '+name(list[0]));return list[0]}
+   if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1&&src==='d16'){log(title+' · '+name(list[0]));return list[0]}
    return yield* ask(i,title,opts,src)
  }
  function* which(i,title,list,k,skip=false){
@@ -248,12 +248,35 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(x){let to=yield* which(i,'Move '+name(x)+' to',targetsOf(x),k);move(x,to,k)}
  }
  function* spawn(k,e,i){if(!E[e]||!g.reserve[k])return;g.reserve[k]--;const x=make(k);yield* play(x,e,i);recording?.arrivals.push({...publicUnit(x),e})}
- function* rearrange(i,e,k){
-   let es=k==='d16'?[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])&&canQueue(E[a].q[0])):null;
-   let list=es?es.map(a=>E[a].q[0]):E[e].q.filter(x=>!fixed(x)),ordered=[];
-   while(list.length){let x=yield* pick(i,es?'Choose the top card for '+era(es[ordered.length]):'Choose position '+(ordered.length+1)+' from the top',list,k);rm(list,x);ordered.push(x)}
-   const changed=ordered.some((x,j)=>x!==(es?E[es[j]].q[0]:E[e].q[j]))
-   if(es)es.forEach((a,j)=>E[a].q[0]=ordered[j]);else E[e].q.splice(0,ordered.length,...ordered)
+ function* revise(i,e){
+   const q=E[e].q,list=q.filter(x=>!fixed(x)),ordered=[]
+   if(list.length<2)return false
+   while(list.length>1){
+     const opts=list.map(x=>({label:name(x),cardId:x.id,k:x.k,owner:x.o,score:x.i===i?1:3}))
+     const choice=yield {i,kind:'choice',source:'d17',orderEra:e,title:'Rearrange the '+era(e)+' Queue',opts}
+     // Human players submit the entire draft. Keep single choices available
+     // to the Archivist and clients already in a match.
+     if(Array.isArray(choice)){
+       const byId=new Map(list.map(x=>[x.id,x]))
+       ordered.push(...choice.map(id=>byId.get(id)))
+       break
+     }
+     ordered.push(...list.splice(choice,1))
+   }
+   if(list.length===1)ordered.push(list[0])
+   let j=0,changed=false
+   for(let n=0;n<q.length;n++)if(!fixed(q[n])){
+     if(q[n]!==ordered[j])changed=true
+     q[n]=ordered[j++]
+   }
+   return changed
+ }
+ function* fracture(i,e,k){
+   const es=[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])&&canQueue(E[a].q[0]))
+   const list=es.map(a=>E[a].q[0]),ordered=[]
+   while(list.length){let x=yield* pick(i,'Choose the top card for '+era(es[ordered.length]),list,k);rm(list,x);ordered.push(x)}
+   const changed=ordered.some((x,j)=>x!==E[es[j]].q[0])
+   es.forEach((a,j)=>E[a].q[0]=ordered[j])
    return changed
  }
  function* play(x,e,i,tie=false){
@@ -324,7 +347,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       if(a)yield* dest(a,j,'Queue',e)
       if(a&&q.includes(a)){put(a,e);cast.push(publicUnit(a));scene('lance')}
       return !!a
-    case 'd16':case 'd17':return yield* rearrange(i,e,k);
+    case 'd16':return yield* fracture(i,e,k)
+    case 'd17':return yield* revise(i,e)
     case 'd18':
       a=yield* take('Copy an ON PLAY ability',own.filter(y=>y!==x&&rev(y)&&!echo.includes(y)&&C[y.k].r[0].startsWith('ON PLAY')))
       if(a){
@@ -861,7 +885,12 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  return {view,
    choose(i,index){
-     if(!prompt?.opts||i!==prompt.i||!Number.isInteger(index)||!prompt.opts[index])return false
+     if(!prompt?.opts||i!==prompt.i)return false
+     if(Array.isArray(index)){
+       if(prompt.orderEra==null||index.length!==prompt.opts.length)return false
+       const ids=new Set(prompt.opts.map(o=>o.cardId))
+       for(const id of index)if(!ids.delete(id))return false
+     }else if(!Number.isInteger(index)||!prompt.opts[index])return false
      return step(index)
    },
    advance(serial){

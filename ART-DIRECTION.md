@@ -13,7 +13,7 @@
 
 ## Timing and paint
 
-Lock the camera and change the action in the painting. Keep the brushwork as loose as Pruner’s cloak. Advance the action every 200 ms using the media clock. Paint weight transfer, reach, contact, recoil and recovery in the same space. Leave room for a readable final pose. Use the Courier leap and Stalker run as motion references. Synchronize the Ninety-Five Theses hammer to the nail and soundtrack.
+Lock the camera and change the action in the painting. Keep the brushwork as loose as Pruner’s cloak. Advance the action every 200 ms using the media clock. Paint weight transfer, reach, contact, recoil and recovery in the same space. Leave room for a readable final pose. Use the Courier’s reach and Stalker run as motion references. Synchronize the Ninety-Five Theses hammer to the nail and soundtrack.
 
 For erasure, first let the viewer recognize the intact figure. Let the silhouette turn blue, then let a breeze carry it away until the original landscape is clear. Keep the motion inside the subject and its wind trail. Leave nearby people, architecture and ground intact. Use a soft gust and the rustle of cloth. Keep footsteps out of the mix.
 

@@ -87,8 +87,10 @@ export function review(){
      units(section,n(k),batch.filter(t=>canTarget(k,t)),t=>storyPlan(preview(k,t)))
    }
  }
- const legacies=Object.keys(C).filter(k=>canTarget('d20',k))
- insert('Revisionist choices',n('d20'),legacies.map(k=>seat(n(k),storyPlan(preview('d20',k)),[k])))
+ for(const source of ['d1','d20']){
+   const targets=Object.keys(C).filter(k=>canTarget(source,k))
+   insert('Revisionist choices',n(source),targets.map(k=>seat(n(k),storyPlan(preview(source,k)),[k])))
+ }
  const section=main.s+' · choices'
  const cost=amount=>[{k:'funding',amount,e:2,i:0}]
  const cases=[
@@ -106,7 +108,16 @@ export function review(){
  }))
  const self=k=>({k,id:50,i:0,from:2,to:3,via:'d13'})
  insert('Revisionist choices',n('d13'),[seat('Moves himself',story('d13',{moves:[self('d13')]}),['d13'])])
- units('Revisionist choices',n('d18'),roster.filter(t=>canTarget('d18',t)&&t!=='d7'),t=>storyPlan(preview('d18',t)))
+ // Each comparison page shares one soundtrack. Echo uses the copied
+ // card's recording when it erases an Event or a Legacy.
+ const copies=roster.filter(t=>canTarget('d18',t)&&t!=='d7')
+ const byAudio=new Map()
+ for(const k of copies){
+   const plan=storyPlan(preview('d18',k))
+   if(!byAudio.has(plan.audio))byAudio.set(plan.audio,[])
+   byAudio.get(plan.audio).push(seat(n(k),plan,[k]))
+ }
+ for(const batch of byAudio.values())insert('Revisionist choices',n('d18'),batch)
  // Echo copying Assassin uses the normal Assassin film and both directions
  // above. A copied Whisperer can select Echo, the original, or a third unit.
  units('Echo · Whisperer','Move a unit',roster,t=>story('d18',{moves:preview('d13',t).moves.map(m=>({...m,id:52}))}))

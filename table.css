@@ -229,3 +229,22 @@ dialog .alternatives>.face{width:min(48%,49svh);max-width:352px}
 .crystals i:nth-child(3n){height:11px;background:#ffe2a5}
 .crystals i:nth-child(4n){height:26px;width:4px}
 .flight.secure,.flight.rewind{max-width:44vw;box-shadow:0 10px 36px #000d,0 0 0 1px #ffecca,0 0 28px var(--team)}
+
+/* Revise History. Positions are read from the top of the Queue. */
+dialog.queue-order{width:fit-content;padding:clamp(1.15rem,3vw,2rem);text-align:center}
+.queue-order h2{margin:.2em 1rem;font-size:clamp(2rem,5vw,2.65rem)}
+.queue-order>p{font-size:.95rem;margin:0;color:#cfdddc}
+.order-list{display:flex;list-style:none;gap:clamp(10px,2vw,24px);overflow-x:auto;max-width:min(81vw,66rem);margin:0 auto;padding:1rem .5rem .6rem;scrollbar-width:thin;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
+.order-card{position:relative;display:flex;flex:0 0 min(34vw,29svh,13.5rem);min-width:0;align-items:center;flex-direction:column;gap:.55rem;cursor:grab;touch-action:none;-webkit-touch-callout:none}
+.order-card:focus-visible{outline:2px solid var(--aqua);outline-offset:4px;border-radius:6px}
+.order-card>.face{width:100%;aspect-ratio:5/7;object-fit:contain;border-radius:5%;box-shadow:0 5px 10px #01060880;pointer-events:none}
+.order-position{color:var(--muted);font:700 .8rem Sans,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.order-card:first-child .order-position{color:var(--gold)}
+.order-card b{font-size:.9rem;line-height:1.3}
+.order-card.lifted{z-index:2;cursor:grabbing;pointer-events:none}
+.order-card.lifted .face{outline:2px solid var(--aqua);box-shadow:0 5px 18px #000b}
+.order-card.lifted .order-position{visibility:hidden}
+.order-actions{display:flex;gap:.75rem;justify-content:center;margin-top:.6rem;padding-top:1rem;border-top:1px solid var(--line)}
+.order-actions>button{min-height:44px;padding:.65rem 1rem}
+.order-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-height:495px){dialog.queue-order{max-height:97svh;padding:.7rem 1.2rem}.queue-order h2{font-size:1.65rem;margin:.1em}.order-card{gap:.25rem}.order-actions,.order-list{margin-top:0;padding-top:.55rem}}
