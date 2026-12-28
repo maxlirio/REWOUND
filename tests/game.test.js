@@ -497,6 +497,41 @@ test('Reopening signaling cannot downgrade a connected game or reset the lobby',
  assert.deepEqual(messages,['Room open','Connected'])
 })
 
+for(const reply of [{type:'lobby',id:0,mode:'f'},{type:'state',id:42,v:{serial:7}},{type:'full'}]){
+ test('Guest handles '+reply.type+' when hello precedes channel open',async t=>{
+   const {EventEmitter}=await import('node:events')
+   const {connect}=await import('../room.js')
+   const sent=[],status=[],received=[]
+   let peer
+   const channel=Object.assign(new EventEmitter(),{open:false,send(m){sent.push(m)},close(){this.open=false}})
+   globalThis.Peer=class extends EventEmitter{
+     constructor(){super();peer=this}
+     connect(){return channel}
+     destroy(){this.destroyed=true}
+   }
+   const net=connect('GUEST2',false,s=>status.push(s),m=>received.push(m))
+   t.after(()=>{net.close();delete globalThis.Peer})
+   peer.emit('open')
+   channel.emit('data',{type:'hello'})
+   channel.open=true
+   channel.emit('open')
+   channel.emit('data',{type:'ping'})
+   assert.deepEqual(status,[])
+   assert.deepEqual(sent,[{type:'sync'}])
+   channel.emit('data',reply)
+   channel.emit('data',{type:'hello'})
+   if(reply.type==='full'){
+     assert.equal(peer.destroyed,true)
+     assert.deepEqual(status,['Room full. Ask the host for a new code.'])
+     assert.deepEqual(received,[])
+   }else{
+     assert.deepEqual(status,['Connected'])
+     assert.deepEqual(received,[reply])
+   }
+   assert.deepEqual(sent,[{type:'sync'}])
+ })
+}
+
 test('Queue pacing isolates the reveal, effects and result of each physical card',()=>{
  const g=game('f',players,0,0,25,{paced:true})
  for(let n=0;n<10;n++){

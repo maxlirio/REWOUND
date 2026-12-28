@@ -14,7 +14,7 @@ export function connect(code,host,notice,receive){
    status(msg);timer=setTimeout(()=>{timer=null;if(!closed&&!channel?.open){if(!peer||peer.destroyed)start();else if(peer.disconnected)peer.reconnect();else if(!host)dial()}},3400)
  }
  function attach(c){
-   let ready=false;
+   let ready=false,accepted=false;
    c.on('open',()=>{
      if(closed)return c.close();
      if(host&&channel?.open&&channel.metadata.ticket!==c.metadata?.ticket){c.send({type:'full'});setTimeout(()=>c.close(),400);return}
@@ -24,11 +24,18 @@ export function connect(code,host,notice,receive){
      channel=c;last=Date.now();ready=true;opening=false;
      clearTimeout(timer);timer=null;
      if(host){send({type:'hello'});status('Connected');receive({type:'sync'})}
+     // The host's hello can arrive before this end has opened the channel.
+     // Request a fresh snapshot, but wait for acceptance before enabling Ready.
+     else send({type:'sync'})
    });
    c.on('data',m=>{
      if(closed||channel!==c||!m||typeof m!=='object')return;
      last=Date.now();if(!host&&m.type==='full'){closed=true;notice('Room full. Ask the host for a new code.');peer.destroy();clearInterval(heartbeat);return}
-     if(m.type==='hello'&&!host){status('Connected');send({type:'sync'});return}
+     if(!host){
+       const snapshot=Number.isInteger(m.id)&&((m.type==='lobby'&&typeof m.mode==='string')||(m.type==='state'&&m.v))
+       if(!accepted&&(m.type==='hello'||snapshot)){accepted=true;status('Connected')}
+       if(m.type==='hello')return
+     }
      if(m.type!=='ping')receive(m)
    });
    const lost=()=>{if(closed||channel!==c&&(ready||channel?.open))return;if(channel===c)channel=null;opening=false;retry('Connection lost · reconnecting…')};
