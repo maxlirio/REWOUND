@@ -47,6 +47,11 @@ try{
      }
      assert.ok(await p.locator('.theater canvas').evaluate(c=>c.getContext('2d').getImageData(590,315,1,1).data[3]===255))
 
+     // The empty hold runs into the automatic blackout. Skip is hidden then.
+     if(key==='film:lance'){
+       await p.waitForSelector('.theater',{state:'hidden',timeout:3200})
+       continue
+     }
      if(key==='film:shot'){
        assert.match(await p.locator('.theater video').getAttribute('src'),/assassin-hit-right/)
        await p.waitForSelector('.theater',{state:'hidden',timeout:3200})
