@@ -243,13 +243,14 @@ try{
  assert.equal(used.scene.sourceId,actionId)
  assert.equal(used.scene.e,0)
  console.log('Activated the Theses in Era I while II was current and the Commander was undeployed')
+ // The Archivist's next play replaces the timeline. Inspect the mobile
+ // header after it settles so WebKit keeps the same node during the tap.
+ await turn()
  await p.setViewportSize({width:390,height:844})
- await firstCrest.scrollIntoViewIfNeeded()
  assert.ok(await firstCrest.isVisible())
  await p.locator('.era[data-era="0"] .erahead').tap()
  assert.match(await p.locator('dialog.era-view .era-control').textContent(),/Papal control · 0 Pamphlets · 1 Bull/)
  await tap('close')
-
  await shot('papal-seal')
  // Start a fresh, seed-zero duel with Revise History in the opening hand.
  // The two cards in Era I must stay in their original order until confirmation.
