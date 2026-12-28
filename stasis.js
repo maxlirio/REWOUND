@@ -1,6 +1,6 @@
 // Freeze the actual actor in midstride. Each move sheet holds two runs of
 // eight paintings. The chosen pose, field centre and aperture follow the
-// motion (the fighter lifts off, the gun trails behind, etc.).
+// motion (the fighter climbs, the gun trails behind, etc.).
 import {exposureAt} from './cels.js?v=1'
 
 
@@ -18,7 +18,7 @@ const marks={
  c4:[6,109,67,151,150],c5:[6,112,65,152,143],c6:[5,107,65,147,146],
  infantry:[6,116,69,159,157],engineer:[5,131,70,163,155],paratrooper:[6,109,68,132,133],
  revolutionary:[5,123,70,171,157],armor:[6,132,66,183,119],
- artillery:[6,99,65,207,141],fighter:[5,140,63,162,132]
+ artillery:[6,99,65,207,141],fighter:[5,112,61,160,117]
 }
 // Align the hand-painted rims. The upper glint meets the audio at 1.4 s.
 const cx=[161,473,787,1100],cy=[157,469,782,1096]

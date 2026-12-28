@@ -1,6 +1,6 @@
 # REWOUND cinematic coverage
 
-Match each public card ID to the card painting in `assets/ID.webp`, the movement poses in `films/cast/act-ID.webp` and the intact unit in the first cell of `films/cast/glass-ID.webp`. The last column gives the scaffold sheet and its zero-based cell. A dash marks a unit that cannot go to the scaffold.
+Match each public card ID to the card painting in `assets/ID.webp`, the movement poses in `films/cast/act-ID.webp` and the intact unit in the first cell of `films/cast/glass-ID.webp`. For the Fighter, use `films/cast/airborne.webp` with `flight.js` and the open sky in `films/cast/sky.webp`. The last column gives the scaffold sheet and its zero-based cell. A dash marks a unit that cannot go to the scaffold.
 
 **Blue fade** means the unit turns blue and blows away on a breeze. It applies to erasures by Commanders, Time Bomb, voluntary release, cleanup and historical effects, including erased tokens. Assassin hits on tokens and physical combat have their own outcomes. Time Lance temporarily displaces the unit and returns it intact to the Queue.
 

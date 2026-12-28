@@ -1,5 +1,5 @@
 import {drawCel} from './cels.js?v=1'
-import {lead} from './cast.js?v=1'
+import {lead,shadow} from './cast.js?v=1'
 
 // Let the gesture settle on the opening pulse, stay extended through
 // the drift, then relax. Lin begins with her empty hand already raised.
@@ -98,4 +98,92 @@ export function paintOrder(c,m,source,j,x=0,y=0,w=1280,h=720){
    c.restore()
  }else if(source==='c4'&&soren[pose])reach(c,m.gesture,pose,x,y,w,h)
  else lead(c,m,pose,x,y,w,h)
+}
+
+// The old cutout was braced on a missing ship's bow. Set the far boot
+// one pace forward under his hip and keep this planted leg independent
+// of the moving folds of his coat. Measurements are in 416×234 cells.
+function plant(c,atlas,pose){
+ shadow(c,154,208,35)
+ shadow(c,231,212,37)
+ // Reuse the boot and trouser folds from pose 6. Keep
+ // the joints hidden under the two leather boot cuffs.
+ const leg=(path,a,b,d,e,tx,ty)=>{
+   c.save()
+   c.transform(a,b,d,e,tx,ty)
+   c.beginPath()
+   outline(c,path)
+   c.clip()
+   c.drawImage(atlas,832,234,416,234,0,0,416,234)
+   c.restore()
+ }
+ leg([185,97,208,94,210,111,217,132,221,141,223,154,203,155,199,144,191,128,186,111],
+     -1.11,0,-.22,1.04,423,-3)
+ leg([206,153,208,145,222,146,226,154,231,167,240,186,251,220,208,218,208,196,214,182,208,170],
+     -1.02,-.08,.22,1,340,13)
+ leg([207,156,209,150,217,151,225,151,226,160,238,181,244,217,206,219,207,192,216,182,210,170],
+     -1.08,-.08,.53,1,368,17)
+ c.beginPath()
+ outline(c,[0,0,415,0,415,233,251,233,251,166,231,152,216,153,203,156,186,148,180,126,181,105,173,103,163,98,171,89,141,86,0,90])
+ c.clip()
+ c.drawImage(atlas,416*(pose%4),234*(pose>>2),416,234,0,0,416,234)
+}
+// Raise the same closed glove and linked brass watch with the sleeve.
+// The grip follows the cuff and stays above the watch for the whole cast.
+const cuffs={
+  0:[232,31,.04],1:[233,57,.18],2:[231,68,.15],3:[234,72,.09],
+  5:[241,61,.18],6:[246,55,.32],7:[250,55,.43],8:[251,56,.5],9:[253,58,.52],11:[255,58,.54],15:[255,58,.54]
+}
+function pendant(c,atlas,hand,pose){
+ const [x,y,swing]=cuffs[pose]
+ c.save()
+ c.beginPath()
+ // Pose 6 contains a loose duplicate stroke under the scarf.
+ const tail=pose===6?[0,98,112,97,111,81,27,78,0,92]:[]
+ outline(c,[0,0,x-4,0,x-4,y-6,x+2,y+1,x+1,y+6,x-4,y+12,x-2,y+55,x+9,170,416,170,416,234,0,234,...tail])
+ c.clip()
+ c.drawImage(atlas,416*(pose%4),234*(pose>>2),416,234,0,0,416,234)
+ c.restore()
+ // Register the free sleeve and glove beneath the scarf in exposures
+ // where the source omits them. Its lowered wrist follows the shoulder.
+ if(pose===2||pose>=7){
+   c.save()
+   const dx=pose===2?-3:pose===7?-4:-7
+   c.translate(dx,pose===2?3:-2)
+   c.beginPath()
+   const seam=pose===2?[151,98,165,88,181,79,175,98,172,113]:
+     pose===7?[151,99,169,92,176,91,172,104,172,112]:
+     pose===8?[153,107,170,98,178,93,172,110,171,116]:
+     [146,110,161,105,168,104,176,100,174,110,172,115]
+   outline(c,[138,117,...seam,177,129,174,139,164,144,137,131])
+   c.clip()
+   c.drawImage(atlas,416,234,416,234,0,0,416,234)
+   c.restore()
+ }
+ c.translate(x,y)
+ c.rotate(swing)
+ c.scale(.81,.81)
+ c.translate(-235,-92)
+ c.beginPath()
+ outline(c,[221,90,235,77,295,77,295,151,244,152,242,118,245,101,238,101,233,99,225,98])
+ c.clip()
+ c.drawImage(hand,1248,0,416,234,0,0,416,234)
+}
+
+const corrected=new WeakMap()
+export function prepareOrder({source},images,surface){
+ if(!surface||!['c2','c5'].includes(source))return
+ const atlas=images.lead
+ if(!corrected.has(atlas)){
+   const sheet=surface(atlas.width,atlas.height),c=sheet.getContext('2d')
+   for(const pose of new Set(poses[source])){
+     c.save()
+     c.translate(416*(pose%4),234*(pose>>2))
+     if(source==='c2')plant(c,atlas,pose)
+     else pendant(c,atlas,images.pendant,pose)
+     c.restore()
+   }
+   corrected.set(atlas,sheet)
+ }
+ images.lead=corrected.get(atlas)
 }

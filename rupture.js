@@ -1,5 +1,13 @@
 import {tile,article} from './cast.js?v=1'
 
+// The fighter has a dedicated painting. Other subjects occupy the first
+// frame of their matching 3 × 3 sheets.
+const portrait=(m,actor)=>actor.k==='fighter'?m.airborne:article(m,'glass-',actor)
+function intact(c,sheet,actor,x,y,w,h){
+ if(actor.k==='fighter')c.drawImage(sheet,x,y,w,h)
+ else tile(c,sheet,3,3,0,x,y,w,h)
+}
+
 // The source is the intact, transparent portrait. Never sample the stage,
 // a neighbouring character, or the impact and debris cells of old sheets.
 const W=640,H=360
@@ -30,10 +38,10 @@ function flow(){
 const sources=new WeakMap()
 export function preparePhase(m,actor,surface,center){
  if(!surface)return
- const sheet=article(m,'glass-',actor)
+ const sheet=portrait(m,actor)
  if(sources.has(sheet))return
  const canvas=surface(W,H),ctx=canvas.getContext('2d',{willReadFrequently:true})
- tile(ctx,sheet,3,3,0,0,0,W,H)
+ intact(ctx,sheet,actor,0,0,W,H)
  const src=ctx.getImageData(0,0,W,H)
  const data=src.data,{fold}=flow()
  const front=new Float32Array(W*H),radius=new Float32Array(W*H)
@@ -99,9 +107,9 @@ function dissolve(state,t){
 
 function draw(c,m,actor,t,x=0,y=0,w=1280,h=720){
  if(t>=1)return
- const sheet=article(m,'glass-',actor)
+ const sheet=portrait(m,actor)
  const state=sources.get(sheet)
- if(t<=0||!state)return tile(c,sheet,3,3,0,x,y,w,h)
+ if(t<=0||!state)return intact(c,sheet,actor,x,y,w,h)
  c.drawImage(dissolve(state,t),x,y,w,h)
 }
 

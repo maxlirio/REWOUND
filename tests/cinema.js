@@ -153,6 +153,59 @@ try{
    await p.locator('.theater video').evaluate(video=>video.play())
    await p.waitForSelector('.theater',{state:'hidden',timeout:3500})
  }
+ // Test the sprite that actually ships, with the same canvas preparation
+ // as the player. On the old atlas Idris raised a boot and Noor lost
+ // contact with the watch as the near sleeve turned.
+ const poses=await p.evaluate(async()=>{
+   const {actionPlan,prepareArt}=await import('./action.js')
+   const {paintOrder}=await import('./order.js')
+   const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
+   const c=surface(416,234).getContext('2d',{willReadFrequently:true})
+   const checked=[]
+   for(const source of ['c2','c5']){
+     const plan=actionPlan('command',[{k:'infantry',i:1}],false,source,{mode:'w'})
+     const m={}
+     await Promise.all(Object.entries(plan.files).map(async([key,path])=>{
+       const im=new Image()
+       im.src=path
+       await im.decode()
+       m[key]=im
+     }))
+     const lead=m.lead
+     prepareArt(plan,m,surface)
+     if(lead===m.lead)throw Error(source+' used the uncorrected sheet')
+     for(let frame=0;frame<18;frame++){
+       c.clearRect(0,0,416,234)
+       paintOrder(c,m,source,frame,0,0,416,234)
+       const d=c.getImageData(0,0,416,234).data
+       const pixels=(left,top,right,bottom)=>{
+         let n=0
+         for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)if(d[4*(416*y+x)+3]>100)n++
+         return n
+       }
+       if(source==='c2'){
+         for(let y=120;y<204;y++){
+           if(pixels(120,y,183,y+1)<7||pixels(190,y,245,y+1)<7)
+             throw Error('Missing boot at frame '+frame+', row '+y)
+         }
+       }else{
+         if(pixels(225,25,310,130)<440)throw Error('Missing watch on frame '+frame)
+       }
+       checked.push(source)
+     }
+   }
+   return checked.length
+ })
+ assert.equal(poses,36)
+ for(const [chief,target] of [['c2','armor'],['c5','engineer'],['c1','artillery'],['c6','fighter']]){
+   await p.selectOption('#preview-unit','')
+   await p.selectOption('#film-chief',chief)
+   await p.selectOption('#preview-unit',target)
+   await click('film:command')
+   await p.waitForFunction(()=>document.querySelector('.theater video')?.currentTime>1.45)
+   await shot('order-'+target)
+   await p.locator('.skip').click()
+ }
  await p.selectOption('#preview-unit','')
  await p.selectOption('#film-setting','p')
  await p.selectOption('#preview-unit','d6')

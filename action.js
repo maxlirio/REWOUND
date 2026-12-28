@@ -1,8 +1,9 @@
 // Paint the same short sequence in both seats, using the media clock and
 // public unit art. One sheet holds four matching views of the same location.
-import {paintOrder} from './order.js?v=1'
+import {loadFlight,flyby} from './flight.js?v=1'
+import {paintOrder,prepareOrder} from './order.js?v=2'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
-import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=4'
+import {phaseAway,soloPhase,preparePhase} from './rupture.js?v=5'
 import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=1'
 import {impact,impactPath,impactContact} from './battle.js?v=5'
 import {cmd,token} from './engine.js?v=17'
@@ -24,7 +25,7 @@ export const centers={
  armor:[.48,.5],artillery:[.54,.56],fighter:[.5,.49]
 }
 // Only the first, intact cell of each transparent cast sheet is used.
-export const reactionCells=Object.fromEntries(Object.keys(centers).map(k=>[k,['glass-'+k,0]]))
+export const reactionCells=Object.fromEntries(Object.keys(centers).map(k=>[k,[k==='fighter'?'airborne':'glass-'+k,0]]))
 // Compress the cuts, never the list. A long cast gets a shorter shot per unit.
 function sequence(targets,begin){
  const span=(3.48-begin)/targets.length
@@ -41,7 +42,8 @@ export function actors(targets,files){
    if(lethal(target)){
      if(k==='revolutionary')files.fall=file('fall')
      else files['impact-'+k]=impactPath(k)
-   }else files['glass-'+k]=file('glass-'+k)
+   }else if(k==='fighter')loadFlight(files)
+   else files['glass-'+k]=file('glass-'+k)
  }
 }
 export function actionPlan(key,cast,fromRight=false,source,scene){
@@ -66,8 +68,9 @@ export function actionPlan(key,cast,fromRight=false,source,scene){
  if(key==='bomb')files.blow=file('detonation')
  if(key==='lance')files.shaft=roll('d14')
  if(key==='verdict')files.order=roll('f8')
- if(key==='command'&&!selfErase){
+ if(key==='command'&&!selfErase&&targets[0]?.k!=='fighter'){
    files.lead=file('lead-order-'+source)
+   if(source==='c5')files.pendant=file('act-c5')
    if(source==='c4')files.gesture=roll('order-c4')
  }
  if(key==='release'&&!selfErase)files.clock=roll('sandglass')
@@ -96,10 +99,11 @@ export function contact(k){
 }
 export function prepareArt(plan,images,surface){
  if(plan.key==='battle')return
+ if(plan.key==='command'&&images.lead)prepareOrder(plan,images,surface)
  fitCostumes(images,[...plan.targets,...plan.people||[]],surface)
  for(const target of plan.targets){
    const {k}=target
-   const layer=lethal(target)?k==='revolutionary'?'fall':'impact-'+k:'glass-'+k
+   const layer=lethal(target)?k==='revolutionary'?'fall':'impact-'+k:reactionCells[k][0]
    if(!images[layer])throw Error('Missing '+layer)
    if(!lethal(target))preparePhase(images,target,surface,centers[k])
  }
@@ -145,8 +149,9 @@ function outcome(c,m,target,phase){
  if(lethal(target))physical(c,m,target.k,phase)
  else phaseAway(c,m,target,phase)
 }
-function reaction(c,m,cut,t){
+function reaction(c,m,cut,t,visibleWidth){
  const {target,at,end}=cut
+ if(target.k==='fighter')return flyby(c,m,target,t,at,end,visibleWidth)
  outcome(c,m,target,(t-at)/(end-at))
 }
 // Several simultaneous losses share a screen. Each lane stays on the same
@@ -186,9 +191,39 @@ export function reactCast(c,m,cuts,t){
    c.translate(w*col,height*row)
    c.beginPath();c.rect(0,0,w,height);c.clip()
    c.translate(-x,(height-720*scale)*.5);c.scale(scale,scale)
-   reaction(c,m,cut,t)
+   reaction(c,m,cut,t,w/scale)
    c.restore()
  }
+}
+// Register the feet of each caster, the treads and the two gun wheels
+// to one road. At this distance an adult stands just over half as tall
+// as the tank. Keep the muzzle clear of the raised hand in every pose.
+const footing={
+ c1:[193,207],c2:[182,213],c3:[192,231],
+ c4:[146,217],c5:[163,220],c6:[220,223]
+}
+function groundOrder(c,m,p,j,target,phase){
+ const tank=target.k==='armor'
+ const [u,v]=footing[p.source]
+ const h=tank?383:446,w=h*16/9
+ const x=tank?188:229,y=668
+ const size=tank?.88:.715
+ const base=653,left=tank?236:337
+ const top=base-(tank?697:710)*size
+ c.save()
+ c.globalAlpha=Math.min(1,Math.max(0,1.22-phase*2.12))
+ if(tank){
+   shadow(c,left+658*size,base-19*size,556*size)
+   shadow(c,left+754*size,base-6*size,192*size)
+ }else{
+   shadow(c,left+635*size,base-33*size,541*size)
+   shadow(c,left+782*size,base-4*size,201*size)
+   shadow(c,left+324*size,base-40*size,162*size)
+ }
+ c.restore()
+ phaseAway(c,m,target,phase,left,top,1280*size,720*size)
+ shadow(c,x,y,155)
+ paintOrder(c,m,p.source,j,x-u*w/416,y-v*h/234,w,h)
 }
 function montage(c,p,m,t){
  const {cuts,key,set}=p
@@ -199,15 +234,13 @@ function montage(c,p,m,t){
  }
  if(key==='command'){
    const {target,at,end}=cuts[0]
+   if(target.k==='fighter')return flyby(c,m,target,t,at,end)
    landscape(c,m,set)
-   const j=exposureAt(t)
+   const j=exposureAt(t),phase=(t-at)/(end-at)
+   if(target.k==='armor'||target.k==='artillery')return groundOrder(c,m,p,j,target,phase)
    shadow(c,332,675,270)
    paintOrder(c,m,p.source,j,p.source==='c4'?-113:-208,77,1144,644)
-   const phase=(t-at)/(end-at)
-   // Keep wide vehicles beside the Commander and fighters above ground.
-   if(['armor','fighter','artillery'].includes(target.k)){
-     phaseAway(c,m,target,phase,594,target.k==='fighter'?-3:344,678,381)
-   }else phaseAway(c,m,target,phase,303+Math.max(0,(.51-centers[target.k][0])*1180),59,1180,664)
+   phaseAway(c,m,target,phase,303+Math.max(0,(.51-centers[target.k][0])*1180),59,1180,664)
    return
  }
  if(t<cuts[0].start){
@@ -218,7 +251,7 @@ function montage(c,p,m,t){
    else rollAt(c,m.clock,t,1.04,'sandglass')
    return
  }
- landscape(c,m,set)
+ if(cuts.length>1||cuts[0].target.k!=='fighter')landscape(c,m,set)
  reactCast(c,m,cuts,t)
 }
 function gun(c,p,m,t){
@@ -278,8 +311,11 @@ export function paintAction(c,p,m,t){
    if(t<1.45)rollAt(c,m.shaft,t,1.45,'d14')
    else {
      const target=p.targets[0]
-     landscape(c,m,p.set)
-     phaseAway(c,m,target,(t-2.045)/1.37)
+     if(target.k==='fighter')flyby(c,m,target,t,2.045,3.415)
+     else{
+       landscape(c,m,p.set)
+       phaseAway(c,m,target,(t-2.045)/1.37)
+     }
      if(t<2.045)lanceContact(c,m.shaft,target.k,t)
    }
  }else if(t<1.43)rollAt(c,m.order,t,1.43,'f8')

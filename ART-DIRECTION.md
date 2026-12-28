@@ -23,12 +23,18 @@ Time Lance opens on the blue and ivory streak from its card flying alone above t
 
 A captured battlefield gets its own scenery and a short loop of painted flag folds. Use physical impacts and wrecks for Attrition and Barrage, with a separate shot for each exchange. Hold the camera steady. Keep extra particles and additional casualties out of these shots.
 
+## Commander and vehicle framing
+
+- Keep both feet planted through the gesture. Check every exposure for a continuous shoulder, wrist and grip. Keep Noor’s pendant suspended from the same hand. Keep the Commander visible through the other unit’s disappearance.
+- Put both subjects on the same street and share the ground line. Compare track height, gun wheels and breech height against the Commander. Leave clear space between the gun barrel and the face. Widen the shot to fit a full vehicle.
+- A Fighter flies above the landscape. Leave the Commander on the ground and cut to the aircraft alone for the erasure. Check the entire wingspan throughout the pass. Keep the weapon impact on the fuselage for physical hits and the blue wash on the moving plane for erasures.
+
 ## Unit cinematic checklist
 
 Whenever a unit is added, add its card painting and new unit-specific painted action frames in the same production plan. Audit every scenario, Commander and token. A card portrait with a procedural effect is a preview until the unit has its own approved reaction art.
 
 - Keep one record per unit ID. Track card art, standard erasure, Assassin hit, Time Lance displacement, Time Bomb response, physical purge and Reign of Terror eligibility. Mark each as missing, preview, approved, reused from a named shot or inapplicable. Recheck whenever targeting rules change.
-- Supply an intact, transparent full figure in cell zero of `films/cast/glass-ID.webp`. Use that cell alone for the blue fade in every setting. Preserve the resolved target after protection or substitution. Erased tokens use the same effect as other units and return to the reserve.
+- For ground targets, supply an intact, transparent full figure in cell zero of `films/cast/glass-ID.webp`. Use that cell alone for the blue fade in every setting. Preserve the resolved target after protection or substitution. Erased tokens use the same effect as other units and return to the reserve.
 - Match the Assassin’s muzzle, bullet, impact and stereo direction from both angles. After a hit, a non-token target fades on the breeze. A shot token falls or is wrecked. Keep the gunshot and physical impacts in sync. Paint Time Bomb intact, igniting and detonating in the same position. Show the blue fade for every affected unit, including tokens.
 - Reign of Terror needs a separate scaffold scene for every legal purge target except Commanders and Robespierre. Use the existing Paris staging and scale. Only the twelve deck units, three eligible French historical figures and Revolutionary qualify. When Initiative triggers a mass erasure instead, use the normal erasure and token rules, including Commanders and Robespierre.
 - For movement, use a four-by-four sheet in reading order. A chapter occupies all 16 frames. Use a separate four-by-two transparent sheet per unit for movement, plus a three-by-three sheet with the intact unit in the top-left cell. Check gutters and provide a fixed aperture in cels.js when needed. For matched stills and reaction plates use two-by-two sheets. Supply original card art and neighboring approved shots as visual references. Check each panel at full size and in the final framing. Verify both seats, timing, sound and outcome before calling a unit complete. In-play scenes run 3–4 seconds. Reserve longer sequences for endings.

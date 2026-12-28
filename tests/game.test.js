@@ -965,7 +965,7 @@ test('Only shot tokens take physical hits or wrecks across all 40 actors and bot
  for(const k of units){
    const actor={k}
    const impact=!isToken(actor)?'phase':['armor','artillery','fighter'].includes(k)?'wreck':'hit'
-   const sheet='glass-'+k,physical=k==='revolutionary'?'fall':'impact-'+k
+   const sheet=k==='fighter'?'airborne':'glass-'+k,physical=k==='revolutionary'?'fall':'impact-'+k
    for(const key of ['assassin','bomb','release','command','lance','verdict']){
      if(key==='verdict'&&!inScenario('f',k))continue
      const source=key==='command'?(k==='c2'?'c6':'c2'):key==='assassin'?'d7':undefined
@@ -1088,7 +1088,7 @@ test('Each unit has a distinct painted reaction, and the Lance always leaves it 
  const steps=new Set()
  for(const k of units){
    const u={k},[sheet,tile]=reactionCells[k]
-   assert.deepEqual([sheet,tile],['glass-'+k,0])
+   assert.deepEqual([sheet,tile],[k==='fighter'?'airborne':'glass-'+k,0])
    const lance=actionPlan('lance',[u])
    assert.equal(lance.targets[0].result,'queue')
    assert.ok(existsSync(lance.files[sheet]),k)
@@ -1356,7 +1356,7 @@ test('Erasure progresses to a clear hold while Lance reverses and restores the a
  }
 })
 
-test('Time Lance flies alone, reaches the target and restores it to its original position',async()=>{
+test('Time Lance flies alone, meets the target and restores it on the same set',async()=>{
  const {actionPlan,contact,paintAction,reactionCells}=await import('../action.js')
  const {preview,storyPlan}=await import('../story.js')
  const sheet=storyPlan(preview('d14')).files.main
@@ -1364,9 +1364,14 @@ test('Time Lance flies alone, reaches the target and restores it to its original
    const plan=actionPlan('lance',[{k}])
    assert.equal(plan.files.shaft,sheet)
    const intact=traceFrame(plan,paintAction,1.6)
-   assert.deepEqual(intact.map(d=>d[0]),['stage','glass-'+k])
+   assert.deepEqual(intact.map(d=>d[0]),[k==='fighter'?'sky':'stage',reactionCells[k][0]])
    assert.deepEqual(traceFrame(plan,paintAction,2.6),[intact[0]])
-   assert.deepEqual(traceFrame(plan,paintAction,3.4),intact)
+   const restored=traceFrame(plan,paintAction,3.4)
+   if(k==='fighter'){
+     assert.deepEqual(restored[0],intact[0])
+     assert.equal(restored[1][0],'airborne')
+     assert.ok(restored[1][1]>intact[1][1])
+   }else assert.deepEqual(restored,intact)
    const shaft={width:1672,height:941},images={shaft}
    for(const name in plan.files)images[name]??={width:1024,height:576}
    const layers=[],origins=[]
@@ -1488,11 +1493,83 @@ test('The Assassin and ordering Commanders keep complete silhouettes through the
    c5:[0,1,2,3,5,6,7,8,9,11,15],c6:[0,1,2,4,5,7,8,9]
  }
  for(const [chief,poses] of Object.entries(safe)){
-   for(const k of ['d6','revolutionary','infantry','armor','artillery','fighter','engineer','paratrooper']){
+   for(const k of ['d6','revolutionary','infantry','armor','artillery','engineer','paratrooper']){
      const plan=actionPlan('command',[{k}],false,chief)
      if(chief==='c4')assert.equal(plan.files.gesture,'films/story/run-order-c4.webp')
      check(plan,18,poses)
    }
+ }
+})
+
+test('The Commander and ground vehicles share a road, with no miniature vehicles',async()=>{
+ const {actionPlan,paintAction}=await import('../action.js')
+ for(const chief of ['c1','c2','c3','c4','c5','c6'])for(const k of ['armor','artillery']){
+   const plan=actionPlan('command',[{k}],false,chief)
+   const start=traceFrame(plan,paintAction,0)
+   const [x,y,w,h]=start[1].slice(-4)
+   assert.equal(start[1][0],'glass-'+k)
+   assert.equal(start[2][0],'lead')
+   const casterHeight=start[2].at(-1)
+   const height=h*(k==='armor'?629:692)/720
+   const road=y+h*(k==='armor'?697:710)/720
+   assert.ok(road>630&&road<680,k+' must rest on the road')
+   assert.ok(x+w*(k==='armor'?1160:1265)/1280<1280,k+' should fit')
+   assert.ok(height>casterHeight*(k==='armor'?1.35:1.02),k+' too small')
+   const final=traceFrame(plan,paintAction,3.4)
+   assert.equal(final[0][0],'stage')
+   assert.ok(['gesture','lead'].includes(final[1][0]))
+   assert.equal(final.length,2)
+ }
+})
+
+test('The Fighter climbs and disappears over open sky, keeping every ordering Commander out of the air',async()=>{
+ const {actionPlan,paintAction}=await import('../action.js')
+ const {preview,storyPlan,paintStory}=await import('../story.js')
+ const target={k:'fighter'}
+ for(const source of ['c1','c2','c3','c4','c5','c6']){
+   const plan=actionPlan('command',[target],false,source)
+   assert.equal(plan.files.lead,undefined)
+   assert.equal(plan.files.airborne,'films/cast/airborne.webp')
+   assert.equal(plan.files.sky,'films/cast/sky.webp')
+   const frames=Array.from({length:18},(_,i)=>traceFrame(plan,paintAction,i/5))
+   let prev
+   for(const layers of frames){
+     assert.deepEqual(layers[0],frames[0][0])
+     assert.equal(layers[0][0],'sky')
+     if(layers.length===1)continue
+     assert.deepEqual(layers.map(l=>l[0]),['sky','airborne'])
+     const [,x,y,w,h]=layers[1],u=x+w/2,v=y+h/2
+     if(prev)assert.ok(u>prev.u&&v<prev.v,'Aircraft must advance and climb')
+     prev={u,v}
+   }
+   assert.equal(frames[0].length,2)
+   assert.equal(frames[9].length,2)
+   assert.equal(frames.at(-1).length,1)
+ }
+ for(const key of ['bomb','release','aftermath']){
+   const plan=actionPlan(key,[target])
+   assert.deepEqual(traceFrame(plan,paintAction,1.6).map(x=>x[0]),['sky','airborne'])
+   assert.deepEqual(traceFrame(plan,paintAction,3.4).map(x=>x[0]),['sky'])
+ }
+ const grouped=actionPlan('bomb',[{k:'infantry'},target,{k:'armor'}])
+ assert.deepEqual(traceFrame(grouped,paintAction,1.6).map(x=>x[0]),
+   ['stage','glass-infantry','sky','airborne','glass-armor'])
+ const w=preview('w1','fighter')
+ const loss=storyPlan({...w,losses:[{...w.mark,kind:'purge'}]})
+ for(let i=5;i<16;i++){
+   const layers=traceFrame(loss,paintStory,i/5)
+   assert.equal(layers[0][0],'sky')
+   assert.ok(layers.every(([name])=>name==='sky'||name==='airborne'))
+ }
+ const echo={...preview('d18','d13'),moves:preview('d13','fighter').moves.map(t=>({...t,id:52}))}
+ for(const scene of [echo,...['d8','d13','d15','w1','w3','w5','w7','w9'].map(k=>preview(k,'fighter'))]){
+   const plan=storyPlan(scene)
+   assert.equal(plan.files['act-fighter'],undefined)
+   const active=traceFrame(plan,paintStory,1.8)
+   const planes=active.filter(([name])=>name==='airborne')
+   assert.equal(planes.length,scene.source==='w5'?2:1,scene.source)
+   if(scene.source.startsWith('w'))assert.ok(planes.every(([,x,y,w,h])=>y+h<330))
+   else assert.equal(active[0][0],'sky')
  }
 })
 
@@ -1529,7 +1606,7 @@ test('Stasis holds the selected actor on the same set and erasure leaves it empt
      const layers=traceFrame(p,paintStory,i/5)
      stage??=layers[0]
      assert.deepEqual(layers[0],stage)
-     assert.equal(layers[1][0],'act-'+k)
+     assert.equal(layers[1][0],k==='fighter'?'airborne':'act-'+k)
      if(i>=7){pose??=layers[1];assert.deepEqual(layers[1],pose)}
    }
    const erase=actionPlan('release',[{k}],false,undefined,{mode})
@@ -1538,9 +1615,15 @@ test('Stasis holds the selected actor on the same set and erasure leaves it empt
    assert.equal(erase.files.stage,p.files.stage)
    const frames=[1.8,2.2,2.4,2.6,2.8,3,3.2,3.4].map(t=>traceFrame(erase,paintAction,t))
    for(const frame of frames)assert.deepEqual(frame[0],stage)
-   assert.equal(frames[0][1][0],'glass-'+k)
+   if(k==='fighter'){
+     assert.equal(stage[0],'sky')
+     assert.equal(frames[0][1][0],'airborne')
+     assert.ok(frames[1][1][1]>frames[0][1][1])
+   }else{
+     assert.equal(frames[0][1][0],'glass-'+k)
+     for(const frame of frames.slice(0,6))assert.deepEqual(frame,frames[0],k)
+   }
    assert.deepEqual(frames.at(-1),[stage])
-   for(const frame of frames.slice(0,6))assert.deepEqual(frame,frames[0],k)
  }
 })
 

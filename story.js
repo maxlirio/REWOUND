@@ -1,14 +1,16 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=12'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=13'
 import {battlePlan,paintBattle,troops} from './battle.js?v=5'
-import {phaseAway} from './rupture.js?v=4'
+import {loadFlight,flight,flyby,sky} from './flight.js?v=1'
+import {phaseAway} from './rupture.js?v=5'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=1'
-import {paintStasis} from './stasis.js?v=1'
-import {reactionCells} from './action.js?v=12'
+import {paintStasis} from './stasis.js?v=2'
+import {reactionCells} from './action.js?v=13'
 import {cards} from './cards.js?v=2'
 import {unit,historic,assassin,cmd,pool} from './engine.js?v=17'
 const root='films/story/'
+const vehicle=k=>k==='armor'||k==='artillery'
 const score={
  x1:'rift',x2:'rift',x3:'rift',x4:'rift',
  f1:'oath',f2:'mob',f3:'army',f4:'gate',f5:'coach',f6:'paris',f7:'denounce',f8:'oath',f9:'march',f10:'upheaval',
@@ -44,7 +46,8 @@ export function storyPlan(scene){
  let set
  if(staged){
    set=loadSet(files,scene,[...people,...victims])
-   loadActors(files,people)
+   loadActors(files,people.filter(x=>x.k!=='fighter'))
+   if(people.some(x=>x.k==='fighter'))loadFlight(files,k[0]!=='w')
    if(k==='d18')loadActors(files,[{k:'d18'}])
    if(k==='d4'){
      delete files.main
@@ -167,6 +170,11 @@ function assembly(c,p,m,t){
  const slot=(i,n)=>640+(i-(n-1)/2)*Math.min(510,1140/n)
  if(k==='d4'){
    paintStasis(c,m,who?.k,t,(_,images,key,index)=>{
+     if(key==='fighter'){
+       sky(c,m)
+       flight(c,m,296+68*index,432-16*index,594+24*index)
+       return
+     }
      stage()
      if(key)tile(c,article(images,'act-',who),4,2,index)
    })
@@ -183,7 +191,9 @@ function assembly(c,p,m,t){
    return
  }
  if(k==='d8'){
-   stage()
+   const air=who?.k==='fighter'
+   if(air)sky(c,m)
+   else stage()
    const left=who&&who.to<who.from
    const x=left?1040-47*j:240+47*j
    // A fixed slit of time parts as the actual subject crosses it.
@@ -197,23 +207,36 @@ function assembly(c,p,m,t){
      c.restore()
    }
    rim(.92)
-   if(who)march(who,(j-2)*.65,x,680,left)
+   if(air)flight(c,m,x,458-13*j,642,left)
+   else if(who)march(who,(j-2)*.65,x,680,vehicle(who.k)?!left:left)
    rim(Math.max(0,1-Math.abs(8-j)/5))
    return
  }
  if(k==='d13'||k==='d18'||k==='d15'){
-   stage()
    const copy=k==='d18',target=s.moves[0]||s.mark
+   if(target?.k==='fighter'&&j>=6){
+     // Give the player the first beat on the ground, then cut to the
+     // aircraft in clear air. The pilot flies in the chosen direction.
+     const left=target.to<target.from,n=j-6
+     sky(c,m)
+     flight(c,m,left?968-n*64:312+n*64,454-19*n,608+18*n,left)
+     return
+   }
+   stage()
    const self=target&&(s.sourceId!=null&&target.id===s.sourceId||copy&&target.id===s.copied?.id)
-   if(copy&&(!target||target.id!==s.sourceId))march({k:'d18',i:s.i},j*.53,225,586)
+   const heavy=vehicle(target?.k)
+   if(heavy)march(target,(j-3)*.75,730+Math.max(0,j-4)*25,632,true,708)
+   if(copy&&(!target||target.id!==s.sourceId))march({k:'d18',i:s.i},j*.53,heavy?92:225,heavy?332:586)
    if(!target){
      march(s.copied,j*.64,680+19*j,682)
      return
    }
    if(!self){
      const n=k==='d15'?[0,1,2,6,7,8,9,10,10,11,11,12,12,13,14,15,15][j]:Math.min(9,j)
-     lead(c,m,n,copy?-40:k==='d15'?-95:-235,40,1216,684)
+     if(heavy)lead(c,m,n,copy?37:k==='d15'?-20:-65,318,728,410)
+     else lead(c,m,n,copy?-40:k==='d15'?-95:-235,40,1216,684)
    }
+   if(heavy||target.k==='fighter')return
    const wait=Math.max(0,j-5)
    const start=self?410:copy?795:711
    const end=k==='d15'?1110:1060
@@ -278,22 +301,49 @@ function assembly(c,p,m,t){
    return
  }
  if(k[0]==='w'){
-   // Establish the operation, then show the reinforcements and movement
-   // together on its particular beach, deck, hillside or field.
+   // Establish the operation, then place aircraft over the horizon,
+   // rolling stock on the road and the half-portraits at the lens.
    if(j<5){original(j*3);return}
+   const airLoss=cuts.find(({target})=>target.k==='fighter')
+   if(airLoss){
+     flyby(c,m,airLoss.target,t,airLoss.at,airLoss.end)
+     return
+   }
    stage()
-   cast.forEach((x,index)=>{
-     const moving=s.moves?.some(v=>v.id===x.id)||s.mark?.id===x.id
-     const left=k==='w5'&&moving||k==='w1'&&moving
-     const aircraft=x.k==='fighter'
-     const engine=['armor','artillery'].includes(x.k)
-     const frame=step((j-5)*.78-index*.65)
-     const pos=slot(index,cast.length)+(moving?(j-10)*(left?-40:39):(frame-4)*11)
-     const dir=left!==['armor','artillery'].includes(x.k)
-     const height=aircraft?438:engine?Math.min(581,1060/cast.length):x.k==='paratrooper'?680:595-30*index
-     march(x,frame,pos,height,dir,aircraft?451-j*4:engine?697:724)
+   const planes=cast.filter(x=>x.k==='fighter')
+   const engines=cast.filter(x=>vehicle(x.k))
+   const soldiers=cast.filter(x=>!vehicle(x.k)&&x.k!=='fighter')
+   const movement=x=>s.moves?.some(v=>v.id===x.id)||s.mark?.id===x.id
+   const n=j-5
+   planes.forEach((x,i)=>{
+     const left=movement(x)&&(k==='w5'||k==='w1')
+     const u=144+n*78
+     const high=planes.length>1&&!i
+     flight(c,m,left?1280-u:u,(high?100:planes.length>1?246:169)-n*4,high?204:230+n*7,left)
    })
-   for(const {target,at,end} of cuts)phaseAway(c,m,target,(t-at)/(end-at))
+   engines.forEach((x,i)=>{
+     // Lower the nearer tracks and keep a second vehicle in the distance.
+     const pair=engines.length>1
+     const pos=pair?i?890:280:soldiers.length?756:640
+     const h=pair?i?474:414:613
+     const left=k==='w5'||k==='w1'
+     const delta=(n-5)*(movement(x)?49:12)*(left?-1:1)
+     march(x,n*.67,pos+delta,h,!left,pair&&!i?635:718)
+   })
+   for(const {target,at,end} of cuts){
+     const phase=(t-at)/(end-at)
+     if(vehicle(target.k))phaseAway(c,m,target,phase,257,71,1032,581)
+     else phaseAway(c,m,target,phase)
+   }
+   const heavy=engines.length||cuts.some(({target})=>vehicle(target.k))
+   soldiers.forEach((x,i)=>{
+     const frame=step(n*.78-i*.65)
+     const left=k==='w5'||k==='w1'
+     const shift=(movement(x)?(n-5)*(left?-40:39):(frame-4)*11)
+     const pos=heavy?(i?1089:186):slot(i,soldiers.length)
+     const h=heavy?(x.k==='paratrooper'?422:350):x.k==='paratrooper'?680:595-30*i
+     march(x,frame,pos+shift,h,left)
+   })
    return
  }
  if(k==='d11'||k==='p4'||cuts.length||s.mark||s.protected){
