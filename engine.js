@@ -160,9 +160,17 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
  function* dest(x,i,to='discard',e){
-   if(to!=='Queue'&&token(x)&&(yield* yes(i,'Return '+name(x)+' to the reserve?','Purge token','Keep in '+to,x.k)))return purge(x)
+   if(to!=='Queue'&&token(x)){
+     const back={...opt('Purge token',true,x.k,'',2),drop:{zone:'reserve',i}}
+     const keep={...opt('Keep in '+to,false),drop:{zone:to,i}}
+     if(yield* ask(i,'Return '+name(x)+' to the reserve?',[back,keep],x.k,{movingId:x.id}))return purge(x)
+   }
    remove(x);
-   if(cmd(x)){if(to==='Queue'&&(yield* yes(x.o,'Rewind '+name(x)+' into '+era(e)+'?','Join Queue','Command Zone',x.k)))put(x,e,true);return}
+   if(cmd(x)){
+     // Removal has already put the Commander in its owner's Command Zone.
+     if(to==='Queue'&&(yield* yes(x.o,'Rewind '+name(x)+' into '+era(e)+'?','Join Queue','Command Zone',x.k,2,{id:x.id,drop:{zone:'queue',e}})))put(x,e,true)
+     return
+   }
    if(to==='Queue')put(x,e,true);else if(to==='hand')P[i].hand.push(x);else if(to==='deck')P[i].deck.unshift(x);else P[x.o??i].discard.push(x)
  }
  // A token may change hands or be returned to the supply without
@@ -181,7 +189,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(!x||(!force&&!okErase(x,i)))return false;
    let e=loc(x),orig=x;if(e<0)return false;
    if(unit(x)&&!force)for(let a of row(e).filter(a=>a!==x&&!muted(a)&&(a.k==='f3'||a.i===x.i&&(a.k==='r1'||a.k==='p5'&&fits(x,e-1))))){
-     if(yield* yes(a.i,'Protect '+name(x)+' with '+name(a)+'?',a.k==='p5'?'Move back':'Erase '+name(a),'Decline',a.k,2,a.k==='p5'?{id:x.id,e:e-1}:null)){
+     const protection=a.k==='p5'?{id:x.id,e:e-1}:{id:a.id,drop:removalDrop(a,discardDrop(a.i))}
+     if(yield* yes(a.i,'Protect '+name(x)+' with '+name(a)+'?',a.k==='p5'?'Move back':'Erase '+name(a),'Decline',a.k,2,protection)){
        if(recording)recording.protected=publicUnit(x);if(a.k==='p5'){move(x,e-1);return false}x=a;break
      }
    }
@@ -220,7 +229,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function* yes(i,title,y='Yes',n='Skip',k,score=2,move=null){
    const accept=opt(y,true,k,'',score)
-   if(move)accept.e=move.e
+   if(move?.drop)accept.drop=move.drop
+   else if(move)accept.e=move.e
    return yield* ask(i,title,[accept,opt(n,false)],k,move?{movingId:move.id}:{})
  }
  function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3,context={},targetsOf=null){
@@ -365,10 +375,16 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function* play(x,e,i,tie=false){
    if(!fits(x,e,i)){yield* dest(x,i);log('Revisionist limit reached in '+era(e)+'.');return false}
-   if(x.k==='s4'&&P[i].hand.includes(x)&&(yield* yes(i,'Who controls Unscheduled Combustion?','Opponent','Keep control',x.k,6))){
-     i=1-i
-     if(recording)recording.i=i
-     log(who(i)+' takes control of Unscheduled Combustion.')
+   if(x.k==='s4'&&P[i].hand.includes(x)){
+     const options=[
+       {...opt('Opponent',true,x.k,'',6),drop:{zone:'lane',e,i:1-i}},
+       {...opt('Keep control',false),drop:{zone:'lane',e,i}}
+     ]
+     if(yield* ask(i,'Who controls Unscheduled Combustion?',options,x.k,{movingId:x.id})){
+       i=1-i
+       if(recording)recording.i=i
+       log(who(i)+' takes control of Unscheduled Combustion.')
+     }
    }
    place(x,e,i)
    if(muted(x))return false
@@ -744,14 +760,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    b.hold=i;if(E.filter(v=>v.hold===i).length>=4)win(i,'Four Battlefields under one banner.');
    switch(k){
     case 'w2':yield* spawn('fighter',2,i);break;
-    case 'w4':if(yield* yes(i,'Winter reserves','Infantry in III','Armor in IV',k))yield* spawn('infantry',2,i);else yield* spawn('armor',3,i);break;
-    case 'w6':yield* spawn('artillery',yield* which(i,'Place Artillery',[3,4],k),i);break;
+    case 'w4':{
+      const options=[{...opt('Infantry in III',true,k,'',2),e:2,reinforce:'infantry'},{...opt('Armor in IV',false),e:3,reinforce:'armor'}]
+      if(yield* ask(i,'Winter reserves',options,k))yield* spawn('infantry',2,i)
+      else yield* spawn('armor',3,i)
+      break
+    }
+    case 'w6':yield* spawn('artillery',yield* which(i,'Place Artillery',[3,4],k,false,{reinforce:'artillery'}),i);break;
     case 'w8':yield* spawn('engineer',4,i);yield* shift(i,k,us(e,i).filter(a=>a.k==='infantry'),[4],true);break;
-    case 'w10':yield* spawn('paratrooper',yield* which(i,'Place Paratrooper',nums.filter(n=>n<e&&E[n].hold===j),k),i);break
+    case 'w10':yield* spawn('paratrooper',yield* which(i,'Place Paratrooper',nums.filter(n=>n<e&&E[n].hold===j),k,false,{reinforce:'paratrooper'}),i);break
    }
    if(i===side&&g.reserve.infantry){
-     if(yield* yes(i,'Rapid Advance in '+era(e)+'?','Deploy two Infantry','Skip','wA'))for(let n=0;n<2;n++)yield* spawn('infantry',e,i);
-     if(e<4&&g.reserve.infantry&&(yield* yes(j,'Regroup in '+era(e+1)+'?','Deploy Infantry','Skip','wB')))yield* spawn('infantry',e+1,j)
+     const offer=(seat,title,label,k,to)=>ask(seat,title,[{...opt(label,true,k,'',2),e:to,reinforce:'infantry'},opt('Skip',false)],k)
+     if(yield* offer(i,'Rapid Advance in '+era(e)+'?','Deploy two Infantry','wA',e))for(let n=0;n<2;n++)yield* spawn('infantry',e,i)
+     if(e<4&&g.reserve.infantry&&(yield* offer(j,'Regroup in '+era(e+1)+'?','Deploy Infantry','wB',e+1)))yield* spawn('infantry',e+1,j)
    }
    // Reinforcements have arrived. Snapshot both sides before the first loss.
    if(recording)recording.cast=deployed()

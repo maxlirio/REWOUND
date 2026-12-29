@@ -4,11 +4,11 @@ import {theater,finale} from './cinema.js?v=26'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=26';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=27';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
-import {boardInput} from './board-input.js?v=2'
+import {boardInput} from './board-input.js?v=3'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
@@ -798,7 +798,8 @@ function showPiece(id){
 }
 function dropShelf(){
  const p=view.P[me],r=view.cur
- const cmd=p.zone?btn('pay:deploy:'+p.chief.k,face(p.chief.k)+'<small>Deploy</small>','stock','data-special="deploy"'):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
+ const returning=p.zone&&view.prompt?.movingId===p.chief.id
+ const cmd=p.zone?btn('pay:deploy:'+p.chief.k,face(p.chief.k)+'<small>'+(returning?'Commander':'Deploy')+'</small>','stock','data-special="deploy"'+(returning?' data-card="'+p.chief.id+'"':'')):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
  const [held]=p.rew
  const rewind=mode==='s'?btn('objective',face('funding')+'<small>Funding · '+view.reserve.funding+'/15</small>','stock supply',tip('Shared supply · '+view.reserve.funding+' of 15 Funding remaining')):!held?'':held===r
    ?btn('pay:rewind:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"')

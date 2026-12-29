@@ -1,7 +1,7 @@
 // The host supplies legal choices. Every gesture ends in one of those choices,
 // never a client-side mutation of a Queue, hand, stock or unit.
 import {cards as C} from './cards.js?v=3'
-import {era,cmd,token} from './engine.js?v=26'
+import {era,cmd,token} from './engine.js?v=27'
 
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(action,text,style='',description='')=>'<button type="button" data-a="'+action+'" class="'+style+'"'+(description?' title="'+esc(description)+'"':'')+'>'+esc(text)+'</button>'
@@ -288,7 +288,25 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      }
      return true
    }
-   if(p.spending){
+   if(p.reinforce||opts.some(o=>o.reinforce)){
+     const supplies=new Map()
+     for(const o of opts){
+       const k=o.reinforce||p.reinforce
+       if(!k){waiting.push(o);continue}
+       if(!supplies.has(k)){
+         const el=document.createElement('button')
+         el.type='button'
+         el.className='reinforcement'
+         el.innerHTML=face(k,me)+'<span>'+esc(p.reinforce?C[k].n:o.label)+'</span>'
+         bar.append(el)
+         supplies.set(k,el)
+         if(o.reinforce)el.dataset.a='choose:'+o.index
+         else el.dataset.a='detail:'+k
+       }
+       routeChoice(supplies.get(k),column(o.e),o,o.label,C[k].n)
+     }
+     guide='Drag a token or tap a highlighted Era.'
+   }else if(p.spending){
      for(const o of opts){
        const coin=view.E[o.e].rows.find(x=>x.i===me&&x.k==='funding')
        const src=card(coin?.id)
@@ -316,7 +334,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
        const drop=o.drop||p.drop
        const destination=drop?zoneTarget(drop):o.e!=null?column(o.e):null
        if(from&&destination){
-         routeChoice(from,destination,o,o.label,drop?zoneNote(drop):o.label)
+         routeChoice(from,destination,o,o.label,drop?.zone==='lane'?o.label:drop?zoneNote(drop):o.label)
          guide='Drag the marked card to a highlighted destination.'
        }else if(target){
          mark(target,o.index,null,o.label)
@@ -338,10 +356,11 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      }
    }
    served=direct.size>0
+   if(!served&&opts.length===1&&waiting.length===1&&waiting[0].cardId==null)served=true
    if(!served)return
    // Declining or choosing a non-card bonus is always possible on the board.
    for(const o of waiting)bar.insertAdjacentHTML('beforeend',button('choose:'+o.index,o.label,'bare skip',o.sub))
-   note.textContent=guide||'Tap a highlighted target.'
+   note.textContent=guide||(direct.size?'Tap a highlighted target.':'')
    focus(from||direct.keys().next().value)
  }
  // During a drag, also show destinations beyond the visible timeline.
@@ -354,7 +373,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      if(!col)continue
      const b=r.el.getBoundingClientRect()
      if(b.left>=bounds.left&&b.right<=bounds.right)continue
-     choices.push({...r,caption:era(+col.dataset.era)+(r.el.matches('[data-piece],[data-queue]')?' · '+r.el.querySelector('img')?.alt:'')})
+     choices.push({...r,caption:era(+col.dataset.era)+(r.el.matches('[data-piece],[data-queue]')?' · '+r.el.querySelector('img')?.alt:r.el.matches('.lane')?' · '+r.note:'')})
    }
    if(!choices.length)return
    const rail=document.createElement('div')

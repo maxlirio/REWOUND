@@ -219,3 +219,20 @@ test('Carry Funding identifies the visible stack and offers each quantity once',
  assert.ok(inEra(g,to,id))
  assert.equal(after.reserve.funding,before.reserve.funding)
 })
+
+test('Reinforcement choices identify the token and its legal Era for each seat',()=>{
+ const g=start('w')
+ const offer=until(g,o=>o.reinforce==='infantry'&&o.e===0)
+ const {i}=g.prompt
+ assert.equal(offer.label,'Deploy two Infantry')
+ const reserve=g.view(i).reserve.infantry
+ choose(g,o=>o===offer)
+ assert.equal(g.view(i).reserve.infantry,reserve-2)
+ assert.equal(g.prompt.i,1-i)
+ assert.equal(g.prompt.opts[0].reinforce,'infantry')
+ assert.equal(g.prompt.opts[0].e,1)
+ choose(g,o=>o.label==='Skip')
+ assert.equal(g.view(i).reserve.infantry,reserve-2)
+ until(g,o=>o.reinforce==='armor')
+ assert.deepEqual(g.prompt.opts.map(o=>[o.reinforce,o.e]),[['infantry',2],['armor',3]])
+})
