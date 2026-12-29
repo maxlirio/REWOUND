@@ -4,11 +4,11 @@ import {theater,finale} from './cinema.js?v=26'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=25';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=26';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
-import {boardInput} from './board-input.js?v=1'
+import {boardInput} from './board-input.js?v=2'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
@@ -769,7 +769,11 @@ function showPiece(id){
  const x=view.E.flatMap(b=>b.rows).find(y=>y.id===id)
  if(!x)return
  const opts=view.prompt?.i===me?view.prompt.opts:[]
- const actions=opts.map((o,i)=>o.op==='action'&&o.actionId===id?btn('choose:'+i,face(view.P[me].hand.find(h=>h.id===o.hand).k,me)+'<span>Discard</span>','pickcard'):'').join('')
+ const actions=opts.map((o,i)=>{
+   if(o.op!=='action'||o.actionId!==id)return ''
+   const h=view.P[me].hand.find(h=>h.id===o.hand)
+   return choice({k:h.k,owner:h.o,label:C[h.k].n},i,true,'pickcard')
+ }).join('')
  if(!actions){
    const blocked={
      d11:'This Queue has no non-Historical cards to erase.',
@@ -790,7 +794,7 @@ function showPiece(id){
  }
  const ability=opts.find(o=>o.op==='action'&&o.actionId===id)
  const scope=passage(x.k)?'<p>'+esc(ability.sub)+'.</p>':['d11','d15'].includes(x.k)?'<p>Repeatable this round. Each use costs one discard.</p>':''
- dialog(preview(x.k,x.o)+scope+'<h4>'+era(ability.e)+' · Discard one card to activate '+esc(C[x.k].n)+'</h4><div class="spread options">'+actions+'</div>','large')
+ dialog('<div class="handfocus">'+face(x.k,x.o)+'<div>'+title(esc(C[x.k].n),esc(ability.sub))+scope+'<h4>'+era(ability.e)+' · Discard one card</h4><div class="decision-list">'+actions+'</div></div></div>','large move-picker')
 }
 function dropShelf(){
  const p=view.P[me],r=view.cur

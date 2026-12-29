@@ -200,3 +200,22 @@ test('Dr. Eames drags only to earlier Eras, pays once and leaves the turn open',
  assert.equal(after.prompt.i,0)
  assert.ok(!after.prompt.opts.some(o=>o.free&&o.k==='s7'))
 })
+
+test('Carry Funding identifies the visible stack and offers each quantity once',()=>{
+ const g=start('s',shardDeck)
+ until(g,o=>o.k==='funding'&&o.count>0)
+ const p=g.prompt,{id,to}=p.carry
+ const before=g.view(p.i)
+ const mine=v=>v.E[0].rows.filter(x=>x.i===p.i&&x.k==='funding')
+ const coins=mine(before)
+ assert.ok(coins.length>1)
+ assert.equal(id,coins[0].id)
+ assert.equal(to,1)
+ assert.deepEqual(p.opts.map(o=>o.count),Array.from({length:coins.length+1},(_,i)=>coins.length-i))
+ assert.deepEqual(g.view(1-p.i).prompt,{i:p.i})
+ choose(g,o=>o.count===1)
+ const after=g.view(p.i)
+ assert.equal(mine(after).length,coins.length-1)
+ assert.ok(inEra(g,to,id))
+ assert.equal(after.reserve.funding,before.reserve.funding)
+})

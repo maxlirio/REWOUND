@@ -30,6 +30,9 @@
 .battle .eventbar .targeting .confirm-board{font-weight:700;background:#ebcb89;color:#152026;border-radius:4px;min-height:2.4rem;padding:.4rem .85rem;text-shadow:none}
 .battle .eventbar .targeting .skip{color:var(--aqua);border-color:#75edd180}
 .battle .eventbar .targeting .reopen{font-size:.82rem}
+.carry-count{display:flex;align-items:center;gap:.45rem;color:#f3d79d;font-variant-numeric:tabular-nums}
+.carry-count button{width:2.4rem;min-height:2.4rem;padding:0;font-size:1.28rem;background:#103032;border:1px solid #6edfc9aa;color:#b8f7e7;border-radius:5px}
+.carry-count button:disabled{opacity:.42}
 .board-actions{display:flex;align-items:center;justify-content:center;gap:.52rem;flex-wrap:wrap;width:100%;min-width:0}
 .pick-head,.action-strip{display:flex;align-items:center;justify-content:center;gap:.45rem;flex-wrap:wrap}
 .battle .eventbar .pick-head h3{font-size:1.23rem;line-height:1.12}

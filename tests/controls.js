@@ -428,6 +428,43 @@ try{
  }
  assert.equal((await state()).view.serial,afterPurge.serial)
  console.log('The Purged area opens the card just purged on phone and desktop')
+ // Carry part of a stack without opening the amount picker. The destination
+ // is off the right edge on a phone, so release on the actual Era shortcut.
+ await p.setViewportSize({width:390,height:844})
+ await p.goto(target)
+ await p.evaluate(()=>{crypto.getRandomValues=a=>a.fill(30);Math.random=()=>.1})
+ for(const key of ['practice','scenario:s','begin','ready','menu','speed:fast','close'])await tap(key)
+ await spend('deploy')
+ for(const k of ['d2','d9','d6','d7'])await spend('play',k)
+ await p.locator('.targetable[data-pick="0"]').tap()
+ const counter=p.locator('.carry-count')
+ await counter.waitFor({timeout:24000})
+ const closing=(await state()).view
+ const {id,to:next}=closing.prompt.carry
+ await noModal()
+ assert.equal(await counter.locator('output').textContent(),'3 / 3')
+ await counter.locator('button').first().tap()
+ assert.equal(await counter.locator('output').textContent(),'2 / 3')
+ assert.deepEqual((await state()).view,closing)
+ const stack=p.locator('[data-piece="'+id+'"]')
+ const box=await stack.boundingBox()
+ await p.mouse.move(box.x+box.width/2,box.y+box.height/2)
+ await p.mouse.down()
+ await p.mouse.move(box.x+box.width/2,box.y-20,{steps:4})
+ const shortcut=p.locator('.drop-shortcut').filter({hasText:'Era II'})
+ await shortcut.waitFor()
+ const dot=await shortcut.boundingBox()
+ await p.mouse.move(dot.x+dot.width/2,dot.y+dot.height/2,{steps:8})
+ assert.ok(await shortcut.evaluate(el=>el.matches('.under')))
+ await shot('carry')
+ await p.mouse.up()
+ const carried=(await state()).view
+ const coins=e=>carried.E[e].rows.filter(x=>x.i===0&&x.k==='funding')
+ assert.equal(coins(0).length,1)
+ assert.equal(coins(next).length,2)
+ assert.equal(carried.reserve.funding,closing.reserve.funding)
+ assert.ok(coins(next).some(x=>x.id===id))
+ console.log('A mobile shortcut carried two of three Funding to Era II')
  assert.deepEqual(errors,[])
  console.log('Touch, keyboard, lost clicks, duplicate prevention, blocked storage and drag interruption passed')
 } catch(e){

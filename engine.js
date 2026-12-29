@@ -914,9 +914,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      if(!n)continue
      const options=Array.from({length:n+1},(_,j)=>{
        const count=n-j
-       return opt(count?'Move '+count+' Funding':'Leave all here',count,'funding',era(from)+' → '+era(to),count===n?5:1)
+       return {...opt(count?'Move '+count+' Funding':'Leave all here',count,'funding',era(from)+' → '+era(to),count===n?5:1),count}
      })
-     const count=yield* ask(i,'Carry Funding to '+era(to)+'?',options,'funding')
+     const count=yield* ask(i,'Carry Funding to '+era(to)+'?',options,'funding',{carry:{id:coins[0].id,to}})
      if(!count)continue
      const film=story('funding',from,i)
      for(const coin of coins.slice(0,count)){

@@ -1,7 +1,7 @@
 // The host supplies legal choices. Every gesture ends in one of those choices,
 // never a client-side mutation of a Queue, hand, stock or unit.
 import {cards as C} from './cards.js?v=3'
-import {era,cmd,token} from './engine.js?v=25'
+import {era,cmd,token} from './engine.js?v=26'
 
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(action,text,style='',description='')=>'<button type="button" data-a="'+action+'" class="'+style+'"'+(description?' title="'+esc(description)+'"':'')+'>'+esc(text)+'</button>'
@@ -236,9 +236,42 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    focus(list)
    served=true
  }
+ function carryFunding(note){
+   const src=card(p.carry.id),dest=column(p.carry.to)
+   if(!src||!dest)return
+   const amounts=opts.filter(o=>o.count>0),leave=opts.find(o=>o.count===0)
+   let selected=0
+   src.classList.add('origin')
+   const stepper=document.createElement('div')
+   stepper.className='carry-count'
+   if(amounts.length>1){
+     stepper.innerHTML='<button type="button" aria-label="Move fewer Funding">−</button><output aria-live="polite"></output><button type="button" aria-label="Move more Funding">+</button>'
+     stepper.firstElementChild.onclick=()=>update(selected+1)
+     stepper.lastElementChild.onclick=()=>update(selected-1)
+     bar.append(stepper)
+   }
+   bar.insertAdjacentHTML('beforeend',button('choose:'+leave.index,leave.label,'bare skip'))
+   function update(index){
+     selected=index
+     const o=amounts[index],label=o.label+' to '+era(p.carry.to)
+     if(amounts.length>1){
+       stepper.firstElementChild.disabled=index===amounts.length-1
+       stepper.lastElementChild.disabled=index===0
+       stepper.querySelector('output').value=o.count+' / '+amounts.length
+     }
+     note.textContent='Drag '+o.count+' Funding or tap '+era(p.carry.to)+'.'
+     routes.delete(src)
+     route(src,dest,label,()=>submit(o.index),o.index,'Move '+o.count)
+     mark(dest,o.index,null,label)
+   }
+   update(0)
+   focus(src)
+   served=true
+ }
  function setupChoice(){
    bar.classList.add('targeting')
    const note=bar.querySelector('small')
+   if(p.carry)return carryFunding(note)
    if(p.orderEra!=null){
      reorder()
      note.textContent='Drag the Queue cards into order, then confirm.'
