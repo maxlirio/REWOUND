@@ -17,7 +17,6 @@ jobs:
       - run: npm install --no-save playwright@1.56.1 && npx playwright install chromium --only-shell
       - run: |
           python3 -m http.server 4371 --bind 127.0.0.1 >/dev/null 2>&1 &
-          node tests/space-controls.js
           node tests/controls.js
           node tests/queue-film.js
           node tests/cinema.js
@@ -42,7 +41,6 @@ jobs:
       - run: npm install --no-save playwright@1.56.1 && npx playwright install --with-deps webkit
       - run: |
           python3 -m http.server 4371 --bind 127.0.0.1 >/dev/null 2>&1 &
-          WEBKIT=1 node tests/space-controls.js
           WEBKIT=1 node tests/controls.js
           WEBKIT=1 node tests/queue-film.js
       - uses: actions/upload-artifact@v4

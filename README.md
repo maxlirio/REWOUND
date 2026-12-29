@@ -2,24 +2,14 @@
 
 [Play on GitHub Pages](https://maxlirio.github.io/REWOUND/) · [Full tabletop rules](https://maxlirio.github.io/REWOUND/rules.pdf)
 
-A two-player card game across five Eras. Choose a Commander, build a ten-card deck and rewrite history in the French Revolution, the Ides of March, World War II, the Protestant Reformation, The Shard of Time Travel or The Space Race.
+A two-player card game across five Eras. Choose a Commander, build a ten-card deck and rewrite history in the French Revolution, the Ides of March, World War II, the Protestant Reformation or The Shard of Time Travel.
 
 ## Play with a friend
 
 1. Select **Create room**, pick a scenario and share the six-character code or invite link with one friend.
 2. Your friend can open the link or select **Join room** and type the code.
-3. Choose different Commanders. Keep the starter deck or swap cards. Select **Choose Rewind** and pick one card unless you’re playing The Shard of Time Travel or The Space Race. Then select **Ready up**.
+3. Choose different Commanders. Keep the starter deck or swap cards. Select **Choose Rewind** and pick one card unless you’re playing The Shard of Time Travel. Then select **Ready up**.
 4. Drag a hand card onto a lit Era to play it. Release outside a highlighted space to cancel. Tap a hand card for its complete action list.
-
-## The Space Race
-
-Choose five Revisionist deck cards. The other five are Historical Events from your assigned program, the United States or Soviet Union. Ten shared milestones start in the Queues. Both programs draw from the same supply of 15 Funding tokens, with a limit of ten per player. Secure a Historical card to gain one Funding. At cleanup, both sides gain one Funding and can research in Initiative order. You can spend your Funding from any Era.
-
-- **[RESEARCH]** lets you install one available part. Drag the card to the matching slot or tap it. Engines cost one. Fuel tanks and guidance each cost two and require engines. The upper stage costs two and requires fuel tanks. The capsule costs three and requires both the upper stage and guidance.
-- **[SABOTAGE]** costs one Funding. Remove one opposing part that has no installed dependents. A rebuilt part resists further sabotage. Losing the capsule aborts an active flight.
-- **[LAUNCH]** costs two Funding at cleanup once all five parts are installed. Secure a Historical card in flight to reach orbit and win. When the current and later Queues have no Historical cards left, a flight brings Orbital Insertion into the current Queue. A grounded player who Secures it gets an extra Funding and can delay the opponent. The card returns at cleanup while a rocket remains in flight.
-
-[View or print the Saturn V and N1 sheets](rocket-cards.html). Each rocket is a single painting divided into five borderless cards.
 
 ## The Shard of Time Travel
 
@@ -69,7 +59,7 @@ Units enter the board quietly. A film plays when an **ON PLAY** ability takes ef
 
 Open **Cinema** from the title screen. Search for a card or choose a chapter. Select a target above the gallery to change the cast. Open **Cast & battlefield options** to select a Commander, a capture flag or a token matchup before a capture. **Flag only** is the default.
 
-Each of the six scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.
+Each of the five scenarios has ten historical chapters. Short films use 3–4 seconds per effect. Endings run 12 seconds. Select **Skip** to return to the table, or **Replay ending** after an objective victory. Use the settings icon to choose All films, Finales only or Off. Reduced motion turns off autoplay. The gallery always plays the selected film. The painted action advances in 200 ms steps using the soundtrack as its clock.
 
 - Erased units turn blue and drift away on a breeze. The scenery stays still. This includes tokens, which return to the reserve. A Commander erasing themself appears alone. When a Commander erases another unit, you see both participants.
 - Assassin fires from either side. A non-token target fades into the breeze after the bullet hits. A token takes a physical hit or becomes a wreck.

@@ -1,7 +1,7 @@
 import {drawCel,exposureAt,roll} from './cels.js?v=1'
-import {landscape,loadActors,loadSet,player} from './cast.js?v=4'
-import {actors,contact} from './action.js?v=21'
-import {unit} from './engine.js?v=28'
+import {landscape,loadActors,loadSet,player} from './cast.js?v=3'
+import {actors,contact} from './action.js?v=22'
+import {unit} from './engine.js?v=29'
 import {phaseAway} from './rupture.js?v=11'
 
 export const shardKeys=[...Array.from({length:10},(_,i)=>'s'+(i+1)),'funding']

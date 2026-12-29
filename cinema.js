@@ -1,7 +1,7 @@
-import {fieldScenes} from './battle.js?v=7'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=20'
+import {fieldScenes} from './battle.js?v=8'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=21'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=21'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=22'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -17,9 +17,9 @@ function loadPainting(path){
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
-import {cards as C} from './cards.js?v=4'
-import {eras} from './engine.js?v=28'
-const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA','aA','aB'])
+import {cards as C} from './cards.js?v=5'
+import {eras} from './engine.js?v=29'
+const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
  if(v.mode==='s')return 'sA'
@@ -233,7 +233,6 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
      previewRight=!previewRight
    }
    const plan=escort||(chapter?storyPlan(scene||preview(source)):action?actionPlan(key,cast,fromRight,source,scene):null),images={}
-   if(chapter&&!plan)return exit()
    if(plan)trackFX=impacts(syncCast(plan.cuts))
 
    done=exit

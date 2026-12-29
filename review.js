@@ -1,7 +1,7 @@
 // Deterministic catalogue for offline screenings and coverage tests.
 // Each panel is one full-speed run of a production plan. No in-game RNG.
 import {cards as C} from './cards.js'
-import {pool,chiefs,assassin,historic,eras,scenarios} from './engine.js'
+import {pool,chiefs,assassin,historic,eras} from './engine.js'
 import {actionPlan,reactionCells} from './action.js'
 import {battlefields,storyPlan,escortPlan,preview,canTarget} from './story.js'
 import {matchups,troops,fieldScenes,encounter,battlePlan} from './battle.js'
@@ -30,24 +30,24 @@ export function review(){
  }
  const story=(k,props={})=>storyPlan({...preview(k),...props})
  const action=(kind,keys,right=false,chief)=>actionPlan(kind,people(keys),right,chief)
- const main=Object.fromEntries(Object.entries(scenarios).map(([id,[name]])=>[id,name]))
+ const main={f:'The French Revolution',r:'The Ides of March',p:'The Protestant Reformation',w:'World War II',s:'The Shard of Time Travel'}
  for(const [letter,section]of Object.entries(main)){
    for(let j=1;j<=10;j++){
      const k=letter+j
      const plan=k==='f8'?escortPlan({k:'d6'}):k==='f7'?story(k,{losses:people(['d9','d13'])}):story(k)
-     const label=plan.courier?n('d1'):k==='f8'?'Informant':battlefields.includes(k)?'Allies':k==='f7'?'Brute  /  Whisperer':''
+     const label=k==='f8'?'Informant':battlefields.includes(k)?'Allies':k==='f7'?'Brute  /  Whisperer':''
      insert(section,String(j).padStart(2,'0')+'   '+n(k),[seat(label,plan,[k])])
    }
    if(letter==='p')for(const k of ['luther','pope'])insert(section,n(k),[seat('Starting figure',story(k),[k])])
-   if(letter==='a')insert(section,n('funding'),[seat(n('d20'),story('d20',{mode:'a',mark:entry('funding')}),['funding'])])
    if(letter==='s')insert(section,n('funding'),[seat('Token',story('funding'),['funding'])])
  }
  for(const k of [...pool,'x1','x2','x3','x4']){
    const effect={d7:action('assassin',['d13']),d10:action('bomb',['d11','revolutionary','d2']),d14:action('lance',['d12'])}[k]
    insert(k[0]==='d'?'Revisionists':'Rewinds',n(k),[seat('',effect||story(k),[k])])
  }
- // Compare the same shared characters in each campaign’s own setting.
- const common=(title,ids,build)=>insert('Across scenarios',title,Object.keys(main).map((mode,i)=>seat(main[mode],build(mode,i%2),ids)))
+ // Compare the same shared characters in each campaign. The five
+ // cameras carry the local architecture through the effect.
+ const common=(title,ids,build)=>insert('Across the five scenarios',title,Object.keys(main).map((mode,i)=>seat(main[mode],build(mode,i%2),ids)))
  for(const source of ['d4','d8','d11','d13']){
    common(n(source)+'  /  '+n('d6'),[source,'d6'],(mode,i)=>{
      const s=preview(source,'d6')
@@ -167,7 +167,7 @@ export function review(){
    for(const side of ['Axis','Allies'])insert('Battlefield captures',n(k),[seat(side,battlePlan(encounter(k,side)),[k,side])])
  }
  const ending=(k,cast=[])=>({key:'ending',movie:k,cast,cuts:[],files:{},audio:'films/'+k+'.mp4'})
- for(const k of [...chiefs,'rA','rB','pA','pB','wA','wB','sA','aA','aB'])insert('Endings',n(k),[seat(main[chiefs.includes(k)?'f':k[0]],ending(k),[k])])
+ for(const k of [...chiefs,'rA','rB','pA','pB','wA','wB','sA'])insert('Endings',n(k),[seat(main[chiefs.includes(k)?'f':k[0]],ending(k),[k])])
  for(const k of ['rA','rB','wA','wB','pA','pB']){
    const r=k[0]==='r',w=k[0]==='w',pam=k==='pA'?'pam':'bull'
    const casts=r?groups(conspirators,k==='rA'?3:2,k==='rA'?3:4):w?groups(battlefields,4,4):groups([0,1,2,3,4],3,5)

@@ -9,5 +9,3 @@ Erasure uses a passing gust of wind layered with fabric, bellows and sea spray. 
 The films, effects and interface sounds were mixed locally in stereo. Separate impact cues follow the order and number of affected units. Mirroring the Assassin shot reverses the stereo channels. The screen goes black before the scaffold impact. The review plays one synchronized mix per comparison screen to avoid stacking identical effects.
 
 The Shard of Time Travel reuses and remixes the project’s effects in stereo. Paper, coin impacts and cloth accompany the ledger, the crossing and the wind over the institute. Each of the ten chapters and the Funding token has a separate mix.
-
-The Space Race finales use synthesized card latches and a filtered noise mix for the launch. The engine sound cuts out in orbit.
