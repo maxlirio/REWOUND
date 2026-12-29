@@ -30,7 +30,8 @@ async function spend(card,op,e){
   const index=prompt.opts.findIndex(o=>o.op===op&&o.hand===id&&o.e===e)
   assert.ok(index>=0,card+' '+op)
   await act('hand:'+id)
-  await act('choose:'+index)
+  assert.equal(await page.locator('dialog[open]').count(),0)
+  await press(page.locator('.board-actions [data-a="choose:'+index+'"]'))
   await page.waitForFunction(s=>JSON.parse(window.render_game_to_text()).view.serial>s,serial)
 }
 async function quietEntry(k,e){

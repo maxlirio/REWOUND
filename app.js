@@ -4,10 +4,11 @@ import {theater,finale} from './cinema.js?v=26'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=24';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=25';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
+import {boardInput} from './board-input.js?v=1'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
@@ -532,8 +533,8 @@ function refresh(v){
      if(timer)timer.style.animationPlayState=''
    })
  }
- // Passage still needs a target after payment, even with just one legal card.
- if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&(passageChoice(v.prompt)||!$('.table .targetable'))){
+ // Open a sheet only if the effect has no usable board targets.
+ if(changed&&v.prompt?.i===me&&v.prompt.kind!=='turn'&&v.win===null&&!inputs?.served){
    const open=()=>{
        if(view?.serial!==v.serial||screen!=='battle'||dlg.open)return
        if(cinema.playing)setTimeout(open,100)
@@ -546,7 +547,7 @@ function refresh(v){
 function act(i,index){if(view.win!==null||!engine)return;if(engine.choose(i,index)){publish()}}
 function choose(index){
  if(!view||view.prompt?.i!==me||view.win!==null)return
- if(Array.isArray(index)?view.prompt.orderEra==null:!view.prompt.opts?.[index])return
+ if(Array.isArray(index)?view.prompt.orderEra==null:!view.prompt.opts?.[index?.index??index])return
  if(!practice&&status!=='Connected'){toast('Waiting for the room to reconnect.');return}
  dlg.close();if(me)net.send({type:'move',index,serial:view.serial,id:roundId});else act(0,index)
 }
@@ -561,7 +562,7 @@ function finish(i,what){
 }
 function leave(){
  document.querySelectorAll('.flight,.sliding,.time-fx').forEach(el=>el.remove())
- suspendDrag(false);dropOrigin=null;
+ suspendDrag(false);inputs=null;dropOrigin=null;
  net?.close();net=null;clearTimeout(botTimer);dlg.close();names=['',''];resetLobby();practice=false;me=0;quick=prefs.get('rwQuick')==='1';code='';roundId=0;history.replaceState(null,'',location.pathname);home()
 }
 
@@ -576,7 +577,7 @@ function detail(k,owner=me){
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
- ['Spend one card per turn','Drag a card to a highlighted Era or tap it for options. You can normally play cards in the Current Era or your Commander’s Era. You can also discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
+ ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. Tap a card to see its options. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
  ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
@@ -668,10 +669,11 @@ function showOptions(){
  }
  if(p.orderEra!=null){
    const serial=view.serial,id=roundId
+   const draft=inputs?.order?.ids()||p.opts.map(o=>o.cardId)
    const locked=view.E[p.orderEra].q.filter(fixed).map(x=>esc(C[x.k].n))
    dialog(title(esc(C[p.source].n),era(p.orderEra)+' · Queue')+
      '<p id="order-help">Drag cards into order. The first card resolves first.</p>'+
-     '<ol class="order-list" aria-label="Queue order">'+p.opts.map(o=>
+     '<ol class="order-list" aria-label="Queue order">'+draft.map(id=>p.opts.find(o=>o.cardId===id)).map(o=>
        '<li class="order-card" data-id="'+o.cardId+'" tabindex="0" aria-describedby="order-help">'+
        '<span class="order-position"></span>'+face(o.k,o.owner)+'<b>'+esc(o.label)+'</b></li>').join('')+'</ol>'+
      (locked.length?'<p>Fixed at the bottom · '+locked.join(', ')+'</p>':'')+
@@ -683,21 +685,23 @@ function showOptions(){
    return
  }
  const picking=passageChoice(p)
- const caption=picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):p.source?C[p.source].n:era(view.cur)+' · '+view.phase;
- // Binary Commander decisions need two buttons. A large hoverable card
- // for only the first option can cover the second under a stationary pointer.
- const buttonsOnly=passage(p.source)&&!picking
- const sources=p.opts.map(o=>buttonsOnly?null:o.k?{k:o.k,o:o.owner}:o.e!=null?view.E[o.e].q[0]:null)
- const shared=sources[0]&&sources.every(x=>x?.k===sources[0].k)&&!p.opts.some(o=>o.cardId!=null||o.e!=null)
- const full=p.opts.map((o,i)=>{
-   let x=sources[i];
-   if(shared||!x)return '';
-   return btn('choose:'+i,face(x.k,x.o??me)+'<span>'+esc(o.label)+'</span>'+(o.sub?'<small>'+esc(o.sub)+'</small>':''),'pickcard',tip(o.label+' '+(o.sub||'')))
+ const heading=picking?'Choose a unit to erase':p.title
+ const caption=picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):
+   p.source&&C[p.source].n!==heading?C[p.source].n:era(view.cur)+' · '+view.phase
+ // Only real card targets need a picture. A yes/no prompt can also carry
+ // the source key, but neither button should look like a card to select.
+ const common=p.opts[0]?.sub
+ const shared=p.opts.length>1&&common&&p.opts.every(o=>o.sub===common)?common:''
+ const funding=p.source==='funding'&&shared&&p.opts.every(o=>o.k==='funding')
+ const rows=p.opts.map((o,i)=>{
+   const card=o.k&&(o.cardId!=null||o.flag)
+   const sub=card&&!o.sub?C[o.k].t+(unit(o)?' · '+C[o.k].p+' Power':''):shared?'':o.sub
+   return choice({...o,sub},i,!!card,card?'pickcard':'')
  }).join('')
- const rest=p.opts.map((o,i)=>shared||!sources[i]?choice(o,i,false):'').join('')
- const ref=buttonsOnly?null:shared?sources[0].k:!full?p.source:null;
- dialog(title(picking?'Choose a unit to erase':esc(p.title),esc(caption))+(full?'<div class="spread options">'+full+'</div>':'')+
- '<div class="alternatives">'+(ref?face(ref):'')+'<div>'+rest+btn('close',icon('eye')+' View board','bare')+'</div></div>','large decision')
+ const layout=funding?' amounts':p.opts.length>4?' several':''
+ dialog(title(esc(heading),esc(caption))+(shared?'<p class="choice-note">'+esc(shared)+'</p>':'')+
+   '<div class="decision-list'+layout+'">'+rows+'</div>'+btn('close',icon('eye')+' View board','bare'),
+   'decision decision-sheet'+(layout?' roomy':''))
 }
 
 function player(i){
@@ -798,15 +802,28 @@ function dropShelf(){
  return '<div class="stocks">'+cmd+rewind+cardStacks(me)+'</div>'
 }
 
-function choice(o,index,withFace=true){
+function choice(o,index,withFace=true,extra=''){
  const label=o.op==='action'?o.label+' · '+era(o.e):o.label
- return btn('choose:'+index,(withFace&&o.k?face(o.k,o.owner??me):'')+'<span>'+esc(label)+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</span>'+icon('arrow'),'choice '+(o.op==='play'?'positive':''))
+ const thumbnail=withFace&&o.k
+ return btn('choose:'+index,(thumbnail?face(o.k,o.owner??me):'')+
+   '<span>'+esc(label)+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</span>'+icon('arrow'),
+   'choice'+(o.op==='play'?' positive':'')+(extra?' '+extra:''))
 }
 function handDetail(id){
- let h=view.P[me].hand.find(x=>x.id===id);if(!h)return;
- let opts=view.prompt?.opts||[],buttons=pred=>opts.map((o,i)=>o.hand===id&&pred(o)?choice(o,i):'').join('');
- let plays=buttons(o=>o.op==='play'),discards=buttons(o=>o.op!=='play');
- dialog('<div class="handfocus">'+face(h.k,h.o)+'<div>'+tag(C[h.k].t+(unit(h)?' · '+C[h.k].p+' Power':''))+'<h2>'+esc(C[h.k].n)+'</h2>'+(plays?'<h4>Play card</h4>'+plays:'')+(discards?'<h4>Discard this card to…</h4>'+discards:'')+(!plays&&!discards?'<p>'+(view.prompt?.i===me?'No available play for this card.':'Waiting for your turn.')+'</p>':'')+'</div></div>','large move-picker')
+ const h=view.P[me].hand.find(x=>x.id===id)
+ if(!h)return
+ const plays=[],costs=[]
+ for(const [i,o] of legalMoves().entries()){
+   if(o.hand!==id)continue
+   const group=o.op==='play'?plays:costs
+   group.push(choice(o,i,false))
+ }
+ const heading=title(esc(C[h.k].n),esc(C[h.k].t)+(unit(h)?' · '+C[h.k].p+' Power':''))
+ const unavailable=view.prompt?.i===me?'No available play for this card.':'Waiting for your turn.'
+ dialog('<div class="handfocus">'+face(h.k,h.o)+'<div>'+heading+
+   (plays.length?'<h4>Play</h4>'+plays.join(''):'')+
+   (costs.length?'<h4>Discard this card</h4>'+costs.join(''):'')+
+   (!plays.length&&!costs.length?'<p>'+unavailable+'</p>':'')+'</div></div>','large move-picker')
 }
 function board(focusEra=false){
  const v=view,p=v.prompt,active=p?.i===me,current=v.cur,over=v.win!==null
@@ -826,7 +843,7 @@ function board(focusEra=false){
    recall?(p.opts.some(o=>o.free&&o.k==='d6')?'Tap Informant to move or Dictator for Life to erase it for free.':'Tap Dictator for Life to erase it for free.'):
    watch?'Tap the glowing Informant to move your Commander for free.':
    remote?'Tap a ✦ card in any Era to use its Action.':
-   active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag to an Era or tap a card.':''
+   active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag a card or tap to see its moves.':''
  const shell=document.createElement('template')
  shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
@@ -883,10 +900,7 @@ function board(focusEra=false){
       card.style.setProperty('--lift',Math.min(12,pos*pos*2)+'px')
    })
  }
- if(active&&!pick&&p.opts.some(o=>o.op==='move'))$('[data-piece="'+v.P[me].chief.id+'"]')?.classList.add('movable')
- // Queue decisions span multiple Eras, some of which can be offscreen.
- // Always open the complete list instead of routing clicks to stacked cards.
- if(pick&&p.orderEra==null&&p.queueEra==null)lightTargets(p)
+ inputs=active&&!over?boardInput({table:$('.table'),view:v,me,choose,face,sound,motion,clearLook,onRelease:origin=>{dropOrigin=origin}}):null
 }
 
 const examples={
@@ -997,37 +1011,13 @@ function logbook(){dialog(title('Duel history','Newest first')+'<ol>'+view.log.m
 async function copy(link){let text=link?location.origin+location.pathname+'?room='+code:code;try{await navigator.clipboard.writeText(text);toast(link?'Invite link copied':'Room code copied')}catch{dialog(title('Share room','Invite a friend')+'<input readonly value="'+esc(text)+'">');dlg.querySelector('input').select()}}
 // A highlight points to a specific engine choice, including when identical
 // copies of a card are in play. Only a committed legal choice crosses the wire.
-function lightTargets(p){
- const bar=$('.eventbar aside')
- let direct=0
- p.opts.forEach((o,i)=>{
-   const target=o.cardId!=null?$('.table [data-card="'+Number(o.cardId)+'"]'):
-     o.flag&&/^\d-\d$/.test(o.flag)?$('.table [data-flag="'+o.flag+'"]'):
-     o.e!=null?$('.table [data-era="'+Number(o.e)+'"]'):null
-   if(!target)return
-   direct++
-   target.classList.add('targetable')
-   target.dataset.pick=i
-   target.title=o.label+(o.sub?' · '+o.sub:'')
- })
- if(!direct)return
- bar.classList.add('targeting')
- bar.querySelector('small').textContent='Select a highlighted card or Era.'
- p.opts.forEach((o,i)=>{
-   if(!o.k&&o.e==null&&!o.cardId)bar.insertAdjacentHTML('beforeend',btn('choose:'+i,esc(o.label),'bare skip'))
- })
- const focus=$('.table .targetable')
- if(focus){
-   const r=focus.getBoundingClientRect()
-   if(r.right>innerWidth||r.left<0)focus.scrollIntoView({block:'nearest',inline:'center'})
- }
-}
-let drag=null,skipClick=0,dropOrigin=null
+let inputs=null,dropOrigin=null
+const suspendDrag=returnCard=>inputs?.cancel(returnCard)
 const legalMoves=()=>view?.prompt?.i===me&&view?.prompt.kind==='turn'&&view.win===null?view.prompt.opts:[]
 // Draw the enlarged face outside scrollable rows so it can extend past
 // the edge of the hand without changing any hit boxes or drag destinations.
 let magnified=null,lookTimer
-const readableCards='.queue-art,.handcard,.queued,.poolcard,.library button,.expanded,.pickcard,.stock'
+const readableCards='.queue-art,.handcard,.queued,.poolcard,.library button,.expanded,.pickcard:not(.choice),.stock'
 function clearLook(){
   clearTimeout(lookTimer)
   magnified?.remove()
@@ -1038,7 +1028,7 @@ function lookAt(button){
   const face=button.querySelector('img.face')
   if(!face)return
   lookTimer=setTimeout(()=>{
-    if(!face.isConnected||drag||dlg.open&&!dlg.contains(button))return
+    if(!face.isConnected||inputs?.busy||dlg.open&&!dlg.contains(button))return
     const r=face.getBoundingClientRect()
     if(!r.width||!r.height)return
     const scale=Math.min(1.5,(innerWidth-24)/face.offsetWidth,(innerHeight-24)/face.offsetHeight)
@@ -1058,7 +1048,7 @@ function lookAt(button){
   },140)
 }
 document.addEventListener('pointerover',e=>{
-  if(e.buttons||e.pointerType==='touch'||drag)return
+  if(e.buttons||e.pointerType==='touch'||inputs?.busy)return
   const button=e.target.closest(readableCards)
   if(button&&!button.contains(e.relatedTarget))lookAt(button)
 })
@@ -1074,152 +1064,14 @@ for(const type of ['pointerdown','focusout','scroll','resize','blur','keydown','
 }
 
 
-function beginDrag(event){
- // Ignore only the synthetic click of a drag, never a new physical press.
- skipClick=0
- if(drag&&event.isPrimary)suspendDrag(false)
- if(drag||event.button!==0||!event.isPrimary||dlg.open||screen!=='battle')return
- const hand=event.target.closest('[data-hand],[data-special],[data-piece]')
- if(!hand)return
- const id=Number(hand.dataset.hand??hand.dataset.piece??view.P[me].chief.id)
- const cost=hand.dataset.special||(hand.dataset.piece&&id===view.P[me].chief.id?'move':null)
- if(!cost&&!hand.dataset.hand)return
- const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>cost?o.op===cost:o.hand===id&&['play','discard','deploy','rewind','action'].includes(o.op))
- if(!moves.length)return
- drag={hand,id,moves,cost,serial:view.serial,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:$('.hand').scrollLeft,touch:event.pointerType==='touch'}
- // Leave ordinary taps to the browser. Capture only after a drag starts.
-}
-function suspendDrag(returnCard=true){
- const d=drag
- if(!d)return
- drag=null
- if(d.raf)cancelAnimationFrame(d.raf)
- if(d.hand.hasPointerCapture(d.pointer))d.hand.releasePointerCapture(d.pointer)
- if(!d.ghost)return
- skipClick=performance.now()+350
- document.body.classList.remove('holding')
- for(const el of document.querySelectorAll('.legal,.under,.lifted')){
-   el.classList.remove('legal','under','lifted')
-   delete el.dataset.drop
-   delete el.dataset.note
- }
- if(d.message?.isConnected)d.message.textContent=d.saved
- if(!returnCard||!motion()){d.ghost.remove();return}
- const a=d.ghost.getBoundingClientRect(),b=d.hand.getBoundingClientRect()
- const animation=d.ghost.animate([{transform:d.ghost.style.transform},{transform:'translate('+(b.x+(b.width-a.width)/2)+'px,'+(b.y+(b.height-a.height)/2)+'px) scale(.8)',opacity:.4}],{duration:185,easing:'ease-out'})
- animation.onfinish=animation.oncancel=()=>d.ghost.remove()
-}
-function liftCard(d){
- d.ghost=d.hand.querySelector('img').cloneNode()
- d.ghost.className='carried'
- d.ghost.style.width=Math.min(164,d.hand.getBoundingClientRect().width*1.09)+'px'
- document.body.append(d.ghost)
- d.hand.classList.add('lifted')
- document.body.classList.add('holding')
- d.message=$('.eventbar h3');d.saved=d.message.textContent
- for(const o of d.moves){
-   const el=o.op==='action'?$('[data-piece="'+o.actionId+'"]'):
-     d.cost||o.op==='play'?$('.era[data-era="'+o.e+'"]'):
-     o.op==='discard'?$('.stocks .discard'):$('[data-special="'+o.op+'"]')
-   if(!el)continue
-   el.classList.add('legal');el.dataset.drop=o.index
-   el.dataset.note=d.cost?'Drop here':o.op==='action'?'Activate':o.op==='play'?'Play here':o.op==='deploy'?'Deploy':o.op==='rewind'?'Rewind':'Discard'
- }
- d.w=d.ghost.offsetWidth
- d.raf=requestAnimationFrame(scrollWhileDragging)
-}
-function scrollWhileDragging(){
- const d=drag
- if(!d?.ghost)return
- const tl=$('.timeline'),rect=tl.getBoundingClientRect()
- let moved=false
- if(d.cy>rect.top-20&&d.cy<rect.bottom+30){
-   let speed=d.cx<40?-12:d.cx>innerWidth-40?12:0
-   if(speed){tl.scrollLeft+=speed;moved=true}
- }
- if(d.cy<44||d.cy>innerHeight-36){window.scrollBy(0,d.cy<44?-10:10);moved=true}
- if(moved)aim(d)
- d.raf=requestAnimationFrame(scrollWhileDragging)
-}
-function aim(d){
- const el=document.elementFromPoint(d.cx,d.cy)?.closest('.legal')
- if(d.target!==el){
-   d.target?.classList.remove('under');el?.classList.add('under');d.target=el
- }
- const move=el&&d.moves.find(o=>o.index===Number(el.dataset.drop))
- const label=move?.op==='action'?'Discard to use '+C[move.k].n:
-   move?.op==='play'&&['d5','d6'].includes(move.k)?move.label+' · '+move.sub:
-   move?move.label:'Drop on a highlighted space'
- if(label!==d.message.textContent)d.message.textContent=label
-}
-function dragMove(event){
- const d=drag
- if(!d||event.pointerId!==d.pointer)return
- const dx=event.clientX-d.x,dy=event.clientY-d.y
- if(!event.buttons){suspendDrag(false);return}
- if(!d.ghost&&Math.hypot(dx,dy)<7)return
- if(!d.hand.hasPointerCapture(d.pointer)){
-   try{d.hand.setPointerCapture(d.pointer)}catch{suspendDrag(false);return}
- }
- if(!d.cost&&d.touch&&!d.ghost&&(d.swiping||Math.abs(dx)>1.7*Math.abs(dy))&&$('.hand').scrollWidth>$('.hand').clientWidth){
-    d.swiping=true;$('.hand').scrollLeft=d.scroll-dx;skipClick=performance.now()+350;return
- }
- if(!d.ghost)liftCard(d)
- d.cx=event.clientX;d.cy=event.clientY
- d.ghost.style.transform='translate3d('+(d.cx-d.w*.5)+'px,'+(d.cy-d.w*(d.touch?1.03:.68))+'px,0) rotate('+Math.max(-7,Math.min(7,dx*.022))+'deg)'
- aim(d)
-}
-function payment(moves,move){
- const picks=moves.filter(o=>o.e===move.e).map(o=>{
-   const h=view.P[me].hand.find(x=>x.id===o.hand)
-   return btn('choose:'+o.index,face(h.k,h.o)+'<span>'+esc(C[h.k].n)+'</span>','pickcard')
- })
- dialog(title(esc(move.label),'Choose a card to discard')+'<div class="spread options">'+picks.join('')+'</div>'+btn('detail:'+move.k,icon('eye')+' Inspect '+C[move.k].n,'bare'),'large payment')
-}
-function release(event){
- const d=drag
- if(!d||event.pointerId!==d.pointer)return
- if(!d.ghost){if(d.swiping)skipClick=performance.now()+350;suspendDrag();return}
- d.cx=event.clientX;d.cy=event.clientY;aim(d)
- const move=d.target&&d.moves.find(o=>o.index===Number(d.target.dataset.drop))
- const ok=move&&d.serial===view?.serial&&(d.cost?legalMoves()[move.index]?.op===d.cost:legalMoves()[move.index]?.hand===d.id)&&(practice||status==='Connected')
- if(ok&&d.cost){
-   suspendDrag(false)
-   return payment(d.moves,move)
- }
- // An Action can sit inside a legal Play destination. Never turn a
- // drop on that card into an accidental discard or a different play.
- if(ok&&move.op==='action'){
-   suspendDrag(false)
-   const h=view.P[me].hand.find(x=>x.id===move.hand)
-   const play=d.moves.find(o=>o.op==='play'&&o.e===move.e)
-   const activate={...move,label:'Discard to use '+C[move.k].n}
-   return dialog(title(esc(C[h.k].n),'Choose how to use this card')+choice(activate,move.index)+(play?choice(play,play.index):''),'action-drop')
- }
- if(ok)dropOrigin={id:d.id,x:d.cx,y:d.cy,serial:d.serial}
- suspendDrag(!ok)
- if(ok){sound();choose(move.index)}
- else if(!practice&&status!=='Connected')toast('Waiting for the room to reconnect.')
-}
-document.addEventListener('pointerdown',beginDrag)
-document.addEventListener('pointermove',dragMove)
-document.addEventListener('pointerup',release)
+document.addEventListener('pointermove',e=>inputs?.move(e))
+document.addEventListener('pointerup',e=>inputs?.release(e))
 for(const type of ['pointercancel','lostpointercapture']){
- document.addEventListener(type,e=>{if(drag?.pointer===e.pointerId)suspendDrag()})
+ document.addEventListener(type,e=>inputs?.lost(e))
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){suspendDrag(false);clearLook()}})
-window.addEventListener('blur',()=>suspendDrag())
-document.addEventListener('keydown',e=>{if(e.key==='Escape')suspendDrag()})
-document.addEventListener('click',e=>{
- if(e.detail&&performance.now()<skipClick&&e.target.closest('.table')){
-   e.preventDefault();e.stopImmediatePropagation();skipClick=0;return
- }
- // Skip and mute must never commit a pending choice on the underlying Era.
- if(e.target.closest('.queue-film'))return
- const target=e.target.closest('.targetable')
- if(!target||dlg.open||screen!=='battle')return
- e.preventDefault();e.stopImmediatePropagation();sound();choose(Number(target.dataset.pick))
-},true)
+window.addEventListener('blur',()=>suspendDrag(true))
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open)inputs?.escape()})
 
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>toast('Fullscreen unavailable'))}
 document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input'))fullscreen()});
@@ -1286,13 +1138,15 @@ installControls(root,dlg,b=>{
    break
  }
  case 'era':inspectEra(+k);break;
- case 'piece':showPiece(+k);break;
- case 'hand':handDetail(+k);break;
- case 'pay':{
-   const moves=legalMoves().map((o,index)=>({...o,index})).filter(o=>o.op===k)
-   if(moves.length)payment(moves,moves[0]);else detail(arg)
-   break
- }
+ case 'cancel-pick':inputs?.reset();break;
+ case 'reset-order':if(!dlg.open)inputs?.order?.reset();break;
+ case 'apply-order':if(!dlg.open&&inputs?.order)choose(inputs.order.ids());break;
+ case 'inspect-hand':handDetail(+k);break;
+ case 'inspect-piece':case 'piece':
+   if(a==='inspect-piece'||dlg.open||!inputs?.tapPiece(+k))showPiece(+k)
+   break;
+ case 'hand':if(!inputs?.tapHand(+k))handDetail(+k);break;
+ case 'pay':if(!inputs?.tapStock(k))detail(arg);break;
  case 'pace':pace(k,view.serial);break;
  case 'examine':
    if(!paused)pace('pause',view.serial)

@@ -1,0 +1,69 @@
+/* The warm outline is the card in hand, mint marks where it can go. */
+.battle .can-drag{cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none}
+.battle .can-drag img{-webkit-user-drag:none}
+.battle :is(.origin,.reordering,.picked){outline:2px solid #efc576;outline-offset:3px;border-radius:5px;box-shadow:0 0 17px #d4993e55}
+.battle .picked.handcard{transform:translateY(-.66rem) rotate(0);z-index:2}
+.battle .origin::after,.battle .legal::after{
+ position:absolute;left:50%;transform:translateX(-50%);bottom:3%;width:max-content;max-width:max(100%,5.5rem);
+ display:block;line-height:1.2;border-radius:4px;padding:.32rem .58rem;font:600 .77rem Sans;
+ pointer-events:none;z-index:8;text-align:center;white-space:normal
+}
+.battle .origin::after{content:"Drag";border:1px solid #ddbd77;background:#342515;color:#ffe5a6;box-shadow:0 2px 8px #0009}
+.battle .piece.origin::after{bottom:88%;font-size:.68rem;padding:.2rem .33rem}
+.battle .queue,.battle .lane,.battle .hand,.battle .flagcount{position:relative}
+.battle .queue:is(.targetable,.legal),.battle .lane:is(.targetable,.legal){background:#1d554957}
+.battle .table .era.legal::after{bottom:auto;top:2.45rem}
+.battle .legal:is(.stock,.handcard)::after{display:none}
+.battle .legal.under::after{color:#172830;text-shadow:none}
+.holding .battle .piece:hover,.battle.holding .piece:hover,.battle.holding .queued:hover .face{transform:none}
+.battle.holding .table .targetable:not(.legal),.battle.holding .origin:not(.legal){outline:0;box-shadow:none;animation:none}
+.battle.holding .origin:not(.legal)::after{display:none}
+.battle.holding .legal{animation:none}
+.battle.holding .legal:not(.under){outline:2px solid #86f3e1}
+.battle.holding .legal.under{outline:3px solid #ffdd8d;outline-offset:0;box-shadow:0 0 23px #e8ad54b3,inset 0 0 25px #d399366e}
+.battle.holding .lifted{opacity:.27}
+.battle.holding .eventbar h3{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:60vw}
+.carried{height:auto;max-height:25svh;object-fit:contain;opacity:.91}
+.battle .eventbar:has(.picking,.targeting){grid-template-columns:minmax(2.4rem,1fr) minmax(0,4fr) minmax(2.4rem,1fr)}
+.battle .eventbar aside:is(.picking,.targeting){max-width:none;min-width:0;gap:.5rem}
+.battle .eventbar .targeting small{display:block;font-size:.82rem;color:#d2dedc}
+.battle .eventbar .targeting .confirm-board{font-weight:700;background:#ebcb89;color:#152026;border-radius:4px;min-height:2.4rem;padding:.4rem .85rem;text-shadow:none}
+.battle .eventbar .targeting .skip{color:var(--aqua);border-color:#75edd180}
+.battle .eventbar .targeting .reopen{font-size:.82rem}
+.board-actions{display:flex;align-items:center;justify-content:center;gap:.52rem;flex-wrap:wrap;width:100%;min-width:0}
+.pick-head,.action-strip{display:flex;align-items:center;justify-content:center;gap:.45rem;flex-wrap:wrap}
+.battle .eventbar .pick-head h3{font-size:1.23rem;line-height:1.12}
+.battle .eventbar .board-actions .bare{min-height:2.2rem;padding:.32rem .52rem;font-size:.82rem}
+.battle .eventbar .board-actions .bare[data-a=cancel-pick]{color:#cfdbda;border-color:#abc5bf50}
+.action-strip>span{color:#c8d4d1;font-size:.84rem}
+.action-strip button{font-size:.86rem;line-height:1.22;border-radius:4px;border:1px solid #e7c58561;color:#f7dbab;background:#221e1885;padding:.46rem .63rem;min-height:2.35rem}
+.action-strip button:hover,.pick-head .bare:hover{background:#e8c78124;border-color:var(--gold)}
+.action-strip .play-option{background:#123931;color:#cafff1;border-color:#80d8bd99}
+.action-strip .play-option:hover{background:#1e5045;border-color:var(--aqua)}
+.drag-rail{position:fixed;z-index:1195;top:max(.45rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:5px;filter:drop-shadow(0 4px 7px #0009);width:max-content;max-width:98vw;pointer-events:none}
+.drop-shortcut,.return-zone{display:grid;place-items:center;pointer-events:auto;border:1px solid #8ae6cf;border-radius:5px;background:#0a2e2e;color:#b3fff0;min-width:3.75rem;min-height:3.1rem;padding:.5rem .6rem;font-size:.9rem;text-align:center}
+.drop-shortcut{max-width:min(40vw,13rem);overflow-wrap:anywhere}
+.drop-shortcut.under{color:#141e22;background:#ffdda0;border-color:#ffedcb;text-shadow:none}
+.return-zone{border-style:dashed;min-height:2.75rem;position:relative;font-size:.83rem;color:#ebd7ae;border-color:#e3bc7ab5;background:#08171b}
+.table>.return-zone{display:none}
+.table>.return-zone.legal{display:grid;position:fixed;right:1rem;bottom:12svh;z-index:1195;background:#092925;color:#b3fff0}
+.table>.return-zone.legal::after{display:none}
+.pile-picks{display:flex;gap:.75rem;padding:.55rem;max-width:100%;overflow-x:auto}
+.pile-picks button{flex-direction:column;padding:.35rem;min-width:5rem;max-width:8rem;font-size:.8rem}
+.pile-picks img{max-width:4.4rem}
+@media(max-width:850px){
+ .battle .eventbar:has(.picking,.targeting){grid-template-columns:2.4rem minmax(0,1fr) 2.4rem;gap:.2rem}
+ .battle .eventbar:has(.picking,.targeting)>button span{display:none}
+ .battle .eventbar aside:is(.picking,.targeting){gap:.32rem;padding:.23rem 0}
+ .battle .eventbar .targeting .source{display:none}
+ .battle .eventbar .targeting small{font-size:.76rem;line-height:1.32}
+ .battle .eventbar .targeting h3{font-size:1.14rem}
+ .battle .eventbar .board-actions{gap:.35rem}
+ .board-actions .pick-head{width:100%;gap:.4rem}
+ .battle .eventbar .pick-head h3{font-size:1.13rem}
+ .action-strip{gap:.3rem}
+ .action-strip button{padding:.35rem .58rem;font-size:.81rem;min-height:2.33rem}
+ .action-strip.costs{width:100%;padding:.4rem 0 .2rem;border-top:1px solid var(--line)}
+ .action-strip>span{font-size:.78rem}
+ .drop-shortcut{min-width:3.2rem;font-size:.84rem}
+}

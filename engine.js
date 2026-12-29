@@ -181,7 +181,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(!x||(!force&&!okErase(x,i)))return false;
    let e=loc(x),orig=x;if(e<0)return false;
    if(unit(x)&&!force)for(let a of row(e).filter(a=>a!==x&&!muted(a)&&(a.k==='f3'||a.i===x.i&&(a.k==='r1'||a.k==='p5'&&fits(x,e-1))))){
-     if(yield* yes(a.i,'Protect '+name(x)+' with '+name(a)+'?',a.k==='p5'?'Move back':'Erase '+name(a),'Decline',a.k)){
+     if(yield* yes(a.i,'Protect '+name(x)+' with '+name(a)+'?',a.k==='p5'?'Move back':'Erase '+name(a),'Decline',a.k,2,a.k==='p5'?{id:x.id,e:e-1}:null)){
        if(recording)recording.protected=publicUnit(x);if(a.k==='p5'){move(x,e-1);return false}x=a;break
      }
    }
@@ -193,21 +193,57 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    return orig===x
  }
  const opt=(label,v,k,sub='',score=1)=>({label,v,k,sub,score});
+ const discardDrop=i=>({zone:'discard',i}),purgeDrop={zone:'purged'}
+ // A card's owner, not necessarily its current controller, receives its
+ // discard. Tokens and Commanders have their own return zones.
+ function removalDrop(x,drop){
+   if(cmd(x))return {zone:'commander',i:x.o}
+   if(token(x)&&loc(x)>=0)return {zone:'reserve',i:x.i}
+   if(drop.zone==='discard'&&x.o!=null&&x.o!==drop.i)return discardDrop(x.o)
+   return drop
+ }
+ function shownOption({v,...o},drop){
+   if(v?.id==null)return o
+   if(drop?.zone==='discard'||drop?.zone==='purged'){
+     const target=removalDrop(v,drop)
+     if(target!==drop)o.drop=target
+   }
+   return {...o,cardId:v.id,owner:v.o}
+ }
  function* ask(i,title,opts,source=null,context={}){
    if(!opts.length)return null;
-   let index=yield {i,title,source,kind:'choice',...context,opts:opts.map(({v,...o})=>v?.id!=null?{...o,cardId:v.id,owner:v.o}:o)};
+   const index=yield {i,title,source,kind:'choice',...context,opts:opts.map(o=>shownOption(o,context.drop))};
+   // A validated drag can supply both parts of a move in one step. Integer
+   // choices continue to ask for an Era, including in older clients and AI.
+   if(typeof index==='object')return {...opts[index.index].v,to:index.to,eraseId:index.eraseId}
    return opts[index].v
  }
- function* yes(i,title,y='Yes',n='Skip',k,score=2){return yield* ask(i,title,[opt(y,true,k,'',score),opt(n,false)],k)}
- function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3){
+ function* yes(i,title,y='Yes',n='Skip',k,score=2,move=null){
+   const accept=opt(y,true,k,'',score)
+   if(move)accept.e=move.e
+   return yield* ask(i,title,[accept,opt(n,false)],k,move?{movingId:move.id}:{})
+ }
+ function* pick(i,title,list,src,skip=false,score=x=>x.i===i?1:3,context={},targetsOf=null){
    if(!list.length)return null
    let opts=list.map(x=>({...opt(name(x),x,x.k,loc(x)<0?'':era(loc(x))+' · '+who(x.i)+(unit(x)?' · '+val(x)+' power':''),score(x)),owner:x.o,cardId:x.id}));
+   if(targetsOf)for(const o of opts){
+     o.destinations=targetsOf(o.v)
+     o.v={a:o.v}
+   }
    if(skip)opts.push(opt('Skip',null,null,'',1));if(opts.length===1&&src==='d16'){log(title+' · '+name(list[0]));return list[0]}
-   return yield* ask(i,title,opts,src)
+   return yield* ask(i,title,opts,src,context)
  }
- function* which(i,title,list,k,skip=false){
+ function* which(i,title,list,k,skip=false,context={}){
    if(!list.length)return null;if(list.length===1&&!skip)return list[0];
-   let opts=list.map(e=>({...opt(era(e),e,null,E[e].q[0]?name(E[e].q[0]):'Empty Queue',e===g.cur?3:2),e}));if(skip)opts.push(opt('Skip',null));return yield* ask(i,title,opts,k)
+   let opts=list.map(e=>({...opt(era(e),e,null,E[e].q[0]?name(E[e].q[0]):'Empty Queue',e===g.cur?3:2),e}));if(skip)opts.push(opt('Skip',null));return yield* ask(i,title,opts,k,context)
+ }
+ function* transfer(i,title,list,k,targetsOf,skip=false,score){
+   const choices=list.filter(x=>targetsOf(x).length)
+   const choice=yield* pick(i,title,choices,k,skip,score,{},targetsOf)
+   if(!choice)return {}
+   const {a}=choice
+   const to=choice.to??(yield* which(i,'Move '+name(a)+' to',targetsOf(a),k,false,{movingId:a.id}))
+   return {a,to}
  }
  // The two smaller machines have local accounts. Other costs explicitly
  // permit spending from across the timeline. Never spend another side's coins.
@@ -219,7 +255,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(low<cost&&(coins.length<cost||(yield* yes(i,'Use '+C.s1.n+'’s discount?','Pay '+low+' Funding','Pay '+cost+' Funding','s1',5))))cost=low
    for(let left=cost;left;left--){
      const positions=[...new Set(coins.map(loc))]
-     const e=left===coins.length?positions[0]:yield* which(i,'Spend Funding · '+left+' left to pay',positions,x.k)
+     const e=left===coins.length?positions[0]:yield* which(i,'Spend Funding · '+left+' left to pay',positions,x.k,false,{spending:true})
      const coin=coins.find(a=>loc(a)===e)
      rm(coins,coin);purge(coin)
    }
@@ -231,21 +267,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(canPay&&(!candidates.length||(yield* yes(i,'Unscheduled Combustion','Purge two Funding','Purge a Revisionist',x.k,7)))){
      yield* payFunding(x,i,2)
    }else if(candidates.length){
-     purge(yield* pick(i,'Purge a friendly Revisionist',candidates,x.k))
+     purge(yield* pick(i,'Purge a friendly Revisionist',candidates,x.k,false,undefined,{originId:x.id,drop:purgeDrop}))
    }else log(who(i)+' has neither two Funding nor an eligible Revisionist.')
    return canPay||candidates.length>0
  }
  const travelTo=(x,from,earlier=false)=>nums.filter(n=>(earlier?n<from:n!==from)&&fits(x,n))
  const eamesTargets=x=>us(loc(x),x.i).filter(y=>travelTo(y,loc(x),true).length)
  function* research(x,i){
-   const e=loc(x),a=yield* pick(i,'Move a friendly unit into a previous Era',eamesTargets(x),x.k)
-   const to=yield* which(i,'Move '+name(a)+' to',travelTo(a,e,true),x.k)
+   const e=loc(x),{a,to}=yield* transfer(i,'Move a friendly unit into a previous Era',eamesTargets(x),x.k,y=>travelTo(y,e,true))
    purge(funding(i,e)[0])
    move(a,to,x.k)
  }
  function* shift(i,k,list,targets,skip=false){
-   let targetsOf=x=>targets.filter(e=>e!==loc(x)&&fits(x,e)),x=yield* pick(i,'Move a unit',list.filter(x=>targetsOf(x).length),k,skip);
-   if(x){let to=yield* which(i,'Move '+name(x)+' to',targetsOf(x),k);move(x,to,k)}
+   const {a,to}=yield* transfer(i,'Move a unit',list,k,x=>targets.filter(e=>e!==loc(x)&&fits(x,e)),skip)
+   if(a)move(a,to,k)
  }
  function* spawn(k,e,i){if(!E[e]||!g.reserve[k])return;g.reserve[k]--;const x=make(k);yield* play(x,e,i);recording?.arrivals.push({...publicUnit(x),e})}
  // Use the same legal targets for the hand preview and the actual ON PLAY
@@ -319,7 +354,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function* fracture(i,e,k){
    const es=[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])&&canQueue(E[a].q[0]))
    const list=es.map(a=>E[a].q[0]),ordered=[]
-   while(list.length){let x=yield* pick(i,'Choose the top card for '+era(es[ordered.length]),list,k);rm(list,x);ordered.push(x)}
+   while(list.length){
+     const to=es[ordered.length]
+     const x=yield* pick(i,'Choose the top card for '+era(to),list,k,false,undefined,{drop:{zone:'queue',e:to}})
+     rm(list,x);ordered.push(x)
+   }
    const changed=ordered.some((x,j)=>x!==E[es[j]].q[0])
    es.forEach((a,j)=>E[a].q[0]=ordered[j])
    return changed
@@ -357,12 +396,14 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        fromRight=!fromRight
      }
    }
-   const own=us(e,i),foe=us(e,j),units=row(e).filter(unit),targets=foe.filter(y=>okErase(y,i)),take=(s,l,skip=false)=>pick(i,s,l,k,skip),eraseOne=function*(list,skip=false){return yield* erase(yield* take('Choose a unit to erase',list,skip),i)},lose=()=>dest(x,i),army=l=>l.filter(token);
+   const own=us(e,i),foe=us(e,j),units=row(e).filter(unit),targets=foe.filter(y=>okErase(y,i))
+   const take=(s,l,skip=false,drop)=>pick(i,s,l,k,skip,undefined,{originId:x.id,...drop&&{drop}})
+   const eraseOne=function*(list,skip=false){return yield* erase(yield* take('Choose a unit to erase',list,skip,discardDrop(i)),i)},lose=()=>dest(x,i),army=l=>l.filter(token);
    switch(k){
-    case 'd1':yield* erase(yield* take('Erase an Event in '+era(e),row(e).filter(z=>C[z.k].t==='Event')),i);break;
+    case 'd1':yield* erase(yield* take('Erase an Event in '+era(e),row(e).filter(z=>C[z.k].t==='Event'),false,discardDrop(i)),i);break;
     case 'd3':case 'f6':{
       const drew=draw(i,2)
-      a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'))
+      a=yield* take(k==='d3'?'Return a card to the top of your deck':'Discard one card',P[i].hand.filter(z=>k==='d3'||z.k!=='f7'),false,k==='d3'?{zone:'deck',i}:discardDrop(i))
       if(a)yield* dest(a,i,k==='d3'?'deck':'discard')
       if(k==='d3')yield* lose()
       return drew||!!a
@@ -370,7 +411,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'd4':a=yield* take('Set opposing Power to zero',foe);if(a){a.zero=g.round;if(recording)recording.mark=publicUnit(a)};yield* lose();break;
     case 'd5':case 'd6':return yield* changeQueue(k,e,i)
     case 'd7':
-      yield* erase(yield* take('Choose a unit to erase',targets),i,false,cast)
+      yield* erase(yield* take('Choose a unit to erase',targets,false,discardDrop(i)),i,false,cast)
       scene('assassin');break;
     case 'd8':yield* shift(i,k,units,nums);yield* lose();break;
     case 'd10':
@@ -378,7 +419,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       scene('bomb');yield* lose();break;
     case 'd13':yield* shift(i,k,units,adj(e));break;
     case 'd14':
-      a=yield* take('Send to the bottom of this Queue',foe)
+      a=yield* take('Send to the bottom of this Queue',foe,false,{zone:'queue',e})
       if(a)yield* dest(a,j,'Queue',e)
       if(a&&q.includes(a)){put(a,e);cast.push(publicUnit(a));scene('lance')}
       return !!a
@@ -399,9 +440,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       if(k==='r3')options.push(opt('+2 Power through next round','bonus',k,'',3))
       else for(const seat of sides)if(b.flags[seat]){
         const key=seat===side?'pam':'bull'
-        options.push({...opt('Erase '+C[key].n,seat,key,who(seat),seat===i?0:2),flag:e+'-'+seat})
+        options.push({...opt('Erase '+C[key].n,seat,key,who(seat),seat===i?0:2),flag:e+'-'+seat,drop:{zone:'reserve',i:seat}})
       }
-      a=yield* ask(i,k==='d20'?'Erase a Legacy in '+era(e):'Choose a Legacy or effect',options,k)
+      a=yield* ask(i,k==='d20'?'Erase a Legacy in '+era(e):'Choose a Legacy or effect',options,k,{originId:x.id,drop:discardDrop(i)})
       // Flags are counts, not cards. The chosen seat (including zero) identifies the token.
       if(k==='d20'&&recording&&a!=null)recording.mark=typeof a==='number'?{k:a===side?'pam':'bull',i:a}:publicUnit(a)
       if(a==='bonus'){x.bonus=g.round+1;return true}
@@ -412,7 +453,10 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       break
     }
     case 'f2':yield* spawn('revolutionary',e,i);yield* spawn('revolutionary',e,i);yield* dest(x,j);break;
-    case 'revolutionary':if(q.length>1&&!fixed(q[0])&&(yield* yes(i,'Move '+name(q[0])+' to the bottom?','Move card','Keep on top',k)))put(q[0],e);break;
+    case 'revolutionary':if(q.length>1&&!fixed(q[0])){
+      const send={...opt('Move card',true,k,'',2),drop:{zone:'queue',e}}
+      if(yield* ask(i,'Move '+name(q[0])+' to the bottom?',[send,opt('Keep on top',false)],k,{movingId:q[0].id}))put(q[0],e)
+    }break;
     case 'f4':yield* eraseOne(targets);if(e===4)purge(x);else put(x,e+1,true);break;
     case 'r9':case 'f5':if(e>0)yield* shift(i,k,foe,[e-1]);break;
     case 'f7':if(yield* eraseOne(own.filter(y=>y!==x),true))yield* eraseOne(targets);break;
@@ -421,28 +465,28 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       if(tie){
         for(let z of units)if(loc(z)===e)yield* erase(z,i,false,cast)
       }else{
-        a=yield* take('Purge an opposing unit',foe.filter(y=>!cmd(y)&&y.k!=='f7'))
+        a=yield* take('Purge an opposing unit',foe.filter(y=>!cmd(y)&&y.k!=='f7'),false,purgeDrop)
         if(a){cast.push(publicUnit(a));purge(a)}
       }
       scene('terror',tie)
       purge(x);break;
     case 'f9':yield* shift(i,k,us(e-1,i),[e],true);break;
     case 'f10':a=own.find(y=>y.k==='f7');if(a&&(yield* erase(a,i)))win(i,'Robespierre fell under your control.');put(x,4);break;
-    case 'r4':a=yield* take('Recruit a Historical unit',P[i].discard.filter(y=>historic(y)&&unit(y)),true);if(a){yield* play(a,e,i);recording?.arrivals.push({...publicUnit(a),e})}break;
+    case 'r4':a=yield* take('Recruit a Historical unit',P[i].discard.filter(y=>historic(y)&&unit(y)),true,{zone:'lane',e,i});if(a){yield* play(a,e,i);recording?.arrivals.push({...publicUnit(a),e})}break;
     case 'r6':yield* shift(i,k,units,nums.slice(0,e),true);break;
     case 'r7':yield* shift(i,k,all().filter(unit),[e]);break;
     case 'r8':a=yield* take('Silence a Historical Assassin',all().filter(assassin));if(a){a.silence=g.round+1;if(recording)recording.mark=publicUnit(a)};break;
-    case 'w1':yield* spawn('infantry',e,i);a=yield* take('Return a token to hand',army(us(e,i)),true);if(a){if(recording)recording.mark=publicUnit(a);yield* dest(a,i,'hand')}break;
+    case 'w1':yield* spawn('infantry',e,i);a=yield* take('Return a token to hand',army(us(e,i)),true,{zone:'hand',i});if(a){if(recording)recording.mark=publicUnit(a);yield* dest(a,i,'hand')}break;
     case 'w3':yield* spawn('armor',e,i);yield* shift(i,k,army(us(e-1,i)),[e],true);break;
     case 'w5':yield* spawn('fighter',e,i);if(e>0)yield* shift(i,k,army(foe),[e-1],true);break;
     case 'w7':yield* spawn('paratrooper',e,i);yield* spawn('engineer',e+1,i);break;
     case 'w9':yield* spawn('infantry',e,i);yield* spawn('artillery',e,i);yield* shift(i,k,army(all().filter(y=>y.i===i&&loc(y)<e)),[e],true);break;
     case 'engineer':yield* shift(i,k,army(adj(e).flatMap(n=>us(n,i))),[e],true);break;
     case 'p3':
-      a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>({...opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'),flag:n+'-'+v}))).concat(opt('Skip',null)),k)
+      a=yield* ask(i,'Move a token into '+era(e),adj(e).flatMap(n=>sides.filter(v=>E[n].flags[v]).map(v=>({...opt(era(n)+' · '+who(v),[n,v],v===side?'pam':'bull'),flag:n+'-'+v}))).concat(opt('Skip',null)),k,{drop:{zone:'era',e}})
       if(a){E[a[0]].flags[a[1]]--;b.flags[a[1]]++}
       return !!a
-    case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets);if(a){if(recording)recording.mark=publicUnit(a);t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
+    case 'p4':a=yield* take('Choose a unit for the Diet of Worms',targets,false,discardDrop(i));if(a){if(recording)recording.mark=publicUnit(a);t=yield* which(j,'Flip a token to save '+name(a)+'?',adj(e).filter(n=>E[n].flags[j]),k,true);if(t!=null)flip(t,j);else yield* erase(a,i)}break;
     case 'p7':{
       let count=v=>here(e,v).filter(y=>C[y.k].t==='Legacy').length+b.flags[v]
       if(count(i)>count(j))return yield* spread(i,nums,k)
@@ -460,7 +504,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       break
     }
     case 's8':
-      a=yield* take('Recover a purged Revisionist',purgedBy(i))
+      a=yield* take('Recover a purged Revisionist',purgedBy(i),false,discardDrop(i))
       if(a){
         if(recording)recording.restored=publicUnit(a)
         rm(g.ban,a);yield* dest(a,i)
@@ -501,7 +545,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function* action(x,i){
    let e=loc(x),k=x.k,a,t,j=1-i;
-   const own=us(e,i),foe=us(e,j).filter(y=>okErase(y,i)),select=(s,l,skip=false)=>pick(i,s,l,k,skip);
+   const own=us(e,i),foe=us(e,j).filter(y=>okErase(y,i))
+   const select=(s,l,skip=false,drop=discardDrop(i))=>pick(i,s,l,k,skip,undefined,{originId:x.id,drop})
    if(!repeatable(x))x.acted=g.round
    log(who(i)+' activates '+name(x)+'.')
    const commanded=target=>commandErase(target,i,k)
@@ -512,7 +557,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       a=yield* select(name(x)+' · Erase a friendly or opposing unit',passageTargets(x,i))
       if(a){
         t=loc(a);yield* commanded(a)
-        if(loc(x)>=0&&fits(x,t)&&(yield* yes(i,'Move '+name(x)+' to '+era(t)+'?','Move','Stay',k)))move(x,t)
+        if(loc(x)>=0&&fits(x,t)&&(yield* yes(i,'Move '+name(x)+' to '+era(t)+'?','Move','Stay',k,2,{id:x.id,e:t})))move(x,t)
       }
       break;
     case 'c3':yield* commanded(yield* select('Erase in the Current Era',row(g.cur).filter(y=>unit(y)&&okErase(y,i))));break;
@@ -523,12 +568,12 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        yield* dest(a,i)
      }break;
     case 'd15':
-      a=yield* select('Transfer a friendly Historical unit',actionTargets(x,i))
+      a=yield* select('Transfer a friendly Historical unit',actionTargets(x,i),false,{zone:'lane',e,i:j})
       if(a){
         place(a,e,j)
         if(recording)recording.mark=publicUnit(a)
         log(who(j)+' gains control of '+name(a)+'.')
-        const discard=yield* pick(j,'Discard one card',P[j].hand.filter(discardable),k)
+        const discard=yield* pick(j,'Discard one card',P[j].hand.filter(discardable),k,false,undefined,{drop:discardDrop(j)})
         if(discard){
           yield* dest(discard,j)
           show('discard',discard,j,e)
@@ -540,20 +585,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 's3':
       if(yield* payFunding(x,i,2)){
         // Funding is the cost. Resolve each purge independently in card order.
-        if(foe.length)purge(yield* pick(i,'Purge one opposing unit',foe,k,false,y=>rev(y)&&!cmd(y)?6:1))
-        if(own.length)purge(yield* pick(i,'Purge one friendly unit',own,k,false,y=>rev(y)&&!cmd(y)?1:6))
+        if(foe.length)purge(yield* pick(i,'Purge one opposing unit',foe,k,false,y=>rev(y)&&!cmd(y)?6:1,{originId:x.id,drop:purgeDrop}))
+        if(own.length)purge(yield* pick(i,'Purge one friendly unit',own,k,false,y=>rev(y)&&!cmd(y)?1:6,{originId:x.id,drop:purgeDrop}))
       }
       break
     case 's5':funding(j,e).forEach(purge);break
-    case 's6':
-      a=yield* pick(i,'Move a unit or Kairos 2.0',[...row(e).filter(y=>unit(y)&&travelTo(y,e).length),x],k,false,
+    case 's6':{
+      const {a,to}=yield* transfer(i,'Move a unit or Kairos 2.0',[...row(e).filter(unit),x],k,y=>travelTo(y,e),false,
         y=>y===x?3:y.i===i?0:rev(y)&&!cmd(y)?9:6)
-      t=yield* which(i,'Move '+name(a)+' to',travelTo(a,e),k)
-      if((yield* payFunding(x,i,1))&&move(a,t,k)&&unit(a)){
+      if((yield* payFunding(x,i,1))&&move(a,to,k)&&unit(a)){
         delayed.add(a)
         log(name(a)+' will be purged at round end if still in play.')
       }
       break
+    }
     case 's9':
       if(yield* payFunding(x,i,3)){
         g.stats[i].rewind++
@@ -563,8 +608,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
     case 'p6':return E[e].flags[i]>0&&(yield* spread(i,adj(e),k));
     case 'p2':case 'pope':{
      let opts=sides.filter(v=>E[e].flags[v]).map(v=>({...opt('Flip '+(v===side?'Pamphlet':'Bull'),v,v===side?'pam':'bull','',v===i?0:2),flag:e+'-'+v}));
-     if(k==='pope')for(let y of foe)opts.push(opt('Erase '+name(y),y,y.k));
-     a=yield* ask(i,'Choose a target',opts,k)
+     if(k==='pope')for(let y of foe)opts.push({...opt('Erase '+name(y),y,y.k),drop:removalDrop(y,discardDrop(i))})
+     a=yield* ask(i,'Choose a target',opts,k,{originId:x.id})
      if(typeof a==='number'){
        flip(e,a)
        if(k==='p2'){
@@ -597,6 +642,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      x.k==='fighter'&&!spent&&x.flew!==g.round))
    while(!spent||free().length){
      let options=[],ce=loc(cc)
+     const eraseIds=us(cur,i).map(x=>x.id)
      // A late Queue swap can move Going Public out of the current Era.
      // Give the practice opponent a reason to contest that Queue remotely.
      const goal=mode==='s'&&cur===4?E.findIndex(b=>b.q.some(x=>x.k==='s10')):-1
@@ -604,7 +650,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      for(const a of free()){
        const label=a.k==='fighter'?'Air support':a.k==='r2'?'Erase '+name(a):a.k==='s7'?'Spend 1 Funding to move a unit back':'Move Commander to '+era(loc(a))
        const value=diverted&&a.k==='d6'&&loc(a)===goal?12:0.3
-       options.push({...opt(label,{a,op:'free'},a.k,'Free · '+name(a),value),op:'free',free:true,actionId:a.id})
+       const move=a.k==='d6'?{movingId:cc.id,e:loc(a)}:a.k==='fighter'?{movingId:a.id,destinations:adj(loc(a)).filter(n=>fits(a,n))}:{}
+       options.push({...opt(label,{a,op:'free'},a.k,'Free · '+name(a),value),op:'free',free:true,actionId:a.id,...move})
      }
      if(spent)options.push({...opt('End turn',{op:'end'},null,'',3),op:'end'});
      else for(let h of p.hand){
@@ -635,16 +682,23 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          const score=a.k==='s5'||a.k==='s6'?7:a.k==='s3'?5:a.k==='s9'&&purgedBy(i).length>purgedBy(1-i).length?8:1
          push('Use '+name(a),'action',score,loc(a),a,passage?'Erase a friendly or opposing unit '+(a.k==='c2'?'after '+era(g.cur):'before '+era(loc(a))):ability)
        }
-       if(us(cur,i).length)push('Erase a friendly unit','erase',0,cur);
+       if(eraseIds.length){
+         push('Erase a friendly unit','erase',0,cur)
+         options.at(-1).eraseIds=eraseIds
+       }
        if(p.rew.includes(cur))push('Rewind to '+era(cur-1),'rewind',0.3,cur-1,{k:'x'+cur},'One use · rebuild later Queues');
        push('Discard only','discard',0)
      }
      if(!options.some(o=>o.hand)&&!spent)options.push(opt('Pass · no legal play',{op:'end'}));
-     let {h,op,e,a}=yield* ask(i,spent?'Free abilities':'Choose a card to play or discard',options,null,{kind:'turn'});
+     let {h,op,e,a,to,eraseId}=yield* ask(i,spent?'Free abilities':'Choose a card to play or discard',options,null,{kind:'turn'});
      if(op==='end')break;
      if(op==='free'){
        used.add(a)
-       if(a.k==='fighter'){a.flew=g.round;yield* shift(i,a.k,[a],adj(loc(a)))}
+       if(a.k==='fighter'){
+         a.flew=g.round
+         if(to==null)yield* shift(i,a.k,[a],adj(loc(a)))
+         else move(a,to,a.k)
+       }
        else if(a.k==='r2')yield* erase(a,i)
        else if(a.k==='s7')yield* record(a,loc(a),i,research(a,i))
        else{log(who(i)+' uses Keeping Watch.');move(cc,loc(a))}
@@ -670,7 +724,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        if(op==='action'){show('action',a,i,loc(a));yield* record(a,loc(a),i,action(a,i))}
        if(op==='erase'){
          const cast=[]
-         yield* erase(yield* pick(i,'Erase a friendly unit',us(cur,i),null),i,false,cast)
+         const friends=us(cur,i)
+         const victim=eraseId==null?yield* pick(i,'Erase a friendly unit',friends,null,false,undefined,{drop:discardDrop(i)}):friends.find(x=>x.id===eraseId)
+         yield* erase(victim,i,false,cast)
          if(paced&&cast.length)g.scene={kind:'release',cast,i,e:cur}
        }
        if(op==='rewind'){
@@ -700,7 +756,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    // Reinforcements have arrived. Snapshot both sides before the first loss.
    if(recording)recording.cast=deployed()
    for(let a of us(e,i).filter(token)){
-     let y=yield* pick(i,name(a)+' · '+(a.k==='artillery'?'Barrage':'Attrition · both tokens leave'),us(e,j).filter(z=>token(z)&&val(z)<=val(a)),a.k,true);
+     let y=yield* pick(i,name(a)+' · '+(a.k==='artillery'?'Barrage':'Attrition · both tokens leave'),us(e,j).filter(z=>token(z)&&val(z)<=val(a)),a.k,true,undefined,{originId:a.id,drop:purgeDrop});
      if(y){
        const mutual=a.k!=='artillery'
        recording?.exchanges.push({attacker:a.id,defender:y.id,mutual})
@@ -808,8 +864,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }else{
      let to=e;
      if(assassin(x)){
-       if(i===side&&(yield* yes(i,'Purge '+name(x)+' for Hail Caesar?','Purge','Play unit','rA',9))){if(recording)recording.condemned=true;purge(x);return}
-       let ce=loc(P[i].chief);if(i!==side&&ce>=0&&ce!==e&&(yield* yes(i,'Secret Meetings','Play in '+era(ce),'Play in '+era(e),'rB')))to=ce
+       if(i===side){
+         const condemn={...opt('Purge',true,'rA','',9),drop:purgeDrop}
+         if(yield* ask(i,'Purge '+name(x)+' for Hail Caesar?',[condemn,opt('Play unit',false)],'rA',{movingId:x.id})){
+           if(recording)recording.condemned=true
+           purge(x)
+           return
+         }
+       }else{
+         const ce=loc(P[i].chief)
+         if(ce>=0&&ce!==e)to=yield* ask(i,'Secret Meetings',[
+           {...opt('Play in '+era(ce),ce,'rB','',2),e:ce},
+           {...opt('Play in '+era(e),e),e}
+         ],'rB',{movingId:x.id})
+       }
      }
      resolved=yield* play(x,to,i,tie)
    }
@@ -874,7 +942,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      let ce=loc(P[i].chief);
      if(ce<0)continue;
      while(us(ce,i).length){
-       let x=yield* ask(i,'Cleanup · erase friendly units in '+era(ce)+'?', [opt('Finish cleanup',null,null,'Keep remaining units',10),...us(ce,i).map(x=>opt('Erase '+name(x),x,x.k))]);
+       let x=yield* ask(i,'Cleanup · erase friendly units in '+era(ce)+'?', [opt('Finish cleanup',null,null,'Keep remaining units',10),...us(ce,i).map(x=>opt('Erase '+name(x),x,x.k))],null,{drop:discardDrop(i)});
        if(!x)break;yield* commandErase(x,i,P[i].chief.k)
      }
    }
@@ -931,6 +999,13 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        if(prompt.orderEra==null||index.length!==prompt.opts.length)return false
        const ids=new Set(prompt.opts.map(o=>o.cardId))
        for(const id of index)if(!ids.delete(id))return false
+     }else if(index&&typeof index==='object'){
+       const {index:n,to,eraseId}=index
+       if(!Number.isInteger(n))return false
+       const option=prompt.opts[n]
+       if(eraseId!==undefined){
+         if(to!==undefined||!Number.isInteger(eraseId)||!option?.eraseIds?.includes(eraseId))return false
+       }else if(!Number.isInteger(to)||!option?.destinations?.includes(to))return false
      }else if(!Number.isInteger(index)||!prompt.opts[index])return false
      return step(index)
    },

@@ -1,0 +1,45 @@
+/* Manual choices keep the same button order as the live board. */
+dialog.decision-sheet{width:31rem;padding:clamp(1.25rem,3vw,1.9rem)}
+dialog.decision-sheet.roomy{width:46rem}
+.decision-sheet>.tag{display:block;padding-right:2.5rem;line-height:1.55;overflow-wrap:anywhere}
+.decision-sheet h2{font-size:clamp(1.65rem,3vw,2.1rem);line-height:1.12;margin:.28em 0 .55em;padding-right:.5em}
+.decision-sheet>.bare{display:flex;margin:.85rem auto 0;min-height:2.85rem}
+.choice-note{margin:-.2rem 0 .85rem;color:var(--muted);font-size:.95rem}
+.decision-list{display:grid;gap:.5rem;padding-top:1rem;border-top:1px solid var(--line)}
+.decision-list.several{grid-template-columns:repeat(2,minmax(0,1fr))}
+.decision-list.amounts{grid-template-columns:repeat(auto-fit,minmax(min(10rem,46%),1fr))}
+.decision-list.amounts .choice{justify-content:center;text-align:center;padding-inline:.35rem}
+.decision-list.amounts svg{display:none}
+
+.decision-list .choice,.move-picker .choice,.action-drop .choice{
+ width:100%;min-width:0;min-height:3.2rem;padding:.62rem .9rem;
+ border:1px solid #d6b77457;border-radius:5px;background:#04141a91;
+ color:#f7f3e7;font-size:1rem;line-height:1.38;gap:.8rem
+}
+.decision-list .choice{margin:0}
+.decision-list .choice.pickcard{
+ flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;
+ padding:.43rem .75rem;transform:none
+}
+.decision-list .choice small,.move-picker .choice small,.action-drop .choice small{
+ color:#bcd0cf;font-size:.86rem;font-weight:400;margin-top:.12rem
+}
+.decision-list .choice svg,.move-picker .choice svg{flex:none;width:1rem;height:1rem}
+.move-picker .choice.positive,.action-drop .choice.positive{background:#113633ad;border-color:#6acbb9a3;color:#adf6df}
+.move-picker .choice.positive svg,.action-drop .choice.positive svg{color:inherit}
+.decision-list .choice:is(:hover,:focus-visible),.move-picker .choice:is(:hover,:focus-visible),
+.action-drop .choice:is(:hover,:focus-visible){background:#58432a73;border-color:var(--gold)}
+.move-picker .handfocus h4{display:flex;align-items:center;gap:.9rem;margin:1.25rem 0 .6rem}
+.move-picker .handfocus h4::after{content:"";flex:1;height:1px;background:var(--line)}
+.move-picker .handfocus h4:first-of-type{margin-top:.65rem}
+.move-picker .handfocus{align-items:start;gap:clamp(1.2rem,3vw,2.2rem)}
+@media(min-width:751px){
+ .move-picker .handfocus>.face{position:sticky;top:0}
+}
+@media(max-width:750px){
+ .move-picker .handfocus{gap:.42rem}
+ .move-picker .handfocus h4{margin-top:1rem}
+ .decision-list.several{grid-template-columns:minmax(0,1fr)}
+ .decision-list .choice.pickcard{padding:.4rem .65rem}
+ .decision-list .choice img.face{height:3.15rem;width:2.25rem}
+}

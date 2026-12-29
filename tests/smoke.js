@@ -14,7 +14,7 @@ async function tab(width,height){
  return p
 }
 const state=p=>p.evaluate(()=>JSON.parse(window.render_game_to_text()))
-const click=(p,key)=>p.locator('[data-a="'+key+'"]').first().click({timeout:5000})
+const click=(p,key)=>p.locator('[data-a="'+key+'"]:visible').first().click({timeout:5000})
 const shot=(p,key)=>p.screenshot({path:'shots/'+key+'.jpg',quality:84})
 async function prepare(p,n,preview){
  await click(p,'ready')
@@ -105,13 +105,15 @@ try{
  assert.equal(await solo.locator('[data-a="films:off"]').getAttribute('aria-pressed'),'true')
  await click(solo,'speed:fast')
  await click(solo,'close')
- await solo.locator('[data-special="deploy"]').click()
- assert.equal(await solo.locator('.payment .pickcard').count(),5)
- await click(solo,'close')
- await drag(solo,'[data-special="deploy"]',0)
- await solo.waitForSelector('dialog.payment[open]')
- assert.equal(await solo.locator('.payment .pickcard').count(),5)
- await click(solo,'close')
+ for(const tap of [true,false]){
+   if(tap)await solo.locator('[data-special="deploy"]').click()
+   else await drag(solo,'[data-special="deploy"]',0)
+   await solo.waitForSelector('.hand .targetable[data-pick]')
+   assert.equal(await solo.locator('.hand .targetable[data-pick]').count(),5)
+   assert.equal(await solo.locator('dialog[open]').count(),0)
+   await click(solo,'cancel-pick')
+   assert.equal(await solo.locator('.hand .targetable').count(),0)
+ }
  await drag(solo,opts[idx].hand,0,'mobile-drag')
  await solo.waitForSelector('.flight',{state:'attached'})
  await solo.waitForTimeout(115);await shot(solo,'animation')
@@ -119,7 +121,7 @@ try{
  await solo.waitForTimeout(400);await shot(solo,'direct')
  await click(solo,'options')
  await solo.waitForTimeout(300);await shot(solo,'cards')
- assert.equal(await solo.locator('.pickcard img.face').count(),6)
+ assert.equal(await solo.locator('dialog[open] .pickcard img.face').count(),6)
  await click(solo,'close')
  await solo.locator('.hand .targetable').first().click()
  assert.equal((await state(solo)).view.P[0].hand.length,5)
@@ -140,12 +142,19 @@ try{
  await checkReadingSize(host,'.queued','hover-queue')
  for(const p of [host,guest]){
    const mobile=p===guest
-   await p.locator('.handcard').first().click()
+   const {me,view}=await state(p)
+   const hand=view.P[me].hand[0]
+   await click(p,'hand:'+hand.id)
+   if(view.prompt.i===me){
+     assert.equal(await p.locator('dialog[open]').count(),0)
+     await click(p,'inspect-hand:'+hand.id)
+   }
    await p.waitForTimeout(260)
    const w=(await p.locator('.handfocus>.face').boundingBox()).width
    assert.ok(w>=(mobile?285:460),'Hand inspection width '+w)
    await shot(p,mobile?'mobile-read':'read')
    await click(p,'close')
+   if(await p.locator('[data-a="cancel-pick"]:visible').count())await click(p,'cancel-pick')
  }
  await click(host,'era:0');await host.waitForTimeout(280);await shot(host,'queue');await click(host,'zoom:0:0')
  await host.waitForTimeout(250)
@@ -208,12 +217,12 @@ try{
     await p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial)
     const {scene,prompt:next}= (await state(p)).view
     if(unit(opt)||!scene&&next?.source!==opt.k)assert.equal(await p.locator('.flight.play').count(),0)
-  }else if(prompt.kind!=='turn'&&await p.locator('[data-pick="'+index+'"]').count()){
+  }else if(prompt.kind!=='turn'&&!await p.locator('dialog[open]').count()&&await p.locator('[data-pick="'+index+'"]').count()){
     await p.locator('[data-pick="'+index+'"]').first().click()
   }else{
     if(opt.hand)await click(p,'hand:'+opt.hand)
     if(prompt.kind!=='turn'){
-      if(await p.locator('.targetable').count())await click(p,'options')
+      if(!await p.locator('dialog[open]').count())await click(p,'options')
       await p.waitForSelector('dialog.decision[open]')
       if(!sawMenu){
         await p.waitForTimeout(230);await shot(p,'choice')
@@ -221,7 +230,8 @@ try{
         sawMenu=true
       }
     }
-    await p.locator((opt.hand||prompt.kind!=='turn'?'dialog ':'aside ')+'[data-a="choose:'+index+'"]').click({timeout:6000})
+    const where=prompt.kind!=='turn'?'dialog[open] ':opt.hand?'.board-actions ':'aside '
+    await p.locator(where+'[data-a="choose:'+index+'"]').click({timeout:6000})
   }
   await Promise.all([host,guest].map(p=>p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:6500})))
  }
@@ -264,34 +274,40 @@ try{
  const before=(await state(guest)).view
  assert.equal(before.prompt.i,1)
  await click(guest,'piece:'+idris)
- assert.match(await guest.locator('#dialog[open]').innerText(),/opposing unit after Era I/)
- await guest.locator('dialog .pickcard').first().click()
+ const costs=guest.locator('.hand .targetable[data-pick]')
+ await costs.first().waitFor()
+ assert.equal(await guest.locator('dialog[open]').count(),0)
+ const paidId=Number(await costs.first().getAttribute('data-hand'))
+ assert.ok(before.prompt.opts.some(o=>o.op==='action'&&o.actionId===idris&&o.hand===paidId))
+ await costs.first().click()
  await advanceBoth(before.serial)
- await guest.waitForSelector('dialog.decision[open] .pickcard',{timeout:3500})
- assert.equal(await guest.locator('dialog .pickcard').count(),1)
+ const victim=guest.locator('.targetable[data-piece="'+enemy+'"]')
+ await victim.waitFor()
+ assert.equal(await guest.locator('dialog[open]').count(),0)
  assert.deepEqual((await state(guest)).view.prompt.opts.map(o=>o.cardId),[enemy])
  await guest.waitForTimeout(350);await shot(guest,'idris-target')
- await click(guest,'close')
- assert.equal(await guest.locator('.targetable[data-piece="'+enemy+'"]').count(),1)
  await click(guest,'options')
- await guest.locator('dialog .pickcard').click()
+ assert.equal(await guest.locator('dialog.decision[open] [data-a^="choose:"]').count(),1)
+ await click(guest,'close')
+ await victim.click()
  await advanceBoth(before.serial+1)
  for(const page of peers){
    assert.equal((await state(page)).view.scene.source,'c2')
    await page.waitForSelector('.era[data-era="1"] .queue-film canvas',{timeout:2400})
  }
- await guest.waitForSelector('dialog.decision[open] .choice',{timeout:7000})
+ await guest.waitForSelector('.queue-film',{state:'detached',timeout:8000})
  await guest.waitForTimeout(350);await shot(guest,'idris-move')
- assert.equal(await guest.locator('dialog .choice').count(),2)
- assert.equal(await guest.locator('dialog .pickcard,dialog .face,.reading-card').count(),0)
+ assert.equal(await guest.locator('dialog[open]').count(),0)
  assert.deepEqual((await state(guest)).view.prompt.opts.map(o=>o.label),['Move','Stay'])
- await click(guest,'choose:0')
+ assert.match(await guest.locator('[data-a="choose:1"]:visible').first().textContent(),/Stay/)
+ await guest.locator('.targetable[data-pick="0"]').first().click()
  await advanceBoth(before.serial+2)
  for(const page of peers){
    const {view}=await state(page)
    assert.ok(view.P[0].zone)
    assert.equal(view.P[1].deployed,1)
    assert.equal(view.P[1].discard.length,before.P[1].discard.length+1)
+   assert.equal(view.P[1].discard.at(-1).id,paidId)
    assert.deepEqual(view.E[1].rows.map(x=>x.id),[idris])
  }
  await guest.waitForTimeout(650);await shot(guest,'idris-result')

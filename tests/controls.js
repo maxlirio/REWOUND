@@ -40,7 +40,7 @@ try{
    else if(key==='begin')await p.waitForSelector('.chiefs')
    else if(key==='ready')await p.waitForSelector('dialog.rewind-picker[open]')
    else if(key==='lockrewind')await p.waitForSelector('.handcard')
-   else await p.waitForSelector('dialog.move-picker[open]')
+   else await p.waitForSelector('.board-actions [data-a="cancel-pick"]')
    console.log('Dropped tap recovered',key,Date.now()-started,'ms')
  }
  await drop('sound')
@@ -98,8 +98,8 @@ try{
  assert.equal(await p.locator('.holding, .lifted, .legal, dialog[open]').count(),0)
  assert.equal((await state()).view.serial,serial)
  await drop(await card.getAttribute('data-a'))
- await p.waitForSelector('dialog.move-picker[open]')
- await tap('close')
+ assert.equal(await p.locator('dialog[open]').count(),0)
+ await tap('cancel-pick')
  // Activate the actual Informant in a seeded practice duel on a touch screen.
  const turn=()=>p.waitForFunction(()=>{
    const q=JSON.parse(window.render_game_to_text()).view.prompt
@@ -111,7 +111,7 @@ try{
    const n=view.prompt.opts.findIndex(o=>o.op===op&&(!k||o.k===k)&&(e==null||o.e===e))
    assert.ok(n>=0,op)
    await tap('hand:'+view.prompt.opts[n].hand)
-   await tap('choose:'+n)
+   await p.locator('.board-actions [data-a="choose:'+n+'"]').tap()
    await p.waitForFunction(v=>JSON.parse(window.render_game_to_text()).view.serial>v,view.serial)
  }
  await spend('deploy')
@@ -209,8 +209,17 @@ try{
  assert.ok(!remote.prompt.opts.some(o=>o.op==='play'&&o.e===0))
  const pick='[data-a="choose:'+action+'"]'
  await tap('hand:'+hand)
- assert.match(await p.locator('dialog '+pick).textContent(),/Theses · Era I/)
+ assert.match(await p.locator('.board-actions '+pick).textContent(),/Theses/)
+ await tap('cancel-pick')
+ await tap('era:0')
+ assert.match(await p.locator('dialog.era-view .era-control').textContent(),/Protestant control · 1 Pamphlet · 0 Bulls/)
+ const line=p.locator('dialog.era-view [data-a="piece:'+actionId+'"]')
+ assert.match(await line.textContent(),/Activate/)
+ await line.tap()
+ assert.match(await p.locator('dialog h4').textContent(),/Era I · Discard/)
+ await shot('remote-action')
  await tap('close')
+ assert.equal((await state()).view.serial,remote.serial)
  const source=p.locator('[data-hand="'+hand+'"]')
  const targetCard=p.locator('[data-piece="'+actionId+'"]')
  await targetCard.locator('.abilitymark').waitFor()
@@ -221,19 +230,9 @@ try{
  await p.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12})
  assert.equal(await targetCard.getAttribute('data-drop'),String(action))
  await p.mouse.up()
- await p.locator('dialog.action-drop[open]').waitFor()
- assert.equal(await p.locator('dialog .choice').count(),1)
- assert.match(await p.locator('dialog '+pick).textContent(),/Discard to use/)
- await tap('close')
- assert.equal((await state()).view.serial,remote.serial)
- await tap('era:0')
- assert.match(await p.locator('dialog.era-view .era-control').textContent(),/Protestant control · 1 Pamphlet · 0 Bulls/)
- const line=p.locator('dialog.era-view [data-a="piece:'+actionId+'"]')
- assert.match(await line.textContent(),/Activate/)
- await line.tap()
- assert.match(await p.locator('dialog h4').textContent(),/Era I · Discard/)
- await shot('remote-action')
- await p.locator('dialog '+pick).tap()
+ // This remote Era has no alternative Play option, so the drop itself
+ // pays for the Action and the flag can be picked on the board.
+ assert.equal(await p.locator('dialog[open]').count(),0)
  await p.locator('[data-flag="0-0"].targetable').tap()
  const used=(await state()).view
  assert.ok(used.P[0].discard.some(x=>x.id===hand))
@@ -257,62 +256,65 @@ try{
  await p.goto(target)
  for(const key of ['practice','scenario:f','begin','quick:d17','swap:d17:d2','ready','rewind:4','lockrewind'])await tap(key)
  await spend('play','d17')
- const order=p.locator('dialog.queue-order[open]')
- const cards=order.locator('.order-list > .order-card[data-id]')
- const draft=()=>cards.evaluateAll(els=>els.map(el=>Number(el.dataset.id)))
+ const noModal=async()=>assert.equal(await p.locator('dialog[open]').count(),0)
  const queue=v=>v.E[0].q.map(x=>x.id)
- await order.waitFor()
+ const cards=p.locator('[data-era="0"] .queue [data-queue]')
+ const draft=()=>cards.evaluateAll(els=>els.map(el=>Number(el.dataset.queue)))
  const before=(await state()).view
  assert.equal(before.prompt.source,'d17')
  const original=queue(before),reversed=[...original].reverse()
  assert.equal(original.length,2)
+ await noModal()
  assert.deepEqual(await draft(),original)
  await cards.locator('.face').evaluateAll(images=>Promise.all(images.map(img=>img.decode())))
- assert.equal(await cards.locator('.face').count(),2)
- await cards.last().tap()
- assert.deepEqual(await draft(),original)
+ await cards.first().press('ArrowRight')
+ assert.deepEqual(await draft(),reversed)
  assert.deepEqual((await state()).view,before)
- async function reorder(touch){
-   const centers=await cards.evaluateAll(els=>els.map(el=>{
-     const {x,y,width,height}=el.getBoundingClientRect()
-     return {x:x+width/2,y:y+height/2}
-   }))
-   const [a,b]=centers
-   if(touch){
-     const session=await p.context().newCDPSession(p)
-     const send=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
-     await send('touchStart',[a])
-     for(let i=1;i<=12;i++)await send('touchMove',[{x:a.x+(b.x-a.x)*i/12,y:a.y+(b.y-a.y)*i/12}])
-     await send('touchEnd',[])
-     await session.detach()
-   }else{
-     await p.mouse.move(a.x,a.y)
-     await p.mouse.down()
-     await p.mouse.move(b.x,b.y,{steps:12})
-     await p.mouse.up()
-   }
-   assert.deepEqual(await draft(),reversed)
-   assert.deepEqual((await state()).view,before)
- }
- await reorder(false)
- await order.locator('.order-reset').tap()
+ await tap('reset-order')
  assert.deepEqual(await draft(),original)
- assert.deepEqual((await state()).view,before)
- await tap('close')
- await order.waitFor({state:'hidden'})
+ // The full-size draft is still available on demand.
  await tap('options')
- await order.waitFor()
- assert.deepEqual(await draft(),original)
- // Playwright exposes a native touch drag via the Chromium protocol.
- await reorder(browser.browserType().name()==='chromium')
+ await p.locator('dialog.queue-order[open]').waitFor()
+ assert.deepEqual(await p.locator('dialog .order-card').evaluateAll(els=>els.map(el=>Number(el.dataset.id))),original)
+ await tap('close')
+ await noModal()
+ // Chromium exposes native touch dragging. Keep the WebKit mouse path
+ // on the same visible card centers to cover both pointer types.
+ async function dragCard(from,to,over,byTouch=false){
+   const center=async el=>{
+     const r=await el.boundingBox()
+     const x=r.x+r.width/2,y=r.y+r.height/2
+     assert.ok(x>0&&x<p.viewportSize().width&&y>0&&y<p.viewportSize().height,JSON.stringify(r))
+     return {x,y}
+   }
+   const a=await center(from),b=await center(to)
+   const session=byTouch?await p.context().newCDPSession(p):null
+   const send=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+   if(session)await send('touchStart',[a])
+   else{await p.mouse.move(a.x,a.y);await p.mouse.down()}
+   try{
+     if(session){
+       for(let i=1;i<=12;i++)await send('touchMove',[{x:a.x+(b.x-a.x)*i/12,y:a.y+(b.y-a.y)*i/12}])
+     }else await p.mouse.move(b.x,b.y,{steps:12})
+     await over()
+   }finally{
+     if(session){await send('touchEnd',[]);await session.detach()}
+     else await p.mouse.up()
+   }
+ }
+ const nativeTouch=browser.browserType().name()==='chromium'
+ await dragCard(cards.first(),cards.last(),async()=>assert.deepEqual((await state()).view,before),nativeTouch)
+ assert.deepEqual(await draft(),reversed)
+ assert.deepEqual((await state()).view,before)
  await shot('revise-history')
- await order.locator('.order-confirm').tap()
+ await tap('apply-order')
  await p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,before.serial)
  assert.deepEqual(queue((await state()).view),reversed)
- await order.waitFor({state:'hidden'})
- console.log('Revise History preserved the live Queue until its reordered draft was confirmed')
+ await noModal()
+ console.log('Revise History reordered the board draft without mutating the live Queue until confirmation')
  // Both effects can reach Era II in the same opening hand. The first
  // swap makes the Informant's target a card that started in Era III.
+ await p.setViewportSize({width:1440,height:900})
  await p.goto(target)
  await p.evaluate(()=>{crypto.getRandomValues=a=>a.fill(54);Math.random=()=>.1})
  for(const key of ['practice','scenario:p','begin','quick:d5','swap:d5:d2','ready','rewind:4','lockrewind'])await tap(key)
@@ -320,33 +322,73 @@ try{
  await spend('move')
  const queues=v=>v.E.map(b=>b.q.map(x=>x.id))
  const expected=queues((await state()).view)
- async function queueChoice(k,labels,select,photo){
-   await spend('play',k,1)
-   const dialog=p.locator('dialog.queue-choice[open]')
-   await dialog.waitFor()
-   const {view}=await state()
-   assert.equal(view.prompt.source,k)
-   assert.equal(view.prompt.queueEra,1)
-   assert.deepEqual(queues(view),expected)
-   assert.deepEqual(view.prompt.opts.map(o=>o.label),labels)
-   const button=i=>dialog.locator('[data-a="choose:'+i+'"]')
-   for(const [i,o] of view.prompt.opts.entries()){
-     assert.ok(await button(i).isVisible(),o.label)
-     assert.ok((await button(i).textContent()).includes(o.label),o.label)
-   }
-   await dialog.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())))
-   await dialog.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
-   await shot(photo)
-   await button(labels.indexOf(select)).tap()
-   await dialog.waitFor({state:'hidden'})
+ const queued=id=>p.locator('[data-queue="'+id+'"]')
+ await spend('play','d5',1)
+ const swap=(await state()).view
+ assert.equal(swap.prompt.queueEra,1)
+ assert.deepEqual(swap.prompt.opts.map(o=>o.cardId),[expected[0][0],expected[2][0],expected[1][1]])
+ await noModal()
+ const held=queued(expected[1][0]),adjacent=queued(expected[2][0])
+ const checkSwap=async()=>{
+   await p.waitForSelector('.holding')
+   const legal=await p.locator('.legal[data-queue]').evaluateAll(els=>els.map(el=>Number(el.dataset.queue)))
+   assert.deepEqual(legal,[expected[0][0],expected[1][1],expected[2][0]])
+   assert.deepEqual((await state()).view,swap)
  }
- await queueChoice('d5',['Swap with Era I','Swap with Era III','Swap top and bottom'],'Swap with Era III','concealer')
+ // The adjacent bottom card is never a valid destination.
+ await dragCard(held,queued(expected[2][1]),checkSwap)
+ assert.deepEqual((await state()).view,swap)
+ await noModal()
+ await dragCard(held,adjacent,async()=>{
+   await checkSwap()
+   assert.ok(await adjacent.evaluate(el=>el.classList.contains('under')))
+   await shot('concealer')
+ },nativeTouch)
  ;[expected[1][0],expected[2][0]]=[expected[2][0],expected[1][0]]
  assert.deepEqual(queues((await state()).view),expected)
- await queueChoice('d6',['Move card','Keep here'],'Move card','informant')
+ await spend('play','d6',1)
+ const transfer=(await state()).view
+ assert.equal(transfer.prompt.queueEra,1)
+ assert.deepEqual(transfer.prompt.opts.map(o=>o.label),['Move card','Keep here'])
+ await noModal()
+ await tap('options')
+ await p.locator('dialog.queue-choice[open]').waitFor()
+ await tap('close')
+ assert.deepEqual((await state()).view,transfer)
+ const previous=p.locator('[data-era="0"] .queue')
+ await dragCard(queued(expected[1][0]),previous,async()=>{
+   await p.waitForSelector('.holding')
+   assert.ok(await previous.evaluate(el=>el.matches('.legal.under')))
+   assert.deepEqual((await state()).view,transfer)
+   await shot('informant')
+ })
  expected[0].unshift(expected[1].shift())
  assert.deepEqual(queues((await state()).view),expected)
- console.log('Concealer and Informant opened their Queue choices and moved the selected top cards')
+ console.log('Concealer and Informant moved the actual top cards directly on the board')
+ // Temporal Manipulation offers two units. Drag the Stalker straight to
+ // Era II. Only that card moves and no second destination prompt appears.
+ await p.goto(target)
+ await p.evaluate(()=>Math.random=()=>.1)
+ for(const key of ['practice','scenario:f','begin','ready','rewind:4','lockrewind'])await tap(key)
+ await spend('play','d2')
+ await spend('play','d8')
+ const moving=(await state()).view
+ const actor=moving.prompt.opts.find(o=>o.k==='d2')
+ assert.deepEqual(actor.destinations,[1,2,3,4])
+ await noModal()
+ const stalker=p.locator('[data-piece="'+actor.cardId+'"]')
+ await dragCard(stalker,p.locator('[data-era="1"] .lane[data-seat="0"]'),async()=>{
+   await p.waitForSelector('.holding')
+   assert.deepEqual(await p.locator('.era.legal').evaluateAll(els=>els.map(el=>Number(el.dataset.era))),actor.destinations)
+   assert.deepEqual((await state()).view,moving)
+   await shot('transfer')
+ })
+ const moved=(await state()).view
+ assert.equal(moved.serial,moving.serial+1)
+ assert.equal(moved.scene.source,'d8')
+ assert.ok(moved.E[1].rows.some(x=>x.id===actor.cardId))
+ assert.ok(!moved.E[0].rows.some(x=>x.id===actor.cardId))
+ await noModal()
  // With initiative already ours, False Dawn goes directly to the shared
  // Purged area. Let the opponent finish before inspecting the rebuilt board.
  await p.goto(target)
@@ -367,7 +409,9 @@ try{
    await p.setViewportSize({width,height:width===390?844:900})
    assert.match(await stock.locator('small').textContent(),/Purged · 1/)
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
-   await stock.tap({trial:true})
+   // A trial tap can still trigger the pointerup fallback in WebKit.
+   await stock.scrollIntoViewIfNeeded()
+   assert.ok(await stock.isVisible())
    await shot('purged-board-'+width)
    await stock.tap()
    const found=pile.locator('[data-a="purged-card:'+dawn.id+'"]')
