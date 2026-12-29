@@ -96,9 +96,11 @@ test('Discounted Kairos 1.0 purges both targets, Breakthrough rescues its own un
   const burn=scene('s3').scene
   assert.deepEqual(burn.changes,[{k:'funding',i:0,e:1,amount:-1}])
   assert.deepEqual(burn.losses.map(x=>[x.k,x.i]),[['d12',1],['d11',0]])
+  assert.deepEqual(scene('s3').ban.map(x=>[x.k,x.o]),[['d12',1],['d11',0]])
   assert.ok(!states.some(v=>v.effects.some(f=>f.kind==='purge'&&burn.losses.some(x=>x.id===f.id))))
   const saved=result('s8')
   assert.equal(saved.scene.restored.id,burn.losses[0].id)
+  assert.deepEqual(saved.ban.map(x=>x.id),[burn.losses[1].id])
   assert.ok(saved.P[1].discard.some(x=>x.id===saved.scene.restored.id))
   assert.ok(saved.P[0].discard.some(x=>x.k==='s8')) // Blue controls the Activists.
   assert.deepEqual(last.ban.map(x=>x.k),['d11'])
@@ -283,6 +285,7 @@ test('An early Kairos 3.0 can rewind to III without returning Funding or Legacie
   const v=scene('s9')
   assert.equal(v.cur,2)
   assert.equal(v.stats[0].rewind,1)
+  assert.ok(!v.ban.some(x=>cards[x.k].t==='Rewind'))
   assert.deepEqual(v.E[3].q.map(x=>x.k),['s7'])
   assert.deepEqual(v.E[4].q.map(x=>x.k),['s10'])
   assert.equal(coins(v,0,4),8)

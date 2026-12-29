@@ -4,13 +4,14 @@ import {theater,finale} from './cinema.js?v=26'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=23';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=24';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
+ purged:'M5 3h14M5 21h14M7 3v3l3 4m7-7v3l-3 4M7 21v-3l3-4m7 7v-3l-3-4M3 19l18-14',
  film:'M3 8h18v13H3zM3 8l-1-4 18-3 1 4zM8 3l3 3m4-4 3 3M10 12l5 3-5 3z',
  tune:'M2 7h9m5 0h6M2 17h4m5 0h11M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
  crest:'M12 2l8 3v7q0 5-8 10-8-5-8-10V5zM8 7h8l-7 9h6z',
@@ -575,7 +576,7 @@ function detail(k,owner=me){
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
- ['Spend one card per turn','Drag a card to a highlighted Era or tap it for options. You can normally play cards in the Current Era or your Commander’s Era. You can also discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Each side can have up to three Revisionists per Era. Erased tokens return to the shared reserve.'],
+ ['Spend one card per turn','Drag a card to a highlighted Era or tap it for options. You can normally play cards in the Current Era or your Commander’s Era. You can also discard to deploy or move your Commander, activate an Action, erase a friendly unit, or Rewind. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
  ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
@@ -589,13 +590,32 @@ function archive(){
  dialog(title('Card archive','Field manual')+'<nav>'+Object.keys(groups).map(f=>btn('filter:'+f,f,filter===f?'picked':'')).join('')+'</nav><div class="library">'+ids.map(k=>btn('read:'+k,face(k)+'<b>'+esc(C[k].n)+'</b>')).join('')+'</div>','large')
 }
 const purged=i=>view.ban.filter(x=>x.o===i&&rev(x)).length
+const purgeLink=()=>btn('purged',icon('purged')+' Purged cards · '+view.ban.length,'outline wide')
+function showPurged(){
+ const cards=view.ban
+ const score=mode==='s'?'<div class="purge-score">'+[me,other()].map(i=>
+   '<span class="'+color(i)+'">'+label(i)+' · '+purged(i)+' purged Revisionist'+(purged(i)===1?'':'s')+'</span>').join('')+'</div>':
+   mode==='r'?'<div class="purge-score">Historical Assassins · '+cards.filter(assassin).length+' / 3</div>':''
+ const gallery=cards.length?'<div class="purge-cards">'+[...cards].reverse().map(x=>{
+   const owner=x.o==null?'Scenario':label(x.o)+(x.o===me?' · You':'')
+   return btn('purged-card:'+x.id,face(x.k,x.o)+'<b>'+esc(C[x.k].n)+'</b><small>'+owner+'</small>',
+     'purge-card '+(x.o==null?'shared':color(x.o)))
+ }).join('')+'</div>':'<p class="purge-empty">'+icon('purged')+'No cards have been purged.</p>'
+ dialog(title('Purged cards · '+cards.length,'Shared pile'+(cards.length>1?' · Newest first':''))+score+gallery+
+   (view.win!==null?btn('menu','Back to results','outline wide'):''),'purge-view'+(cards.length>2?' large':''))
+}
+function showPurgedCard(id){
+ const card=view.ban.find(x=>x.id===id)
+ if(!card)return showPurged()
+ dialog(preview(card.k,card.o)+btn('purged',icon('back')+' Back to purged cards','outline wide'),'detail')
+}
 function shardBrief(){
  const score=view?'<div class="shard-score">'+[me,other()].map(i=>'<div class="'+color(i)+'"><b>'+label(i)+'</b><br>'+purged(i)+' purged Revisionists · '+view.E.flatMap(b=>b.rows).filter(x=>x.i===i&&x.k==='funding').length+' Funding</div>').join('')+'</div>':''
  return score+preview('sA')+'<h3>Shared supply · '+(view?view.reserve.funding:15)+' of 15 Funding left</h3>'+preview('funding')
 }
 function objective(){
  let n=me===side?'A':'B';
- dialog(title(S[mode][0],'Objective · '+role(me))+'<p>'+S[mode][2]+'</p>'+(mode==='f'?preview('f10'):mode==='s'?shardBrief():preview(mode+n)+preview(mode+(n==='A'?'B':'A')))+(mode==='p'?'<h3>Token control</h3><p>Each side can earn one Objective token per Era. Flipping a token transfers control. When an Era ends, Pamphlets spread to the next Era first. Bulls then flip opposing tokens in the Era that just ended. Tied Eras count for neither side. The 15 tokens stay in their Eras during a Rewind.</p>':'')+(view?'<p>Purged · '+(view.ban.map(x=>esc(C[x.k].n)).join(', ')||'None')+'</p><p>'+Object.entries(mode==='s'?{}:view.reserve).map(([k,n])=>C[k].n+' × '+n).join(' · ')+'</p>':''),'large')
+ dialog(title(S[mode][0],'Objective · '+role(me))+'<p>'+S[mode][2]+'</p>'+(mode==='f'?preview('f10'):mode==='s'?shardBrief():preview(mode+n)+preview(mode+(n==='A'?'B':'A')))+(mode==='p'?'<h3>Token control</h3><p>Each side can earn one Objective token per Era. Flipping a token transfers control. When an Era ends, Pamphlets spread to the next Era first. Bulls then flip opposing tokens in the Era that just ended. Tied Eras count for neither side. The 15 tokens stay in their Eras during a Rewind.</p>':'')+(view?purgeLink()+'<p>'+Object.entries(mode==='s'?{}:view.reserve).map(([k,n])=>C[k].n+' × '+n).join(' · ')+'</p>':''),'large')
 }
 const color=i=>i===0?'blue':i===1?'red':'';
 function listCard(x,sub='',action='detail:'+x.k+':'+(x.o??me)){
@@ -689,7 +709,7 @@ function player(i){
 function pile(i){
  const p=view.P[i]
  const backs=i!==me&&p.hand?'<h4>Hand · '+p.hand+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+'</h4><div class="hand-backs">'+opposingBacks()+'</div>':''
- dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+(mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join(''))
+ dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+(mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join('')+purgeLink())
 }
 const freeCard=o=>o.free&&['d6','r2','s7'].includes(o.k)
 const canActivate=(moves,id)=>moves.some(o=>o.op==='action'&&o.actionId===id)
@@ -717,9 +737,13 @@ function timeline(b,n){
  lane(other())+'<div class="queue'+(b.q.length>2?' deep':'')+'">'+(q||btn('era:'+n,'Queue empty','empty'))+'</div>'+lane(me)+'</section>'
 }
 function cardStacks(i){
- const p=view.P[i],top=p.discard.at(-1)
- const stack=(what,n,img)=>btn('piles:'+i,'<span class="cardstack '+(n>1?'thick':'')+'">'+(img||'<span>◇</span>')+'</span><small>'+what+' · '+n+'</small>','stock '+what.toLowerCase(),'data-stock="'+i+'-'+what+'"')
- return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+stack('Discard',p.discard.length,top?face(top.k,top.o):'')
+ const p=view.P[i],top=p.discard.at(-1),last=view.ban.at(-1)
+ const stack=(what,n,img,shared=false)=>btn(shared?'purged':'piles:'+i,
+   '<span class="cardstack '+(n>1?'thick':'')+'">'+(img||'<span>◇</span>')+'</span><small>'+what+' · '+n+'</small>',
+   'stock '+what.toLowerCase(),shared?tip('Purged · '+n+' · View shared pile'):'data-stock="'+i+'-'+what+'"')
+ return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+
+   stack('Discard',p.discard.length,top?face(top.k,top.o):'')+
+   (i===me?stack('Purged',view.ban.length,last?face(last.k,last.o):'<span>'+icon('purged')+'</span>',true):'')
 }
 function historicalBack(){
  return '<img class="historical-back" alt="" draggable="false" src="faces/back-'+mode+'.webp'+(mode==='s'?'?v=3':'')+'">'
@@ -961,7 +985,7 @@ function result(){
  const stats=v.stats?'<table><thead><tr><th>'+label(0)+'</th><th>Round '+v.round+'</th><th>'+label(1)+'</th></tr></thead><tbody>'+
    rows.map(([k,t])=>'<tr><td>'+stat(0,k)+'</td><th>'+t+'</th><td>'+stat(1,k)+'</td></tr>').join('')+'</tbody></table>':''
  const heading=v.win===2?'Stalemate':label(v.win)+'<small>Has Rewritten History</small>'
- dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+stats+
+ dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+stats+(v.ban.length?purgeLink():'')+
    (me?'<p>The host can start a rematch.</p>':'')+'<div class="commands">'+
    (me?'':btn('again','Play again','gold'))+(clip?btn('replay','Replay ending','outline'):'')+btn('leave','Main menu','outline')+'</div>','epilogue')
 }
@@ -1253,6 +1277,8 @@ installControls(root,dlg,b=>{
  case 'lockrewind':ready();break;
  case 'copy':case 'link':copy(a==='link');break;
  case 'piles':pile(+k);break;
+ case 'purged':showPurged();break;
+ case 'purged-card':showPurgedCard(+k);break;
  case 'options':showOptions();break;
  case 'zoom':{
    const x=view.E[+k].q[+arg];

@@ -427,3 +427,32 @@ dialog.queue-choice{width:32rem;padding:clamp(1.05rem,4vw,1.85rem)}
   .queue-actions{margin-right:1rem}
   .queue-actions .choice{margin:.25rem 0}
 }
+
+/* Shared purge pile. The last card remains face up beside Discard. */
+.battle .purged .cardstack{outline:1px solid #ce8c72a6;outline-offset:2px}
+.battle .purged .cardstack:has(>span){outline:0;color:#e2a38b;border-color:#cd8c70af;background:#391d1b55}
+.purged .cardstack svg{width:1em;height:1em;vertical-align:middle}
+.battle .stocks .purged small{color:#ffc5aa}
+.purge-view h2{font-size:clamp(2rem,4vw,2.7rem);margin:.15em 1rem .5em 0}
+.purge-empty,.purge-score{display:flex;align-items:center;justify-content:center;gap:.65rem;border-block:1px solid var(--line);background:#06161c88}
+.purge-score{flex-wrap:wrap;padding:.8rem;margin-bottom:1.3rem;color:var(--gold)}
+.purge-score span{color:var(--team);overflow-wrap:anywhere}
+.purge-score span+span{border-left:1px solid var(--line);padding-left:.65rem}
+.purge-empty{flex-direction:column;color:#cbd5d7;padding:2rem .5rem;margin:0}
+.purge-empty svg{color:#e5ab91;width:2.4rem;height:2.4rem}
+.purge-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,44%),1fr));gap:1.15rem .9rem}
+.purge-card{display:flex;flex-direction:column;align-self:start;justify-self:center;width:min(100%,13.5rem);gap:.25rem;border:0;overflow-wrap:anywhere}
+.purge-card.shared{--team:var(--gold)}
+.purge-card .face{margin-bottom:.45rem;transition:transform .16s}
+.purge-card:hover .face,.purge-card:focus-visible .face{transform:translateY(-3px);outline:1px solid var(--team)}
+.purge-card small{color:var(--team);font-size:.88rem}
+.purge-view .wide,.epilogue .wide{margin:1rem 0}
+@media(max-width:750px){
+  .battle .stocks .stock{padding:.16rem 0}
+  .battle .stocks .stock small{font-size:clamp(.56rem,2.21vw,.68rem);line-height:1.28}
+  .battle .stocks .stock.supply small{font-size:clamp(.53rem,2.07vw,.68rem)}
+  .battle .purged .cardstack svg{width:.78em;height:.78em}
+  .purge-card{max-width:11rem}
+  .purge-score{flex-direction:column;gap:.35rem}
+  .purge-score span+span{border-left:0;padding:0}
+}

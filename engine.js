@@ -658,7 +658,12 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      }
      else{
        log(who(i)+' discards '+name(h)+'.');yield* dest(h,i);
-       if(op==='rewind')show('rewind',{k:'x'+cur,o:i},i,e);
+       // Only a physical Rewind is spent. Kairos 3.0 rewinds without one.
+       if(op==='rewind'){
+         const card=make('x'+cur,i)
+         show('rewind',card,i,e)
+         purge(card)
+       }
        if(op==='discard')show('discard',h,i,cur);
        if(op==='deploy'){show('deploy',cc,i,e);place(cc,e,i);log(name(cc)+' deploys in '+era(e)+'.')}
        if(op==='move'){show('move',cc,i,e);move(cc,e)}

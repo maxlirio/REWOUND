@@ -89,6 +89,9 @@ for(const choice of [1,2,3,4])test('Rewind '+choice+' costs one discard from its
    assert.equal(v.stats[i].rewind,1)
    assert.equal(v.stats[j].rewind,0)
    assert.equal(v.P[i].discard.at(-1).id,paid)
+   const used=v.effects.find(f=>f.kind==='rewind')
+   assert.deepEqual(v.ban.filter(x=>x.k==='x'+choice),[{k:'x'+choice,o:i,id:used.id}])
+   assert.notEqual(used.id,paid)
    assert.equal(v.scene.source,'x'+choice)
  }
  assert.equal(g.view(i).P[i].hand.length,previous.hand.length-1)

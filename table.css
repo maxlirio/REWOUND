@@ -59,14 +59,14 @@
 .eventbar aside .skip{color:#fff}
 .eventbar aside .source{padding:.18rem}
 .eventbar aside .choice small{display:none}
-.battle .lower{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.65rem;align-items:center;position:relative}
+.battle .lower{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto;gap:.65rem;align-items:center;position:relative}
 .stocks{display:contents}
 .stocks .stock{grid-row:1}
 .stocks [data-special=deploy],.stocks .away{grid-column:1}
 .stocks [data-special=rewind]{grid-column:2}
 .stocks .deck{grid-column:4}
 .stocks .discard{grid-column:5}
-.battle .lower{grid-template-columns:auto auto minmax(0,1fr) auto auto}
+.stocks .purged{grid-column:6}
 .stock{min-width:0;display:flex;flex-direction:column;position:relative;gap:.6rem;border:0;align-self:center}
 .stock small{color:#f2e1c6;font:.73rem Mono;text-transform:uppercase;letter-spacing:.05em;text-shadow:0 2px 3px #000}
 .stock.away{color:var(--gold);font-size:.8rem}
@@ -117,9 +117,9 @@
  .battle .eventbar aside .bare,.battle .eventbar aside .choice{font-size:.78rem;padding:.55em}
  .battle .hand{grid-column:1/-1;grid-row:2;padding:1rem .45rem 1.4rem;min-height:0;gap:.48rem}
  .battle .handcard{min-width:clamp(90px,28vw,120px)}
- .battle .lower{grid-template-columns:repeat(4,minmax(0,1fr));gap:.28rem}
+ .battle .lower{grid-template-columns:repeat(5,minmax(0,1fr));gap:.22rem}
  .battle .stocks .stock{grid-column:auto;grid-row:1;gap:.34rem;min-height:44px}
- .battle .stocks .deck{grid-column:3}.battle .stocks .discard{grid-column:4}
+ .battle .stocks .deck{grid-column:3}.battle .stocks .discard{grid-column:4}.battle .stocks .purged{grid-column:5}
  .cardstack,.stocks .stock>.face{width:clamp(33px,5svh,49px)}
  .stock small{font-size:.63rem;letter-spacing:0}
  .stock.away small{font-size:.56rem}
