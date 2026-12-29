@@ -43,9 +43,11 @@
 .action-strip button:hover,.pick-head .bare:hover{background:#e8c78124;border-color:var(--gold)}
 .action-strip .play-option{background:#123931;color:#cafff1;border-color:#80d8bd99}
 .action-strip .play-option:hover{background:#1e5045;border-color:var(--aqua)}
-.drag-rail{position:fixed;z-index:1195;top:max(.45rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:5px;filter:drop-shadow(0 4px 7px #0009);width:max-content;max-width:98vw;pointer-events:none}
+/* Keep offscreen drop targets above the carried card, including at the top edge. */
+.drag-rail{position:fixed;z-index:1202;top:max(.45rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:5px;filter:drop-shadow(0 4px 7px #0009);width:max-content;max-width:98vw;pointer-events:none}
 .drop-shortcut,.return-zone{display:grid;place-items:center;pointer-events:auto;border:1px solid #8ae6cf;border-radius:5px;background:#0a2e2e;color:#b3fff0;min-width:3.75rem;min-height:3.1rem;padding:.5rem .6rem;font-size:.9rem;text-align:center}
 .drop-shortcut{max-width:min(40vw,13rem);overflow-wrap:anywhere}
+.holding:has(.drop-shortcut.under)>.carried:not(.sliding){opacity:0}
 .drop-shortcut.under{color:#141e22;background:#ffdda0;border-color:#ffedcb;text-shadow:none}
 .return-zone{border-style:dashed;min-height:2.75rem;position:relative;font-size:.83rem;color:#ebd7ae;border-color:#e3bc7ab5;background:#08171b}
 .table>.return-zone{display:none}
