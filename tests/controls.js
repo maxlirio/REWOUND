@@ -105,10 +105,10 @@ try{
    const q=JSON.parse(window.render_game_to_text()).view.prompt
    return q.i===0&&q.kind==='turn'
  },null,{timeout:16000})
- async function spend(op,k){
+ async function spend(op,k,e){
    await turn()
    const {view}=await state()
-   const n=view.prompt.opts.findIndex(o=>o.op===op&&(!k||o.k===k))
+   const n=view.prompt.opts.findIndex(o=>o.op===op&&(!k||o.k===k)&&(e==null||o.e===e))
    assert.ok(n>=0,op)
    await tap('hand:'+view.prompt.opts[n].hand)
    await tap('choose:'+n)
@@ -311,6 +311,42 @@ try{
  assert.deepEqual(queue((await state()).view),reversed)
  await order.waitFor({state:'hidden'})
  console.log('Revise History preserved the live Queue until its reordered draft was confirmed')
+ // Both effects can reach Era II in the same opening hand. The first
+ // swap makes the Informant's target a card that started in Era III.
+ await p.goto(target)
+ await p.evaluate(()=>{crypto.getRandomValues=a=>a.fill(54);Math.random=()=>.1})
+ for(const key of ['practice','scenario:p','begin','quick:d5','swap:d5:d2','ready','rewind:4','lockrewind'])await tap(key)
+ await spend('deploy')
+ await spend('move')
+ const queues=v=>v.E.map(b=>b.q.map(x=>x.id))
+ const expected=queues((await state()).view)
+ async function queueChoice(k,labels,select,photo){
+   await spend('play',k,1)
+   const dialog=p.locator('dialog.queue-choice[open]')
+   await dialog.waitFor()
+   const {view}=await state()
+   assert.equal(view.prompt.source,k)
+   assert.equal(view.prompt.queueEra,1)
+   assert.deepEqual(queues(view),expected)
+   assert.deepEqual(view.prompt.opts.map(o=>o.label),labels)
+   const button=i=>dialog.locator('[data-a="choose:'+i+'"]')
+   for(const [i,o] of view.prompt.opts.entries()){
+     assert.ok(await button(i).isVisible(),o.label)
+     assert.ok((await button(i).textContent()).includes(o.label),o.label)
+   }
+   await dialog.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())))
+   await dialog.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
+   await shot(photo)
+   await button(labels.indexOf(select)).tap()
+   await dialog.waitFor({state:'hidden'})
+ }
+ await queueChoice('d5',['Swap with Era I','Swap with Era III','Swap top and bottom'],'Swap with Era III','concealer')
+ ;[expected[1][0],expected[2][0]]=[expected[2][0],expected[1][0]]
+ assert.deepEqual(queues((await state()).view),expected)
+ await queueChoice('d6',['Move card','Keep here'],'Move card','informant')
+ expected[0].unshift(expected[1].shift())
+ assert.deepEqual(queues((await state()).view),expected)
+ console.log('Concealer and Informant opened their Queue choices and moved the selected top cards')
  assert.deepEqual(errors,[])
  console.log('Touch, keyboard, lost clicks, duplicate prevention, blocked storage and drag interruption passed')
 } catch(e){

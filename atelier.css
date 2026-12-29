@@ -409,3 +409,21 @@ dialog.rewind-picker{width:min(57rem,94vw);padding:clamp(1.15rem,3vw,2.1rem);tex
   .era.current .erahead.controlled span:first-child:before,.era.current .erahead.controlled span:first-child:after{margin:0 .25rem}
 }
 .battle .timeline.pursuing .erahead.controlled .control-crest{right:1%;width:23px}
+
+/* Keep the source above all legal Queue destinations, including on phones. */
+dialog.queue-choice{width:32rem;padding:clamp(1.05rem,4vw,1.85rem)}
+.queue-source{display:flex;align-items:center;gap:1rem;padding:0 1.3rem 1rem 0;border-bottom:1px solid #d4b77d54;margin-bottom:1rem}
+.queue-source>.face{width:clamp(4rem,11svh,6.7rem);flex:none}
+.queue-source .tag{display:block;font-size:.71rem;line-height:1.5;letter-spacing:.09em}
+.queue-source h2{font-size:clamp(1.45rem,4vw,2rem);margin:.3rem 0 0;padding:0;line-height:1.1}
+.queue-actions{text-align:center}
+.queue-actions .choice{font-size:1rem;margin:.55rem 0;min-height:3.8rem;border-color:#d4b77d61}
+.queue-actions .choice small{color:#c4d3d2;font-size:.88rem}
+.queue-actions .bare{padding:.55rem .8rem}
+@media(max-height:500px) and (min-width:640px){
+  dialog.queue-choice{width:48rem;max-height:96svh;padding:1rem 2rem}
+  dialog.queue-choice[open]{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:1.5rem}
+  .queue-source{flex-direction:column;border:0;padding:0;margin:0;text-align:center}
+  .queue-actions{margin-right:1rem}
+  .queue-actions .choice{margin:.25rem 0}
+}

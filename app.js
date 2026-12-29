@@ -4,7 +4,7 @@ import {theater,finale} from './cinema.js?v=26'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=22';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev} from './engine.js?v=23';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -481,6 +481,8 @@ function refresh(v){
  }
  if(screen!=='battle')window.scrollTo(0,0)
  screen='battle';document.body.className='battle';board(old?.cur!==v.cur||!!old?.resolution&&!v.resolution)
+ const notice=changed&&v.effects.find(f=>f.i===me&&f.notice)
+ if(notice)toast(notice.notice)
  if(animate&&previousPower){
    for(const lane of root.querySelectorAll('.occupied')){
      const e=Number(lane.closest('.era').dataset.era),i=Number(lane.dataset.seat)
@@ -619,6 +621,8 @@ function inspectEra(n){
  const control=summary?'<div class="era-control">'+crest+summary+'</div>':''
  const moves=legalMoves()
  const piece=x=>{
+   const watch=moves.findIndex(o=>o.free&&o.k==='d6'&&o.actionId===x.id)
+   if(watch>=0)return listCard(x,'Keeping Watch · Move Commander here for free','choose:'+watch)
    const status=canActivate(moves,x.id)?' · ✦ Activate':x.muted?' · Silenced':x.acted===view.round?' · Action used':''
    return listCard(x,'Row '+x.row+status,'piece:'+x.id)
  }
@@ -634,6 +638,14 @@ const passageChoice=p=>passage(p.source)&&p.opts.some(o=>o.cardId!=null)
 function showOptions(){
  const p=view?.prompt;
  if(!p||p.i!==me||p.kind==='turn'||view.win!==null)return;
+ if(p.queueEra!=null){
+   const top=view.E[p.queueEra].q[0]
+   const caption=C[p.source].n+' · Top of '+era(p.queueEra)
+   const options=p.opts.map((o,i)=>choice(o,i,p.source==='d5')).join('')
+   dialog('<div class="queue-source">'+face(top.k,top.o)+'<div>'+title(esc(p.title),esc(caption))+'</div></div>'+
+     '<div class="queue-actions">'+options+btn('close',icon('eye')+' View board','bare')+'</div>','decision queue-choice')
+   return
+ }
  if(p.orderEra!=null){
    const serial=view.serial,id=roundId
    const locked=view.E[p.orderEra].q.filter(fixed).map(x=>esc(C[x.k].n))
@@ -848,7 +860,9 @@ function board(focusEra=false){
    })
  }
  if(active&&!pick&&p.opts.some(o=>o.op==='move'))$('[data-piece="'+v.P[me].chief.id+'"]')?.classList.add('movable')
- if(pick&&p.orderEra==null)lightTargets(p)
+ // Queue decisions span multiple Eras, some of which can be offscreen.
+ // Always open the complete list instead of routing clicks to stacked cards.
+ if(pick&&p.orderEra==null&&p.queueEra==null)lightTargets(p)
 }
 
 const examples={
@@ -1109,7 +1123,9 @@ function aim(d){
    d.target?.classList.remove('under');el?.classList.add('under');d.target=el
  }
  const move=el&&d.moves.find(o=>o.index===Number(el.dataset.drop))
- const label=move?.op==='action'?'Discard to use '+C[move.k].n:move?move.label:'Drop on a highlighted space'
+ const label=move?.op==='action'?'Discard to use '+C[move.k].n:
+   move?.op==='play'&&['d5','d6'].includes(move.k)?move.label+' · '+move.sub:
+   move?move.label:'Drop on a highlighted space'
  if(label!==d.message.textContent)d.message.textContent=label
 }
 function dragMove(event){

@@ -193,9 +193,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    return orig===x
  }
  const opt=(label,v,k,sub='',score=1)=>({label,v,k,sub,score});
- function* ask(i,title,opts,source=null,kind='choice'){
+ function* ask(i,title,opts,source=null,context={}){
    if(!opts.length)return null;
-   let index=yield {i,title,source,kind,opts:opts.map(({v,...o})=>v?.id!=null?{...o,cardId:v.id,owner:v.o}:o)};
+   let index=yield {i,title,source,kind:'choice',...context,opts:opts.map(({v,...o})=>v?.id!=null?{...o,cardId:v.id,owner:v.o}:o)};
    return opts[index].v
  }
  function* yes(i,title,y='Yes',n='Skip',k,score=2){return yield* ask(i,title,[opt(y,true,k,'',score),opt(n,false)],k)}
@@ -248,6 +248,51 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(x){let to=yield* which(i,'Move '+name(x)+' to',targetsOf(x),k);move(x,to,k)}
  }
  function* spawn(k,e,i){if(!E[e]||!g.reserve[k])return;g.reserve[k]--;const x=make(k);yield* play(x,e,i);recording?.arrivals.push({...publicUnit(x),e})}
+ // Use the same legal targets for the hand preview and the actual ON PLAY
+ // decision. A move can fill an empty Queue, a swap needs two real cards.
+ function queuePlay(k,e){
+   const q=E[e].q,top=q[0]
+   if(k==='d6'&&e===0)return {blocked:'Era I has no previous Era.'}
+   if(!top)return {blocked:'The '+era(e)+' Queue is empty.'}
+   if(fixed(top))return {blocked:name(top)+' is protected.'}
+   if(k==='d6'){
+     if(!canQueue(top))return {blocked:name(top)+' cannot change Queues.'}
+     const sub='Send '+name(top)+' to '+era(e-1)
+     return {sub,title:sub+'?',opts:[opt('Move card',top,top.k,'Top of '+era(e-1),2),opt('Keep here',null,null,'Leave in '+era(e))]}
+   }
+   const opts=[]
+   const add=(n,card,label)=>opts.push({...opt(label,n,card.k,name(card)),cardId:card.id,owner:card.o})
+   if(canQueue(top))for(const n of adj(e)){
+     const other=E[n].q[0]
+     if(other&&!fixed(other)&&canQueue(other))add(n,other,'Swap with '+era(n))
+   }
+   if(q.length>1&&!fixed(q.at(-1)))add(e,q.at(-1),'Swap top and bottom')
+   if(!opts.length)return {blocked:'No eligible card to swap with '+name(top)+'.'}
+   const sub='Swap with '+opts.map(o=>o.v===e?'bottom card':era(o.v)).join(' / ')
+   return {sub,title:'Swap '+name(top),opts}
+ }
+ function* changeQueue(k,e,i){
+   const {title,opts,blocked}=queuePlay(k,e)
+   if(blocked){
+     const text=C[k].n+' · '+blocked
+     log(text)
+     const play=g.effects.find(f=>f.kind==='play'&&f.i===i&&f.k===k)
+     if(play)play.notice=text
+     return false
+   }
+   const q=E[e].q,top=q[0]
+   const target=yield* ask(i,title,opts,k,{queueEra:e})
+   if(target==null)return false
+   if(k==='d6'){
+     put(top,e-1,true)
+     log('Informant moved '+name(top)+' from '+era(e)+' to '+era(e-1)+'.')
+   }else{
+     const other=E[target].q,index=target===e?q.length-1:0
+     log('Concealer swapped '+name(top)+' in '+era(e)+' with '+name(other[index])+' in '+era(target)+'.')
+     ;[q[0],other[index]]=[other[index],top]
+   }
+   return true
+ }
  function* revise(i,e){
    const q=E[e].q,list=q.filter(x=>!fixed(x)),ordered=[]
    if(list.length<2)return false
@@ -323,17 +368,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
       return drew||!!a
     }
     case 'd4':a=yield* take('Set opposing Power to zero',foe);if(a){a.zero=g.round;if(recording)recording.mark=publicUnit(a)};yield* lose();break;
-    case 'd5':if(q.length&&!fixed(q[0])){
-      let options=adj(e).filter(n=>canQueue(q[0])&&E[n].q.length&&!fixed(E[n].q[0])&&canQueue(E[n].q[0])).map(n=>({...opt('Swap with '+era(n),n,E[n].q[0].k,name(E[n].q[0])),cardId:E[n].q[0].id,owner:E[n].q[0].o}));
-      if(q.length>1&&!fixed(q.at(-1)))options.push({...opt('Swap top and bottom',e,q.at(-1).k,name(q.at(-1))),cardId:q.at(-1).id,owner:q.at(-1).o});
-      t=yield* ask(i,'Swap '+name(q[0]),options,k);
-      if(t===e)[q[0],q[q.length-1]]=[q.at(-1),q[0]];else if(t!=null)[q[0],E[t].q[0]]=[E[t].q[0],q[0]]
-      return t!=null
-    }break;
-    case 'd6':if(e>0&&q.length&&!fixed(q[0])&&canQueue(q[0])&&(yield* yes(i,'Send '+name(q[0])+' to '+era(e-1)+'?','Move card','Keep here',k))){
-      put(q[0],e-1,true)
-      return true
-    }break;
+    case 'd5':case 'd6':return yield* changeQueue(k,e,i)
     case 'd7':
       yield* erase(yield* take('Choose a unit to erase',targets),i,false,cast)
       scene('assassin');break;
@@ -577,7 +612,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        for(let e of nums.filter(e=>e===cur||e===ce||C[h.k].t==='Event'&&here(e,i).some(y=>y.k==='d12'))){
          if(fits(h,e,i)){
            const value=h.k==='s8'&&purgedBy(i).length?11:h.k==='s4'?8:e===cur?(unit(h)?6:3):2
-           push('Play in '+era(e),'play',value,e,null,e===cur?'Current Era':'Remote play')
+           const queue=h.k==='d5'||h.k==='d6'?queuePlay(h.k,e):null
+           push('Play in '+era(e),'play',value,e,null,queue?queue.blocked||queue.sub:e===cur?'Current Era':'Remote play')
          }
        }
        if(!discardable(h))continue;
@@ -604,7 +640,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        push('Discard only','discard',0)
      }
      if(!options.some(o=>o.hand)&&!spent)options.push(opt('Pass · no legal play',{op:'end'}));
-     let {h,op,e,a}=yield* ask(i,spent?'Free abilities':'Choose a card to play or discard',options,null,'turn');
+     let {h,op,e,a}=yield* ask(i,spent?'Free abilities':'Choose a card to play or discard',options,null,{kind:'turn'});
      if(op==='end')break;
      if(op==='free'){
        used.add(a)
