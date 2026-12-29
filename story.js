@@ -1,15 +1,15 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=20'
-import {battlePlan,paintBattle,troops} from './battle.js?v=6'
-import {shardKeys,shardPlan,paintShard} from './shard.js?v=6'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan,reactionCells} from './action.js?v=21'
+import {battlePlan,paintBattle,troops} from './battle.js?v=7'
+import {shardKeys,shardPlan,paintShard} from './shard.js?v=7'
 import {loadFlight,flight,flyby,sky} from './flight.js?v=7'
 import {phaseAway,eraseLegacy,eraseEvent} from './rupture.js?v=11'
-import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=3'
+import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=4'
 import {paintStasis} from './stasis.js?v=4'
-import {reactionCells} from './action.js?v=20'
-import {cards} from './cards.js?v=3'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=22'
+import {cards} from './cards.js?v=4'
+import {agencyDeck} from './space.js?v=1'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=28'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
@@ -22,7 +22,9 @@ const score={
  d11:'axe',d12:'rift',d13:'echo',d14:'rift',d15:'magic',d16:'crash',d17:'magic',d18:'echo',d19:'rift',d20:'axe'
 }
 export const battlefields=['w2','w4','w6','w8','w10']
-export const chapterKeys=[...Object.keys(score),...battlefields,...shardKeys]
+export const spaceEvents=Object.keys(cards).filter(k=>k.startsWith('a')&&cards[k].t==='Event')
+const programs=new Set([...spaceEvents,...agencyDeck(0),...agencyDeck(1),'orbit'])
+export const chapterKeys=[...Object.keys(score),...battlefields,...shardKeys,...spaceEvents]
 const rescues=['r4','r5','r7','r9']
 const unique=xs=>xs.filter((x,i)=>xs.findIndex(y=>(x.id!=null&&y.id!=null)?x.id===y.id:x.k===y.k)===i)
 const featured=new Set(['d11','d13','d15','f9','r6','r8','r10'])
@@ -34,6 +36,9 @@ export function storyPlan(scene){
  if(scene.kind==='battle')return battlePlan(scene)
  if(scene.kind==='assassin')return actionPlan('assassin',scene.cast,scene.fromRight,'d7',scene)
  const k=scene.source
+ // Research and sabotage resolve on the rockets. The archive has a
+ // Courier demonstration for each Event, never an activation film.
+ if(programs.has(k)||scene.mode==='a'&&k==='funding')return null
  if(shardKeys.includes(k))return shardPlan(scene)
  const event=courierEvent(scene)
  if(event)return {key:'story',scene,courier:true,targets:[],cuts:[],
@@ -41,7 +46,10 @@ export function storyPlan(scene){
  if(k==='d20'||scene.copied?.k==='d20'){
    const target=scene.mark?.k
    const files={main:roll('d20')}
-   if(canTarget('d20',target))files.legacy='assets/'+target+'.webp'
+   if(canTarget('d20',target)){
+     const art=scene.mode==='a'&&target==='funding'?'space-funding':target
+     files.legacy='assets/'+art+'.webp'
+   }
    return {key:'story',scene,files,targets:[],cuts:[],iconoclast:true,
      audio:root+(files.legacy?'iconoclast':'cloth')+'.mp3'}
  }
@@ -96,6 +104,8 @@ export function storyPlan(scene){
 // The gallery and offline review share the same casting rules. The live
 // match always supplies its own resolved participants, including protectors.
 export function inScenario(mode,k){
+ if(k==='funding')return mode==='s'||mode==='a'
+ if(programs.has(k))return mode==='a'
  if(!Object.hasOwn(reactionCells,k))return false
  if(!historic({k}))return true
  if(troops.includes(k))return mode==='w'
@@ -140,7 +150,8 @@ const examples={d1:'d17',d20:'s3',d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18
 export function preview(source,target=examples[source]){
  target=target||examples[source]
  if(target&&!canTarget(source,target))return null
- const e=/^[frwps]\d+$/.test(source)?Math.floor((Number(source.slice(1))-1)/2):2
+ const e=/^[frwpsa]\d+$/.test(source)?Math.floor((Number(source.slice(1))-1)/2):2
+ if(spaceEvents.includes(source))return {...preview('d1',source),mode:'a',e}
  const base={kind:'story',source,sourceId:50,i:0,e,cast:[],exchanges:[],arrivals:[],moves:[],losses:[]}
  if(battlefields.includes(source))return {...base,kind:'battle',faction:'Allies'}
  const who={k:target,id:target===source&&source==='s7'?50:51,i:['f9','f10','d15','d18','r4','r7','s4','s7','s8','w1','w3','w7','w9'].includes(source)?0:1}

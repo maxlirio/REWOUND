@@ -1,20 +1,28 @@
-import {cards as C} from './cards.js?v=3';
+import {cards as C} from './cards.js?v=4';
+import {parts,factions,agencyDeck} from './space.js?v=1';
 export const eras=['I','II','III','IV','V'], nums=[0,1,2,3,4], sides=[0,1];
 export const scenarios={
  f:['The French Revolution','1789 – 1794','Control Robespierre and erase him with Fall of Robespierre in the same Era.','f2'],
  r:['The Ides of March','44 BC','Protectors must purge three Historical Assassins. The Republic needs two in Era V when it Secures The Ides of March.','r5'],
  w:['World War II','1940 – 1945','Capture and hold four of the five Battlefields at once. Send your Commander to retake lost ground.','w9'],
  p:['The Protestant Reformation','1415 – 1555','Hold a token majority in at least three Eras when Peace of Augsburg resolves.','p1'],
- s:['The Shard of Time Travel','The future','When Going Public is Secured while Era V is current, the player with fewer purged Revisionists wins. Initiative breaks a tie.','s8']
+ s:['The Shard of Time Travel','The future','When Going Public is Secured while Era V is current, the player with fewer purged Revisionists wins. Initiative breaks a tie.','s8'],
+ a:['The Space Race','1957 – 1969','Research five parts, launch your rocket and Secure a Historical card in flight to reach orbit.','a9']
 };
 export const pool=Array.from({length:20},(_,i)=>'d'+(i+1)), chiefs=pool.slice(0,6).map(k=>k.replace('d','c')), starter=[2,3,4,6,7,8,9,13,14,19].map(i=>'d'+i);
-export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k), rev=x=>cmd(x)||pool.includes(x.k)&&unit(x), historic=x=>!cmd(x)&&!pool.includes(x.k)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper','funding'].includes(x.k);
+export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k), rev=x=>cmd(x)||pool.includes(x.k)&&unit(x), historic=x=>!cmd(x)&&!pool.includes(x.k)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10','orbit'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper','funding'].includes(x.k);
 const repeatable=x=>x.k==='d11'||x.k==='d15';
+const usesFunding=mode=>mode==='s'||mode==='a'
+const spaceEvent=k=>/^(?:a(?:[1-9]|10)|us(?:a|sr)[1-5]|orbit)$/.test(k)
+const permitsSabotage=k=>['a4','a7','a8','usa3','usa5','ussr3','ussr5'].includes(k)
+const grantsFunding=k=>['a3','a10','usa1','usa2','ussr1','ussr2'].includes(k)
+const grantsDraw=k=>['a4','usa4','ussr4'].includes(k)
 const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let i=a.indexOf(x);if(i>=0)a.splice(i,1)}, total=a=>a.reduce((s,v)=>s+v,0);
 export function validSet(c,mode){
+ const size=mode==='a'?5:10
  return !!c&&typeof c==='object'&&!Array.isArray(c)&&chiefs.includes(c.chief)&&
-   (mode==='s'&&c.rewind==null||Number.isInteger(c.rewind)&&c.rewind>=1&&c.rewind<=4)&&
-   Array.isArray(c.picks)&&c.picks.length===10&&new Set(c.picks).size===10&&c.picks.every(k=>pool.includes(k))
+   (mode==='a'?c.rewind==null:mode==='s'&&c.rewind==null||Number.isInteger(c.rewind)&&c.rewind>=1&&c.rewind<=4)&&
+   Array.isArray(c.picks)&&c.picks.length===size&&new Set(c.picks).size===size&&c.picks.every(k=>pool.includes(k))
 }
 export function game(mode,players,side,init,seed,{paced=false}={}){
  if(!Object.hasOwn(scenarios,mode)||!players.every(p=>validSet(p,mode))||players[0].chief===players[1].chief)throw Error('Invalid setup');
@@ -22,10 +30,19 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  let fromRight=!!(seed&1)
  let uid=0,make=(k,o=null)=>({k,o,id:++uid}),rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
- const P=players.map(({name,chief,picks,rewind},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:mode==='s'?[]:[rewind]}));
+ const P=players.map(({name,chief,picks,rewind},i)=>{
+   const p={name,chief:make(chief,i),hand:[],deck:picks.map(k=>make(k,i)),discard:[],rew:usesFunding(mode)?[]:[rewind]}
+   if(mode==='p')p.deck.push(make(i===side?'luther':'pope'))
+   if(mode==='a'){
+     p.deck.push(...agencyDeck(Number(i!==side)).map(k=>make(k,i)))
+     p.rocket=[];p.reinforced=[];p.flight=false
+   }
+   shuffle(p.deck)
+   return p
+ })
  const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
 
- const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:mode==='s'?{funding:15}:{},serial:0};
+ const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:usesFunding(mode)?{funding:15}:{},serial:0};
  const log=s=>{g.log.unshift(s);g.log.length=Math.min(70,g.log.length)},who=i=>P[i].name, all=()=>E.flatMap(b=>b.rows), row=e=>E[e]?.rows||[], here=(e,i)=>row(e).filter(x=>x.i===i), us=(e,i)=>here(e,i).filter(unit), loc=x=>E.findIndex(b=>b.rows.includes(x)), zone=i=>loc(P[i].chief)===-1&&!E.some(b=>b.q.includes(P[i].chief));
  const muted=x=>x.silence>=g.round||historic(x)&&unit(x)&&here(loc(x),1-x.i).some(a=>a.k==='p9'&&!(a.silence>=g.round));
  const val=x=>{let e=loc(x);return x.zero===g.round||x.silence>=g.round?0:((C[x.k].p||0)+(historic(x)&&unit(x)&&E[e]?.flags[x.i]>0&&here(e,x.i).some(b=>b.k==='p8')?1:0))};
@@ -33,7 +50,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
  const discardable=x=>x.k!=='f7'&&(mode!=='s'||!unit(x))
  const legacy=x=>C[x.k].t==='Legacy'
- const canQueue=x=>mode!=='s'||!legacy(x)
+ const canQueue=x=>!usesFunding(mode)||!legacy(x)
  const funding=(i,e)=>(e==null?all():row(e)).filter(x=>x.k==='funding'&&x.i===i)
  const purgedBy=i=>g.ban.filter(x=>x.o===i&&rev(x))
  const delayed=new Set()
@@ -71,7 +88,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          const amount=b.flags[j]-flags[n][j]
          return amount?[{e:n,i:j,k:j===side?'pam':'bull',amount}]:[]
        }))
-       if(showFilm)g.scene=film
+       // Space Race changes are visible on the two rockets themselves.
+       if(showFilm&&!spaceEvent(x.k))g.scene=film
        else if(film.after)g.scene=film.after
      }
    }
@@ -115,10 +133,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function fundingChange(i,e,amount){
    if(!paced)return
+   if(mode==='a'&&!spaceEvent(recording?.source))return
    let film=recording
    if(!film){film=story('funding',e,i);appendScene(film)}
    // Iconoclast already shows the erased coin, including when Echo copies it.
-   else if(!/^s\d+$/.test(film.source)&&film.mark?.k!=='funding'){
+   else if(!spaceEvent(film.source)&&!/^s\d+$/.test(film.source)&&film.mark?.k!=='funding'){
      while(film.after)film=film.after
      if(film.source!=='funding')film=film.after=story('funding',e,i)
    }
@@ -128,6 +147,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    else changes.push({k:'funding',e,i,amount})
  }
  function gainFunding(i,e){
+   // A single agency cannot tie up all 15 tokens and freeze its rival out.
+   if(mode==='a'&&funding(i).length>=10)return false
    if(!g.reserve.funding)return
    g.reserve.funding--
    place(make('funding'),e,i)
@@ -258,9 +279,12 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  // The two smaller machines have local accounts. Other costs explicitly
  // permit spending from across the timeline. Never spend another side's coins.
  const budget=(x,i)=>funding(i,['s3','s6'].includes(x.k)?loc(x):null)
- const minimum=(i,cost)=>cost>1&&all().some(x=>x.k==='s1'&&x.i===i&&!muted(x))?cost-1:cost
+ // Donovan's passive compares the Legacy's and Donovan's positions, even
+ // for remote actions. Use this both when offering and paying for an action.
+ const minimum=(x,i,cost)=>mode==='s'&&cost>1&&legacy(x)&&x.i===i&&
+   all().some(d=>d.k==='s1'&&d.i===i&&!muted(d)&&loc(d)<loc(x))?cost-1:cost
  function* payFunding(x,i,cost){
-   const coins=budget(x,i),low=legacy(x)?minimum(i,cost):cost
+   const coins=budget(x,i),low=minimum(x,i,cost)
    if(coins.length<low)return false
    if(low<cost&&(coins.length<cost||(yield* yes(i,'Use '+C.s1.n+'’s discount?','Pay '+low+' Funding','Pay '+cost+' Funding','s1',5))))cost=low
    for(let left=cost;left;left--){
@@ -270,6 +294,100 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      rm(coins,coin);purge(coin)
    }
    return true
+ }
+ // Parts are physical slots in one player's vehicle. Prerequisites and
+ // exposure use the same graph so removing a part never strands another.
+ function projects(i,k,balance=funding(i).length){
+   const mine=P[i].rocket,{rocket:theirs,reinforced}=P[1-i]
+   const build=[],remove=[]
+   for(const [n,part] of parts.entries()){
+     if(!mine.includes(n)&&part.cost<=balance&&part.requires.every(id=>mine.includes(id)))build.push(n)
+     if(!balance||!permitsSabotage(k)||reinforced.includes(n))continue
+     if(theirs.includes(n)&&!theirs.some(id=>parts[id].requires.includes(n)))remove.push(n)
+   }
+   return {build,remove}
+ }
+ function* project(x,i){
+   const {build,remove}=projects(i,x.k)
+   if(!build.length&&!remove.length){
+     if(P[i].rocket.length<parts.length)log(who(i)+' cannot afford a project yet.')
+     return
+   }
+   const mine=P[i].rocket,theirs=P[1-i].rocket
+   const skip=opt('Skip',null,null,'Save Funding',2)
+   const both=build.length&&remove.length
+   const final=mine.length===parts.length-1&&build.length>0
+   // Intercept an airborne rival first, then complete the rocket.
+   // An early attack on a lone engine rarely justifies postponing a build.
+   const attack=P[1-i].flight?18:final?1:theirs.length>=parts.length-1?11:theirs.length>=3?7:theirs.length===2?5:1
+   let rocket=build.length?'research':'sabotage'
+   if(both){
+     rocket=yield* ask(i,name(x),[
+       opt('[RESEARCH]','research',x.k,'Install a part',final?14:7),
+       opt('[SABOTAGE]','sabotage',x.k,'Remove an exposed rival part · 1 Funding',attack),
+       skip
+     ],x.k)
+     if(!rocket)return
+   }
+   const building=rocket==='research'
+   const options=(building?build:remove).map(n=>{
+     const {name,cost}=parts[n],price=building?cost:1
+     return {...opt(name,n,x.k,price+' Funding',building?8:attack),part:n,cost:price}
+   })
+   if(!both)options.push(skip)
+   const title=building?'[RESEARCH] Install a part':'[SABOTAGE] Remove a rival part'
+   const n=yield* ask(i,title,options,x.k,{rocket,...(x.id!=null&&{originId:x.id})})
+   if(n==null)return
+   const cost=building?parts[n].cost:1
+   if(!(yield* payFunding(x,i,cost)))return
+   if(building)mine.push(n)
+   else{
+     rm(theirs,n)
+     if(P[1-i].flight){
+       P[1-i].flight=false
+       log(who(1-i)+' must rebuild and launch again.')
+     }
+     // Remember this slot even while empty. Its replacement, paid for at
+     // the ordinary build cost, cannot be sabotaged a second time.
+     P[1-i].reinforced.push(n)
+   }
+   const result=building?'installed '+parts[n].name:'sabotaged '+who(1-i)+'’s '+parts[n].name
+   log(who(i)+' '+result+' for '+cost+' Funding.')
+   if(recording)recording.project=result
+ }
+ function reachOrbit(i,reason){
+   win(i,factions[Number(i!==side)]+' reached orbit '+reason+'.')
+ }
+ // A single shared milestone, never owned by a player or shuffled into a deck.
+ let orbitalInsertion
+ function* agencyResearch(){
+   // The grant continues after Era V empties. Launch only after all
+   // Secures to give the other player a full turn to respond.
+   const order=[g.init,1-g.init]
+   for(const i of order)gainFunding(i,g.cur)
+   for(const i of order){
+     const k=i===side?'aA':'aB',p=P[i]
+     if(p.rocket.length<parts.length)yield* project({k},i)
+     if(p.flight||p.rocket.length<parts.length||funding(i).length<2)continue
+     if(!(yield* yes(i,'Pay 2 Funding to launch your rocket?','[LAUNCH]','Skip',k,18)))continue
+     if(!(yield* payFunding({k},i,2)))continue
+     p.flight=true
+     log(who(i)+' launched for 2 Funding. Secure a Historical card to reach orbit.')
+   }
+   // Ignore stranded cards moved into earlier Eras by Informant.
+   if(P.some(p=>p.flight)&&!E.slice(g.cur).some(b=>b.q.some(historic))){
+     orbitalInsertion??=make('orbit')
+     put(orbitalInsertion,g.cur)
+     log(name(orbitalInsertion)+' enters the '+era(g.cur)+' Queue.')
+   }
+ }
+ function* spacePlay(x,e,i){
+   if(grantsFunding(x.k))gainFunding(i,e)
+   if(grantsDraw(x.k))draw(i,1)
+   yield* project(x,i)
+   // Events enter the controller's discard for replay. Only Secure grants
+   // the base Funding reward. A later play only repeats the printed effect.
+   yield* dest(x,i)
  }
  function* combustion(x,i){
    const canPay=funding(i).length>=2
@@ -400,6 +518,11 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    return !!(changed||mark||moves.length||arrivals.length||losses.length||restored)
  }
  function* effect(k,x,e,i,tie=false,echo=[]){
+   if(k==='orbit'){
+     remove(x)
+     return gainFunding(i,e)
+   }
+   if(spaceEvent(k))return yield* spacePlay(x,e,i)
    let j=1-i,b=E[e],q=b.q,a,t,u;
    // Resolve protection first. Store only the public participants who actually left.
    const cast=[]
@@ -674,7 +797,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        let push=(label,op,score,e,a,sub='')=>options.push({...opt(label,{h,op,e,a},a?.k||h.k,sub,score),hand:h.id,e,op,actionId:a?.id});
        for(let e of nums.filter(e=>e===cur||e===ce||C[h.k].t==='Event'&&here(e,i).some(y=>y.k==='d12'))){
          if(fits(h,e,i)){
-           const value=h.k==='s8'&&purgedBy(i).length?11:h.k==='s4'?8:e===cur?(unit(h)?6:3):2
+           let value=h.k==='s8'&&purgedBy(i).length?11:h.k==='s4'?8:e===cur?(unit(h)?6:3):2
+           if(spaceEvent(h.k)){
+             const grant=grantsFunding(h.k)&&g.reserve.funding>0&&funding(i).length<10
+             const {build,remove}=projects(i,h.k,funding(i).length+Number(grant))
+             if(remove.length&&P[1-i].flight)value=22
+             else if(build.length)value=p.rocket.length===parts.length-1?18:9
+             else if(remove.length&&P[1-i].rocket.length>=parts.length-1)value=11
+             else if(grant||grantsDraw(h.k))value=8
+           }
            const queue=h.k==='d5'||h.k==='d6'?queuePlay(h.k,e):null
            push('Play in '+era(e),'play',value,e,null,queue?queue.blocked||queue.sub:e===cur?'Current Era':'Remote play')
          }
@@ -690,10 +821,10 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          if((passage||repeatable(a))&&!actionTargets(a,i).length)continue
          if(a.k==='p2'&&!E[loc(a)].flags.some(Boolean))continue
          if(a.k==='p6'&&(!E[loc(a)].flags[i]||!(i===side?available():adj(loc(a)).some(n=>E[n].flags[side]))))continue
-         if(a.k==='s3'&&budget(a,i).length<minimum(i,2))continue
+         if(a.k==='s3'&&budget(a,i).length<minimum(a,i,2))continue
          if(a.k==='s5'&&!funding(1-i,loc(a)).length)continue
          if(a.k==='s6'&&!budget(a,i).length)continue
-         if(a.k==='s9'&&(cur<=2||budget(a,i).length<minimum(i,3)))continue
+         if(a.k==='s9'&&(cur<=2||budget(a,i).length<minimum(a,i,3)))continue
          const ability=C[a.k].r.find(r=>r.startsWith('ACTION')).split(' / ').at(-1)
          const score=a.k==='s5'||a.k==='s6'?7:a.k==='s3'?5:a.k==='s9'&&purgedBy(i).length>purgedBy(1-i).length?8:1
          push('Use '+name(a),'action',score,loc(a),a,passage?'Erase a friendly or opposing unit '+(a.k==='c2'?'after '+era(g.cur):'before '+era(loc(a))):ability)
@@ -801,7 +932,8 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      if(!unit(y)||from===loc(y))continue
      changes.push(name(y)+(loc(y)<0?' left '+era(from):' moved to '+era(loc(y))))
    }
-   if(mode==='s'){
+   if(usesFunding(mode)){
+     if(recorded?.project)changes.push(who(i)+' '+recorded.project)
      for(let film=recorded;film;film=film.after)for(const change of film.changes||[]){
        if(change.k==='funding')changes.push(who(change.i)+' '+(change.amount>0?'+':'')+change.amount+' Funding in '+era(change.e))
      }
@@ -862,7 +994,12 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(historic(x)){
      for(let y of here(e-1,i).filter(z=>z.k==='f1'))yield* dest(y,1-i);
      if(mode==='p'&&!claimed[e][i]&&flag(e,i))claimed[e][i]=true
-     if(mode==='s')gainFunding(i,e)
+     if(usesFunding(mode))gainFunding(i,e)
+     if(mode==='a'&&P[i].flight){
+       if(x.k==='orbit')remove(x)
+       else yield* dest(x,i)
+       reachOrbit(i,'by Securing '+name(x)+' in flight')
+     }
    }
    if(field(x)){yield* battle(x,e,i);return}
    if(x.k==='r10'){
@@ -946,7 +1083,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        film.moves.push({...publicUnit(coin),from,to,via:'funding'})
      }
      log(who(i)+' moves '+count+' Funding from '+era(from)+' to '+era(to)+'.')
-     appendScene(film)
+     if(mode==='s')appendScene(film)
    }
  }
  function finishTrips(){
@@ -960,6 +1097,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    for(let n of nums)if(n!==e&&row(n).some(cmd)&&eligible(E[n].q[0]))yield* secure(E[n].q[0],n);
    g.phase='Cleanup';
    if(mode==='s')finishTrips()
+   if(mode==='a')yield* agencyResearch()
    for(let i of [g.init,1-g.init]){
      let ce=loc(P[i].chief);
      if(ce<0)continue;
@@ -983,7 +1121,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        const bulls=E[e].flags[1-side]
        for(let n=0;n<bulls;n++)flip(e,side)
      }
-     if(mode==='s')yield* carryFunding(e,next)
+     if(usesFunding(mode))yield* carryFunding(e,next)
      pursue(e,next)
      g.cur=next
    }
@@ -1001,7 +1139,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
          i=1-i
        }
        yield* resolve();
-       if(!P.some(p=>p.deck.length+p.hand.length+p.discard.length)&&!E.some(b=>b.q.some(eligible))){g.win=2;g.reason='Both decks and Queues are exhausted.';return}
+       if(mode!=='a'&&!P.some(p=>p.deck.length+p.hand.length+p.discard.length)&&!E.some(b=>b.q.some(eligible))){g.win=2;g.reason='Both decks and Queues are exhausted.';return}
        if(!P.some(p=>p.deck.length+p.hand.length+p.discard.length))yield* ask(g.init,'Both decks are empty',[opt('Resolve next round',true)])
      }
    }catch(err){if(err!==finished)throw err}

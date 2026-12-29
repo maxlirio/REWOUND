@@ -1,7 +1,7 @@
 // The host supplies legal choices. Every gesture ends in one of those choices,
 // never a client-side mutation of a Queue, hand, stock or unit.
-import {cards as C} from './cards.js?v=3'
-import {era,cmd,token} from './engine.js?v=27'
+import {cards as C} from './cards.js?v=4'
+import {era,cmd,token} from './engine.js?v=28'
 
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(action,text,style='',description='')=>'<button type="button" data-a="'+action+'" class="'+style+'"'+(description?' title="'+esc(description)+'"':'')+'>'+esc(text)+'</button>'
@@ -271,6 +271,25 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
  function setupChoice(){
    bar.classList.add('targeting')
    const note=bar.querySelector('small')
+   if(p.rocket){
+     const build=p.rocket==='research'
+     for(const o of opts){
+       if(o.part==null)continue
+       const piece=$('.rocket-piece[data-slot="'+o.part+'"]'),card=$('.part-card[data-part="'+o.part+'"]')
+       const title=(build?'Install ':'Sabotage ')+o.label+' · '+o.cost+' Funding'
+       mark(card,o.index,null,title)
+       mark(piece,o.index,null,title)
+       route(build?card:piece,build?piece:$('.scrap-part'),title,()=>submit(o.index),o.index,build?'Install':'Remove')
+     }
+     note.textContent=build?'Drag a part to its slot or tap to install.':'Drag a part to Sabotage or tap to remove it.'
+     served=true
+     return
+   }
+   if($('.project-options')){
+     served=true
+     note.textContent='Choose a project or save your Funding.'
+     return
+   }
    if(p.carry)return carryFunding(note)
    if(p.orderEra!=null){
      reorder()
@@ -410,7 +429,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    d.ghost.className='carried'
    d.ghost.removeAttribute('data-a')
    d.ghost.setAttribute('aria-hidden','true')
-   d.w=Math.max(54,Math.min(136,d.source.getBoundingClientRect().width*1.03))
+   d.w=Math.max(54,Math.min(136,(d.source.matches('.part-card')?image:d.source).getBoundingClientRect().width*1.03))
    d.ghost.style.width=d.w+'px'
    document.body.append(d.ghost)
    d.source.classList.add('lifted')

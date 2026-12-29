@@ -62,18 +62,18 @@ In the archive, select a target to narrow the available films. Open **Cast & bat
 
 ## Historical chapters
 
-| No. | French Revolution | Reformation | Ides of March | World War II | The Shard of Time Travel |
-| --- | --- | --- | --- | --- | --- |
-| 01 | Tennis Court Oath | John Huss | Mark Antony | Evacuation of Dunkirk | Donovan Hiedrich |
-| 02 | Storming of the Bastille | The Ninety-Five Theses | Dictator for Life | Battle of Britain | Project Rewind |
-| 03 | Lafayette | Philipp Melanchthon | The Lupercalia | Operation Barbarossa | Kairos 1.0 |
-| 04 | March on Versailles | Diet of Worms | Gaius Cassius | Battle of Moscow | Unscheduled Combustion |
-| 05 | Flight to Varennes | Frederick the Wise | Marcus Brutus | Battle of Midway | Historical Rights Activists |
-| 06 | Olympe de Gouges | German New Testament | Calpurnia’s Dream | Stalingrad | Kairos 2.0 |
-| 07 | Robespierre | Augsburg Confession | Decimus Brutus | Operation Husky | Dr. Eames |
-| 08 | Reign of Terror | Schmalkaldic League | Artemidorus’s Warning | Monte Cassino | Breakthrough |
-| 09 | Napoleon Bonaparte | Charles V | Gaius Trebonius | D-Day | Kairos 3.0 |
-| 10 | Fall of Robespierre | Peace of Augsburg | The Ides of March | Battle of the Bulge | Going Public |
+| No. | French Revolution | Reformation | Ides of March | World War II | The Shard of Time Travel | The Space Race |
+| --- | --- | --- | --- | --- | --- | --- |
+| 01 | Tennis Court Oath | John Huss | Mark Antony | Evacuation of Dunkirk | Donovan Hiedrich | Sputnik 1 |
+| 02 | Storming of the Bastille | The Ninety-Five Theses | Dictator for Life | Battle of Britain | Project Rewind | Explorer 1 |
+| 03 | Lafayette | Philipp Melanchthon | The Lupercalia | Operation Barbarossa | Kairos 1.0 | Luna 2 |
+| 04 | March on Versailles | Diet of Worms | Gaius Cassius | Battle of Moscow | Unscheduled Combustion | Mercury Seven |
+| 05 | Flight to Varennes | Frederick the Wise | Marcus Brutus | Battle of Midway | Historical Rights Activists | Vostok 1 |
+| 06 | Olympe de Gouges | German New Testament | Calpurnia’s Dream | Stalingrad | Kairos 2.0 | Friendship 7 |
+| 07 | Robespierre | Augsburg Confession | Decimus Brutus | Operation Husky | Dr. Eames | First Spacewalk |
+| 08 | Reign of Terror | Schmalkaldic League | Artemidorus’s Warning | Monte Cassino | Breakthrough | Gemini Docking |
+| 09 | Napoleon Bonaparte | Charles V | Gaius Trebonius | D-Day | Kairos 3.0 | Saturn V |
+| 10 | Fall of Robespierre | Peace of Augsburg | The Ides of March | Battle of the Bulge | Going Public | Earthrise |
 
 There are also twenty deck cards, four Rewinds, Martin Luther and Pope Leo X. Public events are assembled after targeting and protection. Private hands, rejected choices and hidden draws do not drive cinematics.
 
@@ -97,6 +97,10 @@ The archive has 31 directed matchups at printed Power. The rules allow equal or 
 
 Stalker plays only when its passive actually moves it at the end of an Era. The departure and arrival Queues share one clock and one painting. The painted blue fracture occupies the gutter between them. An empty Era in the middle folds away for the crossing, then the original board returns. Keep the watch on the near wrist and alternate the arm swing opposite the stepping leg. The caption uses the actual departure and arrival. Two simultaneous Stalkers share a crossing and the caption counts them. A cleanup film finishes first. A deployment, a blocked move or another card moving Stalker never triggers this sequence.
 
+## The Space Race
+
+During play, the hangar shows research, sabotage and flight. The historical chapter previews in the cinema show Courier interacting with each milestone. Each 12-second finale assembles the winning rocket, cuts to liftoff, then shows its spacecraft above Earth. The US program uses the Saturn V and the Soviet program uses the N1.
+
 ## The Shard of Time Travel
 
 Iconoclast shows the chosen Legacy in a window of time. On contact the artwork turns blue and blows away, leaving the plaza empty. The same shot applies when Echo copies the ability. Without a target, the hammer stays down. The gallery lets you preview all 13 Legacies, including Funding and both Reformation tokens.
@@ -119,6 +123,6 @@ Check [the Commander gestures](order.js) in the Queue and at full size. Lin begi
 
 ## Review catalogue
 
-[review.js](review.js) builds 645 screens with 1,929 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, thirteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
+[review.js](review.js) builds 675 screens with 2,018 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, fifteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
 
 When adding a unit, follow the [art checklist](ART-DIRECTION.md), update the assignments and run the rules, rendering and two-browser tests. Refresh the review and index before publishing.

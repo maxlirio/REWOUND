@@ -155,7 +155,7 @@ try{
    await p.setViewportSize({width,height:width===390?844:900})
    await tap('practice')
    await tap('scenario:s')
-   assert.equal(await p.locator('.scenario').count(),5)
+   assert.equal(await p.locator('.scenario').count(),6)
    assert.equal(await p.locator('.scenario.picked .scenario-index').textContent(),'V')
    await p.waitForTimeout(450)
    await shot('shards-'+width)

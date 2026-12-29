@@ -1,14 +1,16 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=19'
-import {matchups,encounter} from './battle.js?v=6'
-import {theater,finale} from './cinema.js?v=26'
+import {agencyDeck} from './space.js?v=1'
+import {raceSummary,assembly,hangar} from './space-board.js?v=1'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=20'
+import {matchups,encounter} from './battle.js?v=7'
+import {theater,finale} from './cinema.js?v=27'
 import {mixer} from './sound.js?v=6'
 
-import {cards as C} from './cards.js?v=3';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=27';
+import {cards as C} from './cards.js?v=4';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=28';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
-import {boardInput} from './board-input.js?v=3'
+import {boardInput} from './board-input.js?v=4'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
@@ -35,9 +37,9 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>';
 const shardArtVersion=k=>k==='s5'?'?v=3':k==='s9'?'?v=2':''
 const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+shardArtVersion(k)+'">';
-const updatedFaces=new Set(['bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB'])
-const faceURL=(k,owner=me)=>'faces/'+k+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':shardArtVersion(k));
-const face=(k,owner=me)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner)+'" draggable="false">';
+const updatedFaces=new Set(['s1','bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB'])
+const faceURL=(k,owner=me,space=mode==='a')=>'faces/'+(space&&k==='funding'?'space-funding':k)+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':shardArtVersion(k));
+const face=(k,owner=me,space)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner,space)+'" draggable="false">';
 const tag=t=>'<span class="tag">'+t+'</span>', disabled=v=>v?'disabled':'', tip=t=>'title="'+esc(t)+'" aria-label="'+esc(t)+'"';
 const dialog=(html,cl='')=>{clearLook();dlg.className=cl;dlg.innerHTML=btn('close',icon('close'),'corner',tip('Close'))+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
 const title=(t,k)=>tag(k)+'<h2>'+t+'</h2>';
@@ -61,6 +63,9 @@ function toggleSound(){
 }
 const coin=()=>crypto.getRandomValues(new Uint32Array(1))[0], rand=a=>a[coin()%a.length];
 let screen='home',practice=false,me=0,code='',net=null,status='',mode='f',side=0,init=0,chief='c1',picks=[...starter],rewindPick=null,names=['',''],sets=[null,null],mine=false,engine=null,view=null,filter='Deck',offer=null,botTimer,guestInfo=null,roundId=0;
+const deckLimit=()=>mode==='a'?5:10
+const starterPicks=()=>starter.slice(0,deckLimit())
+const program=()=>agencyDeck(Number(me!==side))
 const other=()=>1-me, label=i=>esc(names[i]||['Blue','Red'][i]), role=i=>mode==='f'?'Revisionist':mode==='s'?C.sA.n:C[mode+(side===i?'A':'B')].n;
 const settings=()=>btn('sound',icon(muted?'mute':'sound'),'bare',tip(muted?'Enable sounds':'Mute sounds'))+btn('full',icon('full'),'bare',tip('Fullscreen (F)'));
 const header=(extra='')=>'<header>'+btn('home','<img src="mark.svg" alt=""> Rewound','brand')+extra+'<div class="tools">'+btn('guide',icon('book')+'<span>How to play</span>','bare',tip('How to play'))+settings()+'</div></header>';
@@ -99,11 +104,11 @@ function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','
 function scenarios(ai){
  screen='scenarios';practice=ai;document.body.className='inner selecting';
  root.innerHTML=header()+'<section class="shell"><div class="pagehead">'+title('Choose a scenario',ai?'Practice':'Play online')+'</div><div class="scenarios">'+
- Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,'<i class="scenario-index">'+eras[i]+'</i><img class="vista" alt="" src="assets/scene-'+k+'.webp">'+'<div>'+tag(date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''),'aria-pressed="'+(mode===k)+'"')).join('')+
+ Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,'<i class="scenario-index">'+(eras[i]||'VI')+'</i><img class="vista" alt="" src="assets/scene-'+k+'.webp">'+'<div>'+tag(date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''),'aria-pressed="'+(mode===k)+'"')).join('')+
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
  enter()
 }
-function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
+function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=starterPicks();rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 function startRoom(k,i){
  resetLobby();me=i;code=k;side=coin()%2;init=coin()%2;
  if(!i){names[1]=practice?'The Archivist':'';roundId=coin()}
@@ -138,10 +143,10 @@ function receive(m){
   if(m.type==='move'&&engine&&m.serial===view.serial)act(1,m.index);
   if(m.type==='end'&&engine)finish(1,m.what)
  }else{
-  if(m.type==='invalid'&&m.id===roundId&&!engine){mine=false;setup();toast('Check your deck and choose one Rewind.')}
+  if(m.type==='invalid'&&m.id===roundId&&!engine){mine=false;setup();toast(mode==='a'?'Choose five deck cards.':mode==='s'?'Check your deck.':'Check your deck and choose one Rewind.')}
   if(m.type==='taken'){toast('That Commander was claimed. Choose another.');mine=false;setup()}
   if(m.type==='lobby'&&S[m.mode]){
-   if(roundId!==m.id){cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
+   if(roundId!==m.id){mode=m.mode;picks=starterPicks();cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
    if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
@@ -168,12 +173,12 @@ function deckTile(k){
  return '<div class="deck-slot '+(active?'selected':'')+'">'+btn('detail:'+k,pic(k)+'<span>'+C[k].n+'<small>'+C[k].t+(unit({k})?' · '+C[k].p+' Power':'')+'</small></span>','deck-inspect')+edit+'</div>'
 }
 function deckSummary(){
- return '<div class="deck-count" aria-live="polite"><b>'+picks.length+' / 10</b> · '+C[chief].n+'<div aria-hidden="true">'+Array.from({length:10},(_,j)=>'<i class="'+(j<picks.length?'filled':'')+'"></i>').join('')+'</div></div>'
+ return '<div class="deck-count" aria-live="polite"><b>'+picks.length+' / '+deckLimit()+'</b>'+(mode==='a'?' + 5 Historical':'')+' · '+C[chief].n+'<div aria-hidden="true">'+Array.from({length:deckLimit()},(_,j)=>'<i class="'+(j<picks.length?'filled':'')+'"></i>').join('')+'</div></div>'
 }
 function togglePick(k){
  if(mine||!pool.includes(k))return
  if(picks.includes(k))picks=picks.filter(v=>v!==k)
- else if(picks.length<10)picks.push(k)
+ else if(picks.length<deckLimit())picks.push(k)
  else{
    dialog(title('Replace a card','Adding '+esc(C[k].n))+'<p>Choose a card to take out of your deck.</p><div class="swaps">'+picks.map(old=>btn('swap:'+k+':'+old,pic(old)+esc(C[old].n),'swap')).join('')+'</div>','swapmenu')
    return
@@ -209,18 +214,19 @@ function setup(){
  '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
 
  '<div class="bench"><section class="captain"><div class="sectionhead"><h3>Commander</h3></div><div class="biography">'+captain()+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<span>'+C[k].n.split(' ')[0]+'</span>','chief '+(k===chief?'picked':''),tip(C[k].n+(k===taken?' · Opponent’s Commander':''))+' aria-pressed="'+(k===chief)+'" '+disabled(mine||k===taken))).join('')+'</div></section>'+
- '<section class="roster"><div class="sectionhead"><h3>Starting deck</h3>'+btn('preset',icon('time')+' Starter deck','bare',disabled(mine))+'</div><p>'+(mode==='p'?C[me===side?'luther':'pope'].n+' joins as your eleventh card.':mode==='s'?'No Rewind card. Only non-units can pay discard costs.':'Choose ten cards. Use + to swap in a new card.')+'</p>'+
+ '<section class="roster"><div class="sectionhead"><h3>Starting deck</h3>'+btn('preset',icon('time')+' Starter deck','bare',disabled(mine))+'</div><p>'+(mode==='p'?C[me===side?'luther':'pope'].n+' joins as your eleventh card.':mode==='a'?'Choose five cards. Your five Historical cards below complete the deck.':mode==='s'?'No Rewind card. Only non-units can pay discard costs.':'Choose ten cards. Use + to swap in a new card.')+'</p>'+
 
+ (mode==='a'?'<div class="agency-deck" aria-label="Five included Historical cards">'+program().map(k=>btn('detail:'+k,pic(k)+'<span>'+C[k].n+'</span>','program-card',tip(C[k].n+' · Included'))).join('')+'</div>':'')+
  '<div class="pool">'+pool.map(deckTile).join('')+'</div></section></div></section>'+
  '<div class="ready">'+deckSummary()+btn('ready',rewindLabel(),'gold',disabled(!canPrepare()))+'</div>';
  updateConnection();window.scrollTo(0,scroll);if(first)enter()
 }
 function canPrepare(){
- return screen==='setup'&&!mine&&picks.length===10&&(!me||status==='Connected')
+ return screen==='setup'&&!mine&&picks.length===deckLimit()&&(!me||status==='Connected')
 }
 function rewindLabel(){
  if(mine)return 'Waiting for opponent…'
- if(mode==='s')return practice?'Start duel '+icon('arrow'):'Ready up '+icon('check')
+ if(mode==='s'||mode==='a')return practice?'Start duel '+icon('arrow'):'Ready up '+icon('check')
  return (rewindPick?C['x'+rewindPick].n:'Choose Rewind')+' '+icon('arrow')
 }
 function updateReady(){
@@ -246,7 +252,7 @@ function pickRewind(n){
  updateReady()
 }
 function ready(){
- const set={name:names[me],chief,picks:[...picks],rewind:mode==='s'?null:rewindPick}
+ const set={name:names[me],chief,picks:[...picks],rewind:mode==='s'||mode==='a'?null:rewindPick}
  if(!canPrepare()||!validSet(set,mode))return
  mine=true;dlg.close()
  if(me){
@@ -255,7 +261,7 @@ function ready(){
    }
    setup();return
  }
- sets[0]=set;if(practice)sets[1]={name:names[1],chief:rand(chiefs.filter(k=>k!==chief)),picks:[...starter],rewind:mode==='s'?null:rand(nums.slice(1))};
+ sets[0]=set;if(practice)sets[1]={name:names[1],chief:rand(chiefs.filter(k=>k!==chief)),picks:starterPicks(),rewind:mode==='s'||mode==='a'?null:rand(nums.slice(1))};
  checkStart()
 }
 function checkStart(){
@@ -567,28 +573,29 @@ function leave(){
 }
 
 
-function preview(k,owner=me){
- let c=C[k];return '<article class="inspect">'+face(k,owner)+'<div>'+tag(c.t+(c.p!==null?' · '+c.p+' Power':''))+'<h2>'+esc(c.n)+'</h2>'+c.r.map(t=>t.toUpperCase()===t&&t.length<80?tag(esc(t)):'<p>'+esc(t)+'</p>').join('')+'</div></article>'
+function preview(k,owner=me,space){
+ let c=C[k];return '<article class="inspect">'+face(k,owner,space)+'<div>'+tag(c.t+(c.p!==null?' · '+c.p+' Power':''))+'<h2>'+esc(c.n)+'</h2>'+c.r.map(t=>t.toUpperCase()===t&&t.length<80?tag(esc(t)):'<p>'+esc(t)+'</p>').join('')+'</div></article>'
 }
 function detail(k,owner=me){
  if(!C[k])return;let selected=picks.includes(k);
- dialog(preview(k,owner)+(screen==='setup'&&pool.includes(k)&&!mine?btn('toggle:'+k,selected?'Remove from deck':picks.length>=10?'Swap into deck':'Add to deck','gold wide'):''),'detail')
+ dialog(preview(k,owner)+(screen==='setup'&&pool.includes(k)&&!mine?btn('toggle:'+k,selected?'Remove from deck':picks.length>=deckLimit()?'Swap into deck':'Add to deck','gold wide'):''),'detail')
 }
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
- ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
+ ['Choose your side','Pick a scenario and one of six unique Commanders. Choose ten cards, or five in The Space Race, where your faction supplies five Historical cards. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
  ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. Tap a card to see its options. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
- ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
+ ['Change the past','Outside The Shard of Time Travel and The Space Race, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
  ['The Shard of Time Travel','Both players share 15 Funding. Secure a Historical card to gain one Funding in that Era. Each player may carry Funding forward at the end of an Era. You cannot discard units, play Rewind cards or put Legacies into Queues. Kairos 3.0 can still return the game to Era III. Tap the glowing Dr. Eames to spend one Funding to move a unit to an earlier Era.'],
+ ['The Space Race','Secure a Historical card for one Funding. Pay for a part using [RESEARCH]. Some cards also let you sabotage an exposed rival part. Each cleanup grants each player one Funding and a research opportunity. Tap View rockets for the build order. Launch a complete rocket at cleanup for two Funding. Secure a Historical card in flight to reach orbit and win. If none remain in the current or later Queues, compete for Orbital Insertion in the current Queue.'],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
  ].map(([n,t],i)=>'<div><b>0'+(i+1)+'</b><section><h3>'+n+'</h3><p>'+t+'</p></section></div>').join('')+'</div><p>The tabletop PDF predates the latest card changes. For current abilities, use the Card archive.</p><a class="outline wide" href="rules.pdf" target="_blank" rel="noopener">Earlier tabletop rulebook ↗</a>','large')
 }
 function archive(){
- let groups={Deck:pool,Commanders:chiefs,Rewinds:['x1','x2','x3','x4'],France:['f','revolutionary'],Rome:['r'],WWII:['w','infantry','armor','engineer','artillery','paratrooper','fighter'],Reformation:['p','luther','pope','pam','bull'],Shard:['s','funding']},ids=groups[filter];
+ let groups={Deck:pool,Commanders:chiefs,Rewinds:['x1','x2','x3','x4'],France:['f','revolutionary'],Rome:['r'],WWII:['w','infantry','armor','engineer','artillery','paratrooper','fighter'],Reformation:['p','luther','pope','pam','bull'],Shard:['s','funding'],Space:['a',...agencyDeck(0),...agencyDeck(1),'orbit','funding']},ids=groups[filter];
  if(ids[0].length===1)ids=[...Array.from({length:10},(_,i)=>ids[0]+(i+1)),...ids[0]==='f'?[]:ids[0]==='s'?['sA']:[ids[0]+'A',ids[0]+'B'],...ids.slice(1)];
- dialog(title('Card archive','Field manual')+'<nav>'+Object.keys(groups).map(f=>btn('filter:'+f,f,filter===f?'picked':'')).join('')+'</nav><div class="library">'+ids.map(k=>btn('read:'+k,face(k)+'<b>'+esc(C[k].n)+'</b>')).join('')+'</div>','large')
+ dialog(title('Card archive','Field manual')+'<nav>'+Object.keys(groups).map(f=>btn('filter:'+f,f,filter===f?'picked':'')).join('')+'</nav>'+(filter==='Space'?btn('plans','Rocket cards · Saturn V and N1','outline wide'):'')+'<div class="library">'+ids.map(k=>btn('read:'+k,face(k,me,filter==='Space')+'<b>'+esc(C[k].n)+'</b>')).join('')+'</div>','large')
 }
 const purged=i=>view.ban.filter(x=>x.o===i&&rev(x)).length
 const purgeLink=()=>btn('purged',icon('purged')+' Purged cards · '+view.ban.length,'outline wide')
@@ -615,6 +622,10 @@ function shardBrief(){
  return score+preview('sA')+'<h3>Shared supply · '+(view?view.reserve.funding:15)+' of 15 Funding left</h3>'+preview('funding')
 }
 function objective(){
+ if(mode==='a'){
+   const agency=me===side?'aA':'aB'
+   return dialog(title('The Space Race',role(me))+'<p>'+S.a[2]+'</p>'+hangar(view,me)+preview(agency)+preview('funding')+(view?purgeLink():''),'large hangar')
+ }
  let n=me===side?'A':'B';
  dialog(title(S[mode][0],'Objective · '+role(me))+'<p>'+S[mode][2]+'</p>'+(mode==='f'?preview('f10'):mode==='s'?shardBrief():preview(mode+n)+preview(mode+(n==='A'?'B':'A')))+(mode==='p'?'<h3>Token control</h3><p>Each side can earn one Objective token per Era. Flipping a token transfers control. When an Era ends, Pamphlets spread to the next Era first. Bulls then flip opposing tokens in the Era that just ended. Tied Eras count for neither side. The 15 tokens stay in their Eras during a Rewind.</p>':'')+(view?purgeLink()+'<p>'+Object.entries(mode==='s'?{}:view.reserve).map(([k,n])=>C[k].n+' × '+n).join(' · ')+'</p>':''),'large')
 }
@@ -713,7 +724,7 @@ function player(i){
 function pile(i){
  const p=view.P[i]
  const backs=i!==me&&p.hand?'<h4>Hand · '+p.hand+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+'</h4><div class="hand-backs">'+opposingBacks()+'</div>':''
- dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+(mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join('')+purgeLink())
+ dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+(mode==='a'?'<h4>Rocket · '+p.rocket.length+'/5</h4>':mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join('')+purgeLink())
 }
 const freeCard=o=>o.free&&['d6','r2','s7'].includes(o.k)
 const canActivate=(moves,id)=>moves.some(o=>o.op==='action'&&o.actionId===id)
@@ -801,7 +812,7 @@ function dropShelf(){
  const returning=p.zone&&view.prompt?.movingId===p.chief.id
  const cmd=p.zone?btn('pay:deploy:'+p.chief.k,face(p.chief.k)+'<small>'+(returning?'Commander':'Deploy')+'</small>','stock','data-special="deploy"'+(returning?' data-card="'+p.chief.id+'"':'')):btn('piles:'+me,icon('flag')+'<small>Commander</small>','stock away')
  const [held]=p.rew
- const rewind=mode==='s'?btn('objective',face('funding')+'<small>Funding · '+view.reserve.funding+'/15</small>','stock supply',tip('Shared supply · '+view.reserve.funding+' of 15 Funding remaining')):!held?'':held===r
+ const rewind=mode==='s'||mode==='a'?btn('objective',face('funding')+'<small>Funding · '+view.reserve.funding+'/15</small>','stock supply',tip('Shared supply · '+view.reserve.funding+' of 15 Funding remaining')):!held?'':held===r
    ?btn('pay:rewind:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"')
    :btn('detail:x'+held,face('x'+held,me)+'<small>From '+eras[held]+'</small>','stock held-rewind',tip(C['x'+held].n+' · Use from '+era(held)))
  return '<div class="stocks">'+cmd+rewind+cardStacks(me)+'</div>'
@@ -839,7 +850,7 @@ function board(focusEra=false){
  const eames=watch&&p.opts.some(o=>o.free&&o.k==='s7')
  const recall=watch&&p.opts.some(o=>o.free&&o.k==='r2')
  const spent=watch&&p.opts.some(o=>o.op==='end')
- const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&!freeCard(o)?choice(o,i,false):'').join(''):''
+ const opts=pick&&(p.rocket||mode==='a'&&['[LAUNCH]','[RESEARCH]'].includes(p.opts[0]?.label))?'':pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&!freeCard(o)?choice(o,i,false):'').join(''):''
  const r=v.resolution,stepping=atStep()
  const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
  const remote=legalMoves().find(o=>o.op==='action'&&o.e!==current&&o.e!==v.P[me].deployed)
@@ -851,6 +862,7 @@ function board(focusEra=false){
    active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag a card or tap to see its moves.':''
  const shell=document.createElement('template')
  shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
+ (mode==='a'?raceSummary(v,me)+assembly(v,me):'')+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
  drawNotice()+
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
@@ -873,6 +885,7 @@ function board(focusEra=false){
  if(previous&&previous._key===bar.innerHTML)bar.replaceWith(previous)
  else bar._key=bar.innerHTML
  root.replaceChildren(next)
+ if(active)root.querySelector('.assembly,.project-options')?.scrollIntoView({block:'nearest'})
  if(activeControl&&/^(?:pace:|hand:|piece:|menu$|sound$)/.test(activeControl)&&!dlg.open){
    const same=root.querySelector('[data-a="'+CSS.escape(activeControl)+'"]')
    same?.focus({preventScroll:true})
@@ -947,7 +960,7 @@ function previewFilm(k){
 }
 function gallery(){
  const cards=keys=>'<div class="reels">'+keys.map(k=>{
-   const [art,label]=examples[k]||[k,C[k].n]
+   const [art,label]=examples[k]||[k,(/^a\d+$/.test(k)?'Courier · ':'')+C[k].n]
    return btn('film:'+k,pic(art)+'<span>'+esc(label)+'</span><small>'+(chiefs.includes(k)||/[AB]$/.test(k)?'12s':'4s')+'</small>')
  }).join('')+'</div>'
  const groups=[
@@ -956,7 +969,7 @@ function gallery(){
      const group=chapterKeys.filter(k=>!['f8','d7','d10','d14'].includes(k)&&(k==='funding'?s==='s':k[0]===s||s==='p'&&['luther','pope'].includes(k)))
      group.sort((a,b)=>(Number(a.slice(1))||99)-(Number(b.slice(1))||99))
      return [s==='d'?'Revisionists':s==='x'?'Rewinds':S[s][0],group]
-   }),['Endings',[...chiefs,'rA','rB','pA','pB','wA','wB','sA']]
+   }),['Endings',[...chiefs,'rA','rB','pA','pB','wA','wB','sA','aA','aB']]
  ]
  const targets=(label,accept)=>'<optgroup label="'+esc(label)+'">'+Object.keys(C).filter(accept)
    .sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')+'</optgroup>'
@@ -1000,10 +1013,11 @@ function result(){
  const v=view,clip=finale(v)
  const rows=[['play','Cards played'],['secure','Secured'],['action','Actions'],['rewind','Rewinds']]
  if(mode==='s')rows.push(['purges','Purged Revisionists'])
- const stat=(i,k)=>k==='purges'?purged(i):v.stats[i][k]
+ if(mode==='a')rows.splice(-1,1,['rocket','Parts installed'],['hits','Sabotages'],['orbit','Flight status'])
+ const stat=(i,k)=>k==='orbit'?(v.win===i&&!v.conceded?'Orbit':v.P[i].flight?'In flight':'On pad'):k==='rocket'?v.P[i].rocket.length:k==='hits'?v.P[1-i].reinforced.length:k==='purges'?purged(i):v.stats[i][k]
  const stats=v.stats?'<table><thead><tr><th>'+label(0)+'</th><th>Round '+v.round+'</th><th>'+label(1)+'</th></tr></thead><tbody>'+
    rows.map(([k,t])=>'<tr><td>'+stat(0,k)+'</td><th>'+t+'</th><td>'+stat(1,k)+'</td></tr>').join('')+'</tbody></table>':''
- const heading=v.win===2?'Stalemate':label(v.win)+'<small>Has Rewritten History</small>'
+ const heading=v.win===2?'Stalemate':label(v.win)+(mode==='a'&&!v.conceded?'<small>Reached orbit first</small>':'<small>Has Rewritten History</small>')
  dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+stats+(v.ban.length?purgeLink():'')+
    (me?'<p>The host can start a rematch.</p>':'')+'<div class="commands">'+
    (me?'':btn('again','Play again','gold'))+(clip?btn('replay','Replay ending','outline'):'')+btn('leave','Main menu','outline')+'</div>','epilogue')
@@ -1113,7 +1127,9 @@ installControls(root,dlg,b=>{
  case 'close':dlg.close();break;
  case 'archive':archive();break;
  case 'filter':filter=k;archive();break;
- case 'read':dialog(preview(k)+btn('archive','Back to archive','outline wide'),'detail');break;
+ case 'plans':dialog(title('Rocket cards','The Space Race')+hangar()+btn('archive','Back to archive','outline wide'),'large hangar');break;
+ case 'hangar':dialog(title('Rocket assembly','The Space Race')+hangar(view,me),'large hangar');break;
+ case 'read':dialog(preview(k,me,filter==='Space')+btn('archive','Back to archive','outline wide'),'detail');break;
  case 'detail':detail(k,arg===undefined?me:+arg);break;
  case 'quick':case 'toggle':togglePick(k);break;
  case 'swap':if(!mine&&pool.includes(k)&&!picks.includes(k)&&picks.includes(arg)){picks[picks.indexOf(arg)]=k;dlg.close();redrawPicks()}break;
@@ -1128,8 +1144,8 @@ installControls(root,dlg,b=>{
    redrawPicks()
    break
  }
- case 'preset':if(!mine){picks=[...starter];redrawPicks()}break;
- case 'ready':if(mode==='s')ready();else chooseRewind();break;
+ case 'preset':if(!mine){picks=starterPicks();redrawPicks()}break;
+ case 'ready':if(mode==='s'||mode==='a')ready();else chooseRewind();break;
  case 'rewind':pickRewind(+k);break;
  case 'lockrewind':ready();break;
  case 'copy':case 'link':copy(a==='link');break;

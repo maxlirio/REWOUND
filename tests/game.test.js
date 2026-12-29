@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {game,starter,validSet,scenarios,era,unit,rev,historic,token as isToken} from '../engine.js';
 import {cards} from '../cards.js';
+import {agencyDeck} from '../space.js'
 import {existsSync} from 'node:fs';
 const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starter,rewind:1}));
+const forScenario=mode=>mode==='a'?players.map(p=>({...p,picks:starter.slice(0,5),rewind:null})):players
 const withRewinds=(blue,red)=>players.map((p,i)=>({...p,rewind:i===0?blue:red}))
 test('All cards have local artwork and current rules',()=>{
   for(let [id,c] of Object.entries(cards)){
@@ -33,7 +35,7 @@ test('Private hands, distinct commanders, legal deck size and initiative',()=>{
   assert.equal(validSet({...players[0],picks:starter.slice(1)}),false)
   assert.throws(()=>game('f',[players[0],players[0]],0,0,7))
   for(const k in scenarios){
-    const g=game(k,players,1,1,52)
+    const g=game(k,forScenario(k),1,1,52)
     assert.equal(g.choose(0,0),false);assert.equal(g.choose(1,-1),false)
     for(let i of [0,1]){
       let s=g.view(i)
@@ -608,8 +610,8 @@ test('Both players see films in the resolving Queue, even in an earlier Commande
 
 test('Pacing preserves decisions and outcomes across scenarios, including Rewinds',()=>{
  for(const mode of Object.keys(scenarios)){
-   const fast=game(mode,players,1,0,71)
-   const slow=game(mode,players,1,0,71,{paced:true})
+   const fast=game(mode,forScenario(mode),1,0,71)
+   const slow=game(mode,forScenario(mode),1,0,71,{paced:true})
    let steps=0
    for(let n=0;n<175;n++){
      while(slow.prompt?.kind==='queue'){
@@ -946,6 +948,7 @@ test('Finales select the winning commander or faction and skip concessions',asyn
      const key=finale(v)
      assert.equal(key,mode==='f'?v.P[win].chief.k:mode==='s'?'sA':mode+(win?'A':'B'))
      assert.ok(existsSync('films/'+key+'.mp4'))
+     if(mode==='a')assert.equal(finale({...v,side:0}),win===0?'aA':'aB')
      assert.equal(finale({...v,conceded:true}),null)
      assert.equal(finale({...v,win:2}),null)
    }
@@ -1064,7 +1067,7 @@ test('Time Bomb cuts show every resolved target in order, even repeated tokens',
 
 test('Every chapter and alternative outcome has local art and a soundtrack',async()=>{
  const {storyPlan,preview,chapterKeys,escortPlan}=await import('../story.js')
- const expected=Object.keys(cards).filter(k=>/^(?:[fprwsdx]\d+|luther|pope|funding)$/.test(k))
+ const expected=Object.keys(cards).filter(k=>/^(?:[fprwsadx]\d+|luther|pope|funding)$/.test(k))
  assert.deepEqual([...chapterKeys].sort(),expected.sort())
  function files(plan){
    for(const file of [plan.audio,...Object.values(plan.files),...plan.cuts.map(b=>b.sample)])assert.ok(existsSync(file.split('?')[0]),file)
@@ -1078,6 +1081,35 @@ test('Every chapter and alternative outcome has local art and a soundtrack',asyn
  files(safe)
  assert.notEqual(safe.audio,storyPlan(preview('r10')).audio)
 })
+test('Space Race uses Courier previews in the archive and the visible Funding art in play',async()=>{
+ const {chapterKeys,spaceEvents,preview,storyPlan,courierEvent}=await import('../story.js')
+ assert.deepEqual(spaceEvents,Array.from({length:10},(_,i)=>'a'+(i+1)))
+ for(const [i,k] of spaceEvents.entries()){
+   assert.ok(chapterKeys.includes(k))
+   const scene=preview(k)
+   assert.equal(scene.source,'d1')
+   assert.equal(scene.e,Math.floor(i/2))
+   assert.equal(courierEvent(scene).k,k)
+   assert.equal(storyPlan(scene).files.event,'assets/'+k+'.webp')
+   // A live research prompt must never trigger the archive demonstration.
+   assert.equal(storyPlan({kind:'story',mode:'a',source:k}),null)
+ }
+ for(const k of [...agencyDeck(0),...agencyDeck(1),'orbit']){
+   assert.ok(!chapterKeys.includes(k))
+   assert.equal(storyPlan({kind:'story',mode:'a',source:k}),null)
+   assert.equal(storyPlan(preview('d1',k)).files.event,'assets/'+k+'.webp')
+ }
+ assert.equal(storyPlan({...preview('funding'),mode:'a'}),null)
+ for(const mode of ['a','s']){
+   const scene={...preview('d20','funding'),mode}
+   const art=mode==='a'?'assets/space-funding.webp':'assets/funding.webp'
+   assert.equal(storyPlan(scene).files.legacy,art)
+   assert.equal(storyPlan({...scene,source:'d18',copied:{k:'d20'}}).files.legacy,art)
+   assert.ok(existsSync(art))
+ }
+ assert.ok(existsSync('faces/space-funding.webp'))
+})
+
 test('Battle film uses the actual roster and exact attrition, cancellations, barrage and victory',async()=>{
  const {storyPlan}=await import('../story.js')
  const seen=new Set()
@@ -1233,7 +1265,7 @@ test('The review covers every printed chapter, painted role, live pairing and wi
  const battles=all.filter(p=>p.key==='battle')
  assert.deepEqual(new Set(battles.flatMap(p=>p.beats.map(({a,b})=>a.k+'/'+b.k))),new Set(matchups.map(pair=>pair.join('/'))))
  assert.equal(new Set(battles.filter(p=>!p.beats.length).map(p=>p.banner)).size,10)
- assert.equal(new Set(all.filter(p=>p.key==='ending').map(p=>p.movie)).size,13)
+ assert.deepEqual(new Set(all.filter(p=>p.key==='ending').map(p=>p.movie)),new Set([...chiefs,'rA','rB','wA','wB','pA','pB','sA','aA','aB']))
  assert.equal(new Set(all.filter(p=>p.key==='escort').map(p=>p.files.stock+'/'+p.tile)).size,16)
  for(const {items}of pages){
    assert.ok(items.length>=1&&items.length<=4)
@@ -1730,10 +1762,11 @@ test('Stasis holds the selected actor on the same set and erasure leaves it empt
  const {roster}=await import('../review.js')
  const {storyPlan,preview,paintStory,inScenario}=await import('../story.js')
  const {actionPlan,paintAction}=await import('../action.js')
- for(const k of roster)for(const [set,mode] of [...[...'frpw'].entries(),[-1,'s']]){
+ for(const k of roster)for(const [set,mode] of [...[...'frpw'].entries(),[-1,'s'],[-1,'a']]){
    if(!inScenario(mode,k))continue
    const p=storyPlan({...preview('d4',k),mode})
    assert.equal(p.set,set)
+   if(mode==='a')assert.equal(p.files.stage,'films/cast/space.webp')
    assert.ok(!p.files.main)
    let stage,pose
    for(let i=0;i<17;i++){

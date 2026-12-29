@@ -51,7 +51,7 @@ export function placeOf(scene,actors=[]){
    if(k==='pope'||k==='luther')return 'p'
    if(k==='revolutionary')return 'f'
    if(k==='funding')return 's'
-   if(/^[frpws]\d/.test(k))return k[0]
+   if(/^[frpwsa]\d/.test(k))return k[0]
    if(['infantry','artillery','fighter','paratrooper','armor','engineer'].includes(k))return 'w'
  }
  return 'f'
@@ -59,10 +59,10 @@ export function placeOf(scene,actors=[]){
 const sites={r10:4,p4:5,verdict:6,f4:7,f5:8,w7:9,w1:10,w9:11,f9:12,r6:13,w5:14,w3:15}
 export function loadSet(files,scene,actors=[]){
  const place=placeOf(scene,actors)
- // The new laboratory is one complete painting. Negative tile numbers
- // select a full frame for the wide shot and the Assassin's close view.
- if(place==='s'){
-   files.stage=file('shard')
+ // The laboratory and launch facility each have their own painting.
+ // Negative tiles select the full frame in wide and close views.
+ if(place==='s'||place==='a'){
+   files.stage=file(place==='a'?'space':'shard')
    return -1
  }
  const site=sites[scene?.source]??'frpw'.indexOf(place)

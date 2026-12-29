@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#081519">
+  <title>Rocket cards · The Space Race · Rewound</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="rocket-cards.css?v=1">
+  <script src="rocket-cards.js?v=1" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="mark.svg" alt="">Rewound</a>
+    <button class="gold" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 8V3h12v5m0 9h3V8H3v9h3m0-4h12v8H6zM17 10.5h1"/></svg>
+      Print both sheets
+    </button>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <span class="tag">The Space Race &nbsp; / &nbsp; 1957 – 1969</span>
+        <h1>Rocket cards</h1>
+      </div>
+      <p>Print on Letter or A4 at 100% scale. Cut along the margin marks and keep the parts list beside your rocket.</p>
+    </div>
+    <div class="sheets">
+      <article aria-labelledby="saturn">
+        <div class="heading">
+          <h2 id="saturn">Saturn V</h2>
+          <span class="tag">United States</span>
+        </div>
+        <ol reversed>
+          <li><img src="assets/rockets/saturn-v-4.webp" width="480" height="327" alt="Saturn V nose">
+            <div><h3>Crew capsule</h3><b>3 Funding</b><small>Requires upper stage and guidance</small></div></li>
+          <li><img src="assets/rockets/saturn-v-3.webp" width="480" height="327" alt="Saturn V guidance">
+            <div><h3>Guidance</h3><b>2 Funding</b><small>Requires engines</small></div></li>
+          <li><img src="assets/rockets/saturn-v-2.webp" width="480" height="327" alt="Saturn V upper stage">
+            <div><h3>Upper stage</h3><b>2 Funding</b><small>Requires fuel tanks</small></div></li>
+          <li><img src="assets/rockets/saturn-v-1.webp" width="480" height="327" alt="Saturn V fuel tanks">
+            <div><h3>Fuel tanks</h3><b>2 Funding</b><small>Requires engines</small></div></li>
+          <li><img src="assets/rockets/saturn-v-0.webp" width="480" height="327" alt="Saturn V base">
+            <div><h3>Engines</h3><b>1 Funding</b><small>Build first</small></div></li>
+        </ol>
+      </article>
+      <article aria-labelledby="n1">
+        <div class="heading">
+          <h2 id="n1">N1</h2>
+          <span class="tag">Soviet Union</span>
+        </div>
+        <ol reversed>
+          <li><img src="assets/rockets/n1-4.webp" width="480" height="327" alt="N1 nose">
+            <div><h3>Crew capsule</h3><b>3 Funding</b><small>Requires upper stage and guidance</small></div></li>
+          <li><img src="assets/rockets/n1-3.webp" width="480" height="327" alt="N1 guidance">
+            <div><h3>Guidance</h3><b>2 Funding</b><small>Requires engines</small></div></li>
+          <li><img src="assets/rockets/n1-2.webp" width="480" height="327" alt="N1 upper stage">
+            <div><h3>Upper stage</h3><b>2 Funding</b><small>Requires fuel tanks</small></div></li>
+          <li><img src="assets/rockets/n1-1.webp" width="480" height="327" alt="N1 fuel tanks">
+            <div><h3>Fuel tanks</h3><b>2 Funding</b><small>Requires engines</small></div></li>
+          <li><img src="assets/rockets/n1-0.webp" width="480" height="327" alt="N1 base">
+            <div><h3>Engines</h3><b>1 Funding</b><small>Build first</small></div></li>
+        </ol>
+      </article>
+    </div>
+    <div class="rules">
+      <p><b>[RESEARCH]</b> Pay the listed cost to install one available part. <b>[SABOTAGE]</b> Spend one Funding to remove a rival part with nothing built on it. Rebuilt parts are safe from further sabotage.</p>
+      <p><b>[LAUNCH]</b> Pay two Funding at cleanup to launch a complete rocket. Secure a Historical card in flight to reach orbit and win.</p>
+    </div>
+  </main>
+</body>
+</html>

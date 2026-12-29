@@ -357,24 +357,22 @@ dialog.rewind-picker{width:min(57rem,94vw);padding:clamp(1.15rem,3vw,2.1rem);tex
  .rewind-actions{margin-top:.6rem;padding-top:.6rem}
 }
 
-/* Five scenarios. Keep the last landscape centered on compact displays. */
-@media(min-width:1080px){
+/* Six scenarios, with three per row on narrower screens. */
+@media(min-width:1320px){
  .selecting .shell{max-width:1560px;width:95%}
- .selecting .scenarios{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(.7rem,1.15vw,1.4rem)}
+ .selecting .scenarios{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(.7rem,1.15vw,1.4rem)}
  .selecting .scenario>div{padding:4rem clamp(.85rem,1.25vw,1.35rem) 1.35rem}
- .selecting .scenario h3{font-size:clamp(1.6rem,2.04vw,2.5rem)}
+ .selecting .scenario h3{font-size:clamp(1.5rem,1.83vw,2.15rem)}
  .selecting .scenario p{font-size:clamp(.86rem,1.02vw,1.05rem)}
 }
-@media(min-width:751px) and (max-width:1079px){
+@media(min-width:751px) and (max-width:1319px){
  .selecting .scenarios{grid-template-columns:repeat(6,minmax(0,1fr))}
  .selecting .scenario{grid-column:span 2;min-height:clamp(262px,35svh,365px)}
- .selecting .scenario:nth-child(4){grid-column:2 / span 2}
  .selecting .scenario>div{padding:3.5rem 1rem 1rem}
  .selecting .scenario h3{font-size:1.65rem}
  .selecting .scenario p{font-size:.87rem}
 }
 @media(max-width:750px){
- .selecting .scenario:last-child{grid-column:1/-1;min-height:205px}
  .selecting .scenario:last-child .vista{object-position:50% 42%}
 }
 .shard-score{display:flex;flex-wrap:wrap;gap:1rem 2.5rem;margin:1.2rem 0}

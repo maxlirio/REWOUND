@@ -15,7 +15,9 @@ try{
  await p.waitForTimeout(500)
  await shot('gallery')
  const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
- assert.equal(keys.length,94)
+ assert.equal(keys.length,106)
+ const spaceEvents=Array.from({length:10},(_,j)=>'a'+(j+1))
+ for(const k of ['aA','aB',...spaceEvents])assert.ok(keys.includes('film:'+k),k)
  for(const k of ['funding','sA',...Array.from({length:10},(_,j)=>'s'+(j+1))])assert.ok(keys.includes('film:'+k))
  assert.equal(new Set(keys).size,keys.length)
  for(const key of keys){
@@ -23,6 +25,14 @@ try{
    await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.08,null,{timeout:6000})
    // Watch in real time. The CI static server has no range support.
    const watch=t=>p.waitForFunction(t=>document.querySelector('video')?.currentTime>=t,t,{timeout:16000})
+   if(spaceEvents.includes(key.slice(5))){
+     assert.match(await p.locator('.theater video').getAttribute('src'),/courier\.mp3/)
+     if(key==='film:a1'){await watch(1.2);await shot('courier-sputnik')}
+   }
+   if(['film:aA','film:aB'].includes(key)){
+     assert.equal((await p.locator('.theater video').getAttribute('src')).split('?')[0],'films/'+key.slice(5)+'.mp4')
+     await watch(1.5);await shot(key.slice(5)+'-liftoff')
+   }
    if(await p.locator('.theater canvas').count()){
      if(key==='film:d2'){
        await watch(1.58);await shot('stalker-crossing')
@@ -80,12 +90,12 @@ try{
    await p.selectOption('#preview-unit',event)
    assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d1'],event)
  }
- for(const [target,source] of [['s4','d1'],['d1','d18']]){
+ for(const [target,source] of [['s4','d1'],['d1','d18'],['usa3','d1'],['ussr4','d1'],['orbit','d1']]){
    await p.selectOption('#preview-unit',target)
    await click('film:'+source)
    await p.waitForFunction(()=>document.querySelector('.theater video')?.currentTime>1.15)
    assert.match(await p.locator('.theater video').getAttribute('src'),/courier\.mp3/)
-   await shot(source==='d1'?'courier-combustion':'echo-courier')
+   await shot(source==='d18'?'echo-courier':target==='s4'?'courier-combustion':'courier-'+target)
    await p.locator('.skip').click()
  }
  for(const legacy of ['f1','r2','p2','p6','p8','p10','pam','bull','s2','s3','s6','s9','funding']){
@@ -246,6 +256,21 @@ try{
    await shot('order-'+target)
    await p.locator('.skip').click()
  }
+ await p.selectOption('#preview-unit','')
+ await p.selectOption('#film-setting','a')
+ await p.selectOption('#preview-unit','d6')
+ await click('film:d4')
+ await p.waitForFunction(()=>document.querySelector('video')?.currentTime>1.56)
+ await shot('stasis-informant-space')
+ await p.locator('.skip').click()
+ await p.selectOption('#preview-unit','funding')
+ assert.equal(await p.locator('#film-setting').inputValue(),'a')
+ const tokenArt=p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/assets/space-funding.webp'))
+ await click('film:d20')
+ assert.ok((await tokenArt).ok())
+ await p.waitForFunction(()=>document.querySelector('video')?.currentTime>.75)
+ await shot('iconoclast-space-funding')
+ await p.locator('.skip').click()
  await p.selectOption('#preview-unit','')
  await p.selectOption('#film-setting','p')
  await p.selectOption('#preview-unit','d6')

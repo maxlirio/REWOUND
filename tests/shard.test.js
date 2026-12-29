@@ -170,6 +170,30 @@ test('Kairos in Era II can act with the Commander in I and the Current Era in II
   assert.deepEqual(new Set(after.E[1].rows.filter(unit).map(x=>[x.k,x.i])),new Set([['d11',1],['d12',0]]))
 })
 
+for(const [to,carry] of [[1,3],[2,1]]){
+  test('Moving Donovan to Era '+(to===1?'II':'III')+' ends his discount for a Legacy in II',()=>{
+    // Compare the very same machine before and after Temporal Manipulation.
+    // The Current Era stays in III and the Commander stays in I.
+    const {states,scene}=match((v,p,find)=>{
+      if(v.round===2&&p.i===0&&p.kind==='turn')return find(deploy)
+      if(v.round===2&&p.source==='funding')return 'Move '+carry
+      if(v.round!==3||p.i!==0)return
+      if(p.kind==='turn')return find(move(0))||find(o=>o.op==='play'&&o.k==='d8'&&o.e===0)||find(action('s3'))
+      if(p.source==='d8')return find(o=>o.k==='s1')||find(o=>o.e===to)
+    },4)
+    const turns=states.filter(v=>v.round===3&&v.P[0].deployed===0&&v.prompt?.i===0&&v.prompt.kind==='turn')
+    const [before,after]=turns
+    assert.ok(before.E[0].rows.some(x=>x.k==='s1'))
+    assert.ok(before.prompt.opts.some(action('s3')))
+    assert.ok(after.E[to].rows.some(x=>x.k==='s1'))
+    assert.equal(coins(after,0,1),4-carry)
+    assert.equal(after.prompt.opts.some(action('s3')),carry===1)
+    assert.ok(!states.some(v=>v.round===3&&v.prompt?.source==='s1'))
+    if(carry===1)assert.equal(coins(scene('s3'),0,1),1)
+    else assert.equal(scene('s3'),undefined)
+  })
+}
+
 test('Kairos 1.0 cannot spend Funding carried to another Era',()=>{
   const {states}=match((v,p,find)=>{
     if(v.round===2&&p.i===0&&p.kind==='turn')return find(deploy)
