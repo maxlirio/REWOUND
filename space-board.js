@@ -25,10 +25,11 @@ function rocket(agency,player,targets=[]){
 export function raceSummary(v,me){
  function row(i){
    const agency=agencyOf(v,i),p=v.P[i]
+   const status=p.flight?'In flight':p.rocket.length===5?'On pad':p.rocket.length+'/5'
    const track=parts.map((part,n)=>'<i title="'+part.name+' · '+state(p,n)+'" '+(p.rocket.includes(n)?'data-installed="'+n+'"':p.reinforced.includes(n)?'class="damaged"':'')+'></i>').join('')
-   return '<span data-seat="'+i+'" class="program '+(agency?'soviet':'american')+'"><b>'+(i===me?'You':'Rival')+' · '+models[agency]+'</b><span class="milestones">'+track+'</span><span>'+(p.flight?'In flight':p.rocket.length===5?'On pad':p.rocket.length+'/5')+'</span>'+funding(balance(v,i))+'</span>'
+   return '<span data-seat="'+i+'" class="program '+(p.flight?'flying ':'')+(agency?'soviet':'american')+'"><b>'+(i===me?'You':'Rival')+' · '+models[agency]+'</b><span class="milestones">'+track+'</span><span class="flight-status">'+status+'</span>'+funding(balance(v,i))+'</span>'
  }
- return '<button type="button" class="race-summary" data-a="hangar" aria-label="Inspect both rockets and research costs">'+row(me)+'<strong>View rockets</strong>'+row(1-me)+'</button>'
+ return '<button type="button" class="race-summary" data-a="hangar" title="Inspect both rockets and research costs">'+row(me)+'<strong>View rockets</strong>'+row(1-me)+'</button>'
 }
 
 export const raceRules='<p>Secure a Historical card to gain one Funding. At cleanup, each player gains one more and may research, in Initiative order. You can spend your Funding from any Era. The supply holds 15 tokens and each player can hold up to 10.</p>'+

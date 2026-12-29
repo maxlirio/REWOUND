@@ -6,6 +6,8 @@
 .program{--agency:#8cccff;display:flex;align-items:center;justify-content:center;gap:1.15vw;font: .86rem Mono,monospace}
 .program.soviet{--agency:#ff9c83}
 .program b{color:var(--agency);font:700 .92rem Sans,sans-serif}
+.flight-status{white-space:nowrap}
+.program.flying .flight-status{color:#052327;background:var(--aqua);text-shadow:none;padding:.15em .38em;font-weight:bold}
 .milestones{display:flex;gap:4px}
 .milestones i{width:clamp(.75rem,1.7vw,2rem);height:.5rem;display:block;background:#415059;transform:skew(-14deg)}
 .milestones i[data-installed]{background:var(--agency);box-shadow:0 0 10px color-mix(in srgb,var(--agency) 40%,transparent)}
@@ -26,9 +28,9 @@
 .vehicle{width:var(--w);height:var(--h);margin:0;position:relative;box-shadow:0 8px 28px #01070cbd;background:#0a1c25}
 .vehicle .rocket-piece,.battle .vehicle button.rocket-piece{display:block;position:relative;width:100%;height:20%;margin:0;padding:0;border:0;border-radius:0;min-height:0;background:transparent;outline-offset:-2px}
 .rocket-piece img{display:block;width:100%;height:100%}
-.absent img{opacity:.22;filter:saturate(.3)}
-.absent:not(button){outline:1px dashed #c2e9ef26;outline-offset:-1px}
-.absent:is(.targetable,.legal,.under) img{opacity:.62;filter:none}
+.absent img{opacity:.42;filter:grayscale(1) contrast(1.2)}
+.absent:not(button){outline:1px dashed #c2e9ef69;outline-offset:-1px}
+.absent:is(.targetable,.legal,.under) img{opacity:.75;filter:none}
 .vehicle .targetable{z-index:1}
 .battle .vehicle .rocket-piece.targetable{outline:2px dashed var(--aqua)}
 .battle .sabotage .rocket-piece.targetable{outline-color:#ffa78a}
@@ -122,4 +124,13 @@
  .flight-order span{grid-column:1/-1;text-align:center}
  .flight-order img{display:none}
  .flight-order .gold{padding:.7rem}
+}
+@media(min-width:1151px) and (min-height:730px){
+ .build .roster:has(.agency-deck) .pool{grid-template-rows:repeat(5,clamp(56px,calc((100svh - 26rem) / 6.85),102px));gap:.48rem}
+ .build .agency-deck{margin:.3rem 0 .58rem}
+ .build .agency-deck .program-card{height:clamp(55px,7.2svh,90px)}
+}
+@media(max-width:395px){
+ .program.flying .flight-status{font-size:.7rem}
+ .race-summary .program b{font-size:.73rem}
 }

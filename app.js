@@ -1,5 +1,5 @@
 import {agencyDeck} from './space.js?v=1'
-import {raceSummary,assembly,hangar} from './space-board.js?v=1'
+import {raceSummary,assembly,hangar} from './space-board.js?v=2'
 import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=20'
 import {matchups,encounter} from './battle.js?v=7'
 import {theater,finale} from './cinema.js?v=27'
@@ -146,7 +146,7 @@ function receive(m){
   if(m.type==='invalid'&&m.id===roundId&&!engine){mine=false;setup();toast(mode==='a'?'Choose five deck cards.':mode==='s'?'Check your deck.':'Check your deck and choose one Rewind.')}
   if(m.type==='taken'){toast('That Commander was claimed. Choose another.');mine=false;setup()}
   if(m.type==='lobby'&&S[m.mode]){
-   if(roundId!==m.id){mode=m.mode;picks=starterPicks();cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
+   if(screen==='connecting'||roundId!==m.id||mode!==m.mode){mode=m.mode;picks=starterPicks();cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
    if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
@@ -208,7 +208,7 @@ function setup(){
  let scroll=window.scrollY;const first=!$('.build')
  const taken=me?guestInfo:sets[1]?.chief;
  const lobby=practice?tag('Practice'):'<div class="roomstrip">'+btn('copy',tag('Room')+'<strong>'+code+'</strong>'+icon('copy'),'code',tip('Copy room code'))+btn('link',icon('link')+' Invite link','bare')+indicator()+'</div>';
- let objective=mode==='f'?S.f[2]:mode==='s'?C.sA.r.at(-1):C[mode+(side===me?'A':'B')].r.at(-1);
+ let objective=mode==='a'?S.a[2]:mode==='f'?S.f[2]:mode==='s'?C.sA.r.at(-1):C[mode+(side===me?'A':'B')].r.at(-1);
  root.innerHTML=header()+'<section class="shell build"><div class="lobby">'+lobby+'<div>'+tag('Opponent')+' <b>'+esc(names[other()]||'Waiting for player…')+'</b> '+(taken?icon('check'):'')+'</div></div>'+
  (!practice&&!me?'<p class="roomtip">Share the room code or invite link. Keep this tab open.</p>':'')+
  '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
@@ -855,6 +855,8 @@ function board(focusEra=false){
  const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
  const remote=legalMoves().find(o=>o.op==='action'&&o.e!==current&&o.e!==v.P[me].deployed)
  const hint=r&&!stepping?esc(C[r.k].n)+' · '+label(r.i):
+   mode==='a'&&active&&!pick&&v.P[me].flight?'Secure a Historical card to reach orbit.':
+   mode==='a'&&active&&!pick&&v.P[other()].flight?'Block the next Historical card or sabotage the capsule.':
    eames?'Tap Dr. Eames to spend 1 Funding and move a unit back.':
    recall?(p.opts.some(o=>o.free&&o.k==='d6')?'Tap Informant to move or Dictator for Life to erase it for free.':'Tap Dictator for Life to erase it for free.'):
    watch?'Tap the glowing Informant to move your Commander for free.':
