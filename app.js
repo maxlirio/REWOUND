@@ -114,7 +114,14 @@ function scenarios(ai){
 function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 const blackChief=i=>blackChiefs[i===side?0:1]
 const pickLimit=()=>mode==='b'?5:10
-const preset=()=>mode==='b'?['d2','d3','d6','d7','d13']:[...starter]
+const preset=(role=chief)=>mode!=='b'?[...starter]:
+ role==='bn'?['d2','d7','d9','d14','d20']:['d3','d6','d8','d17','d19']
+function switchSide(next){
+ // Only replace an untouched starter. Never discard a player's custom picks.
+ const useStarter=picks.length===5&&preset().every(k=>picks.includes(k))
+ chief=next
+ if(useStarter)picks=preset()
+}
 function assignBlackDeath(){
  chief=blackChief(me)
  picks=preset()
@@ -170,7 +177,7 @@ function receive(m){
    if(mode==='b'){
      if(joining)assignBlackDeath()
      else if(chief!==blackChief(me)){
-       chief=blackChief(me)
+       switchSide(blackChief(me))
        dlg.close()
        toast('The host switched sides. You’re now '+C[chief].n+'.')
      }
@@ -301,7 +308,11 @@ function ready(){
    }
    setup();return
  }
- sets[0]=set;if(practice)sets[1]={name:names[1],chief:mode==='b'?blackChief(1):rand(chiefs.filter(k=>k!==chief)),picks:preset(),rewind:mode==='s'?null:rand(nums.slice(1))};
+ sets[0]=set
+ if(practice){
+   const rival=mode==='b'?blackChief(1):rand(chiefs.filter(k=>k!==chief))
+   sets[1]={name:names[1],chief:rival,picks:preset(rival),rewind:mode==='s'?null:rand(nums.slice(1))}
+ }
  checkStart()
 }
 function checkStart(){
@@ -378,7 +389,15 @@ function publish(){
  if(practice&&view.prompt?.i===1){
    clearTimeout(botTimer);botTimer=followFilm(()=>{
      let opts=engine.prompt.opts;
-     const score=o=>o.score+Math.random()*1.8+(o.op==='play'&&['f7','f10','r4','r5','r7','r9','pope','luther'].includes(o.k)?6:0)+(o.op==='move'&&mode==='w'&&view.E[o.e].hold!==1?4:0);
+     // Don't sacrifice a friendly unit by accident when a discard would do.
+     const score=o=>{
+       let value=o.score+Math.random()*1.8
+       if(mode==='b'&&o.op==='erase')value-=6
+       if(mode==='b'&&o.op==='rewind'&&view.P[1].hand>1)value-=1.3
+       if(o.op==='play'&&['f7','f10','r4','r5','r7','r9','pope','luther'].includes(o.k))value+=6
+       if(o.op==='move'&&mode==='w'&&view.E[o.e].hold!==1)value+=4
+       return value
+     }
      let best=opts.map((o,i)=>[score(o),i]).sort((a,b)=>b[0]-a[0])[0][1];act(1,best)
    },view.scene?330:590)
  }
@@ -1181,7 +1200,7 @@ installControls(root,dlg,b=>{
    if(mode==='b'){
      if(me||mine||sets[1]||!blackChiefs.includes(k))break
      side=blackChiefs.indexOf(k)
-     chief=k
+     switchSide(k)
      setup();sync()
      break
    }

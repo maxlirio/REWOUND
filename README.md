@@ -18,6 +18,8 @@ Choose **Practice against AI** or **Create room**, then select **VI · The Black
 - **The Nihilist** wins as soon as six Historical units are in the shared Purge pile. Once per round, after Securing a Historical card, you may purge one Historical unit on either side of that Era.
 - **The Preservationist** wins by holding Initiative during cleanup in Era V. After all Queues resolve, compare Power in the Current Era. Initiative breaks a tie. If you win the check, erase one Historical unit on either side there if possible.
 
+The Nihilist’s starter picks include Brute for Power and Iconoclast to remove the Hospice. The Preservationist can use Temporal Manipulation to evacuate a unit or False Dawn to claim Initiative. Change any of the five starter picks before choosing a Rewind.
+
 Tap the Historical counter to inspect the Purge pile. Erased units go to discard and can return. Only purged Historical units count toward six. Advance one Era at a time even if a Queue is empty. If the Nihilist holds Initiative during Era V cleanup, the next round starts in Era V.
 
 ## The Shard of Time Travel

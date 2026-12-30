@@ -201,10 +201,15 @@ try{
    assert.deepEqual(await fixed.evaluateAll(images=>images.map(img=>img.getAttribute('src').split('?')[0])),[1,2,3,4,5].map(i=>'faces/'+chief+i+'.webp'))
    await p.waitForTimeout(410)
    await shot('black-side-'+width)
-   await tap('quick:d2')
+   const first=chief==='bn'?'d2':'d3'
+   assert.equal((await state()).picks[0],first)
+   await tap('quick:'+first)
    assert.equal(await control('ready').isDisabled(),true)
-   await tap('quick:d9')
-   assert.ok((await state()).picks.includes('d9'))
+   await tap('quick:d5')
+   assert.ok((await state()).picks.includes('d5'))
+   await tap('chief:'+(chief==='bn'?'bp':'bn'))
+   assert.ok((await state()).picks.includes('d5'))
+   await tap('chief:'+chief)
    for(const k of ['ready','rewind:2','lockrewind'])await tap(k)
    await p.waitForSelector('.handcard')
    await p.waitForTimeout(470)
@@ -221,13 +226,22 @@ try{
    await p.locator('.black-count').tap()
    assert.match(await p.locator('dialog[open]').textContent(),/Historical units purged/)
    await tap('close')
+   // Allow both Assassin and Time Lance responses. The latter asks the
+   // human player to choose between the Queue and the Command Zone.
    await spend('deploy')
-   // The AI may play Assassin on the new Commander immediately.
-   await turn()
    const next=(await state()).view
    const actor=chief==='bp'?'The Preservationist':'The Nihilist'
    assert.ok(next.log.some(s=>s.includes(actor+' deploys in Era I.')))
-   assert.ok(next.P[0].deployed===0||next.log.some(s=>s.includes(actor+' erased in Era I.')))
+   await p.waitForFunction(()=>JSON.parse(window.render_game_to_text()).view.prompt?.i===0,null,{timeout:16000})
+   const reply=(await state()).view
+   if(reply.prompt.kind==='turn'){
+     assert.ok(reply.P[0].deployed===0||reply.log.some(s=>s.includes(actor+' erased in Era I.')))
+   }else{
+     const zone=reply.prompt.opts.findIndex(o=>o.label==='Command Zone')
+     assert.ok(zone>=0,reply.prompt.title)
+     await tap('choose:'+zone)
+     await turn()
+   }
    await tap('menu')
    await tap('leave')
  }
