@@ -682,7 +682,7 @@ function guide(){
 }
 // The collection is outside the deck. A Shard is a public, once-per-game
 // choice. Only the local seat can confirm its use on that seat's turn.
-const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp?v=3" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
+const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp?v=4" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
 function showShards(){
  const total=Object.keys(shards).length
  const cards=Object.keys(shards).map(key=>{
