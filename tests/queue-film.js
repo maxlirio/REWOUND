@@ -3,6 +3,7 @@
 import {chromium,webkit} from 'playwright'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {playFromHand} from './hand-input.js'
 
 mkdirSync('shots',{recursive:true})
 const phone=!!process.env.WEBKIT
@@ -29,9 +30,7 @@ async function spend(card,op,e){
   assert.ok(id,card)
   const index=prompt.opts.findIndex(o=>o.op===op&&o.hand===id&&o.e===e)
   assert.ok(index>=0,card+' '+op)
-  await act('hand:'+id)
-  assert.equal(await page.locator('dialog[open]').count(),0)
-  await press(page.locator('.board-actions [data-a="choose:'+index+'"]'))
+  await playFromHand(page,prompt.opts[index],index,press)
   await page.waitForFunction(s=>JSON.parse(window.render_game_to_text()).view.serial>s,serial)
 }
 async function quietEntry(k,e){

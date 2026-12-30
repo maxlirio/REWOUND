@@ -8,7 +8,7 @@ import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixe
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
-import {boardInput} from './board-input.js?v=6'
+import {boardInput} from './board-input.js?v=7'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
@@ -643,7 +643,7 @@ const blackRule='The Nihilist may purge a Historical unit in the same Era once p
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario, a Commander and ten cards. In The Black Death, the host chooses sides. Each side comes with a Commander and five cards. Choose five more. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
- ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. Tap a card to see its options. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
+ ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. You can also tap a card, then a highlighted target. Tap the card again to cancel. Hold or right-click a card, or focus it and press I, for details and other moves. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. Skip empty Queues when advancing, except in The Black Death.'],
  ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
@@ -922,7 +922,7 @@ function board(focusEra=false){
    recall?(p.opts.some(o=>o.free&&o.k==='d6')?'Tap Informant to move or Dictator for Life to erase it for free.':'Tap Dictator for Life to erase it for free.'):
    watch?'Tap the glowing Informant to move your Commander for free.':
    remote?'Tap a ✦ card in any Era to use its Action.':
-   active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag a card or tap to see its moves.':''
+   active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Tap or drag a card. Hold for details.':''
  const shell=document.createElement('template')
  const progress=mode==='b'?btn('purged',icon('purged')+' Historical '+blackCount(),'black-count',tip('Historical units purged · '+blackCount()+' · View shared pile')):''
  shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+progress+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
@@ -980,7 +980,7 @@ function board(focusEra=false){
       card.style.setProperty('--lift',Math.min(12,pos*pos*2)+'px')
    })
  }
- inputs=active&&!over?boardInput({table:$('.table'),view:v,me,choose,face,sound,motion,clearLook,onRelease:origin=>{dropOrigin=origin}}):null
+ inputs=active&&!over?boardInput({table:$('.table'),view:v,me,choose,face,sound,motion,clearLook,handDetail,showPiece,onRelease:origin=>{dropOrigin=origin}}):null
 }
 
 const examples={
@@ -1228,12 +1228,10 @@ installControls(root,dlg,b=>{
    break
  }
  case 'era':inspectEra(+k);break;
- case 'cancel-pick':inputs?.reset();break;
  case 'reset-order':if(!dlg.open)inputs?.order?.reset();break;
  case 'apply-order':if(!dlg.open&&inputs?.order)choose(inputs.order.ids());break;
- case 'inspect-hand':handDetail(+k);break;
- case 'inspect-piece':case 'piece':
-   if(a==='inspect-piece'||dlg.open||!inputs?.tapPiece(+k))showPiece(+k)
+ case 'piece':
+   if(dlg.open||!inputs?.tapPiece(+k))showPiece(+k)
    break;
  case 'hand':if(!inputs?.tapHand(+k))handDetail(+k);break;
  case 'pay':if(!inputs?.tapStock(k))detail(arg);break;

@@ -26,7 +26,8 @@
 .carried{height:auto;max-height:25svh;object-fit:contain;opacity:.91}
 .battle .eventbar:has(.picking,.targeting){grid-template-columns:minmax(2.4rem,1fr) minmax(0,4fr) minmax(2.4rem,1fr)}
 .battle .eventbar aside:is(.picking,.targeting){max-width:none;min-width:0;gap:.5rem}
-.battle .eventbar .targeting small{display:block;font-size:.82rem;color:#d2dedc}
+.battle .eventbar .picking{margin-right:0}
+.battle .eventbar :is(.picking,.targeting) small{display:block;font-size:.82rem;color:#d2dedc}
 .battle .eventbar .targeting .confirm-board{font-weight:700;background:#ebcb89;color:#152026;border-radius:4px;min-height:2.4rem;padding:.4rem .85rem;text-shadow:none}
 .battle .eventbar .targeting .skip{color:var(--aqua);border-color:#75edd180}
 .battle .eventbar .targeting .reopen{font-size:.82rem}
@@ -36,16 +37,6 @@
 .carry-count{display:flex;align-items:center;gap:.45rem;color:#f3d79d;font-variant-numeric:tabular-nums}
 .carry-count button{width:2.4rem;min-height:2.4rem;padding:0;font-size:1.28rem;background:#103032;border:1px solid #6edfc9aa;color:#b8f7e7;border-radius:5px}
 .carry-count button:disabled{opacity:.42}
-.board-actions{display:flex;align-items:center;justify-content:center;gap:.52rem;flex-wrap:wrap;width:100%;min-width:0}
-.pick-head,.action-strip{display:flex;align-items:center;justify-content:center;gap:.45rem;flex-wrap:wrap}
-.battle .eventbar .pick-head h3{font-size:1.23rem;line-height:1.12}
-.battle .eventbar .board-actions .bare{min-height:2.2rem;padding:.32rem .52rem;font-size:.82rem}
-.battle .eventbar .board-actions .bare[data-a=cancel-pick]{color:#cfdbda;border-color:#abc5bf50}
-.action-strip>span{color:#c8d4d1;font-size:.84rem}
-.action-strip button{font-size:.86rem;line-height:1.22;border-radius:4px;border:1px solid #e7c58561;color:#f7dbab;background:#221e1885;padding:.46rem .63rem;min-height:2.35rem}
-.action-strip button:hover,.pick-head .bare:hover{background:#e8c78124;border-color:var(--gold)}
-.action-strip .play-option{background:#123931;color:#cafff1;border-color:#80d8bd99}
-.action-strip .play-option:hover{background:#1e5045;border-color:var(--aqua)}
 /* Keep offscreen drop targets above the carried card, including at the top edge. */
 .drag-rail{position:fixed;z-index:1202;top:max(.45rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:5px;filter:drop-shadow(0 4px 7px #0009);width:max-content;max-width:98vw;pointer-events:none}
 .drop-shortcut,.return-zone{display:grid;place-items:center;pointer-events:auto;border:1px solid #8ae6cf;border-radius:5px;background:#0a2e2e;color:#b3fff0;min-width:3.75rem;min-height:3.1rem;padding:.5rem .6rem;font-size:.9rem;text-align:center}
@@ -64,14 +55,7 @@
  .battle .eventbar:has(.picking,.targeting)>button span{display:none}
  .battle .eventbar aside:is(.picking,.targeting){gap:.32rem;padding:.23rem 0}
  .battle .eventbar .targeting .source{display:none}
- .battle .eventbar .targeting small{font-size:.76rem;line-height:1.32}
+ .battle .eventbar :is(.picking,.targeting) small{font-size:.76rem;line-height:1.32}
  .battle .eventbar .targeting h3{font-size:1.14rem}
- .battle .eventbar .board-actions{gap:.35rem}
- .board-actions .pick-head{width:100%;gap:.4rem}
- .battle .eventbar .pick-head h3{font-size:1.13rem}
- .action-strip{gap:.3rem}
- .action-strip button{padding:.35rem .58rem;font-size:.81rem;min-height:2.33rem}
- .action-strip.costs{width:100%;padding:.4rem 0 .2rem;border-top:1px solid var(--line)}
- .action-strip>span{font-size:.78rem}
  .drop-shortcut{min-width:3.2rem;font-size:.84rem}
 }

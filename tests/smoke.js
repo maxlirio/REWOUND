@@ -3,6 +3,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {historic,unit} from '../engine.js'
 import {mkdirSync} from 'node:fs'
+import {playFromHand} from './hand-input.js'
 mkdirSync('shots',{recursive:true})
 let browser=await chromium.launch(), errors=[]
 const target=process.env.TARGET||'http://127.0.0.1:4371/'
@@ -110,8 +111,9 @@ try{
    else await drag(solo,'[data-special="deploy"]',0)
    await solo.waitForSelector('.hand .targetable[data-pick]')
    assert.equal(await solo.locator('.hand .targetable[data-pick]').count(),5)
-   assert.equal(await solo.locator('dialog[open]').count(),0)
-   await click(solo,'cancel-pick')
+   assert.equal(await solo.locator('dialog[open], .eventbar aside button').count(),0)
+   if(tap)await solo.locator('[data-special="deploy"]').click()
+   else await solo.keyboard.press('Escape')
    assert.equal(await solo.locator('.hand .targetable').count(),0)
  }
  await drag(solo,opts[idx].hand,0,'mobile-drag')
@@ -146,15 +148,18 @@ try{
    const hand=view.P[me].hand[0]
    await click(p,'hand:'+hand.id)
    if(view.prompt.i===me){
-     assert.equal(await p.locator('dialog[open]').count(),0)
-     await click(p,'inspect-hand:'+hand.id)
+     assert.equal(await p.locator('dialog[open], .eventbar aside button').count(),0)
+     await shot(p,'hand-selected')
+     await p.locator('.handcard[data-hand="'+hand.id+'"]').click({button:'right'})
    }
    await p.waitForTimeout(260)
    const w=(await p.locator('.handfocus>.face').boundingBox()).width
    assert.ok(w>=(mobile?285:460),'Hand inspection width '+w)
    await shot(p,mobile?'mobile-read':'read')
    await click(p,'close')
-   if(await p.locator('[data-a="cancel-pick"]:visible').count())await click(p,'cancel-pick')
+   if(await p.locator('.handcard.picked').count())await p.keyboard.press('Escape')
+   assert.equal(await p.locator('.handcard.picked, .targetable').count(),0)
+   assert.equal((await state(p)).view.serial,view.serial)
  }
  await click(host,'era:0');await host.waitForTimeout(280);await shot(host,'queue');await click(host,'zoom:0:0')
  await host.waitForTimeout(250)
@@ -219,8 +224,9 @@ try{
     if(unit(opt)||!scene&&next?.source!==opt.k)assert.equal(await p.locator('.flight.play').count(),0)
   }else if(prompt.kind!=='turn'&&!await p.locator('dialog[open]').count()&&await p.locator('[data-pick="'+index+'"]').count()){
     await p.locator('[data-pick="'+index+'"]').first().click()
+  }else if(prompt.kind==='turn'&&opt.hand){
+    await playFromHand(p,opt,index)
   }else{
-    if(opt.hand)await click(p,'hand:'+opt.hand)
     if(prompt.kind!=='turn'){
       if(!await p.locator('dialog[open]').count())await click(p,'options')
       await p.waitForSelector('dialog.decision[open]')
@@ -230,7 +236,7 @@ try{
         sawMenu=true
       }
     }
-    const where=prompt.kind!=='turn'?'dialog[open] ':opt.hand?'.board-actions ':'aside '
+    const where=prompt.kind!=='turn'?'dialog[open] ':'aside '
     await p.locator(where+'[data-a="choose:'+index+'"]').click({timeout:6000})
   }
   await Promise.all([host,guest].map(p=>p.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,a.view.serial,{timeout:6500})))
@@ -267,8 +273,7 @@ try{
    }
    const idx=opts.findIndex(o=>o.op===op)
    assert.ok(idx>=0,op)
-   await click(page,'hand:'+opts[idx].hand)
-   await click(page,'choose:'+idx)
+   await playFromHand(page,opts[idx],idx)
    await advanceBoth(serial)
  }
  const before=(await state(guest)).view
@@ -276,7 +281,7 @@ try{
  await click(guest,'piece:'+idris)
  const costs=guest.locator('.hand .targetable[data-pick]')
  await costs.first().waitFor()
- assert.equal(await guest.locator('dialog[open]').count(),0)
+ assert.equal(await guest.locator('dialog[open], .eventbar aside button').count(),0)
  const paidId=Number(await costs.first().getAttribute('data-hand'))
  assert.ok(before.prompt.opts.some(o=>o.op==='action'&&o.actionId===idris&&o.hand===paidId))
  await costs.first().click()
@@ -346,7 +351,7 @@ try{
    const p=blackPeers[prompt.i],{opts}=(await state(p)).view.prompt
    const deploy=opts.findIndex(o=>o.op==='deploy')
    assert.ok(deploy>=0)
-   await click(p,'hand:'+opts[deploy].hand);await click(p,'choose:'+deploy)
+   await playFromHand(p,opts[deploy],deploy)
    await Promise.all(blackPeers.map(page=>page.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,serial,{timeout:5000})))
  }
  assert.deepEqual((await state(host)).view.E,(await state(guest)).view.E)

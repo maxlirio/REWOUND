@@ -9,7 +9,7 @@ const indexes=p=>p.opts.map((o,index)=>({...o,index}))
 const cardLabel=x=>C[x.k].n
 const pad=n=>String(n).padStart(2,'0')
 
-export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onRelease}){
+export function boardInput({table,view,me,choose,face,sound,motion,clearLook,handDetail,showPiece,onRelease}){
  const p=view.prompt,turn=p.kind==='turn',opts=indexes(p),chief=view.P[me].chief
  const $=s=>table.querySelector(s),bar=$('.eventbar aside'),timeline=$('.timeline'),hand=$('.hand')
  const card=id=>id!=null?$('[data-card="'+Number(id)+'"]'):null
@@ -18,7 +18,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
  const flag=id=>/^\d-\d$/.test(id)?$('[data-flag="'+id+'"]'):null
  const stock=what=>$('[data-special="'+what+'"]')
  const discard=$('.stocks .discard')
- const original=bar.innerHTML, routes=new Map(),direct=new Map()
+ const original=bar.innerHTML, routes=new Map(),direct=new Map(),labels=new Map()
  let dragging=null,held=null,skipClick=0,served=false,order=null
  const acting=()=>table.isConnected&&!document.querySelector('dialog[open]')
  const submit=value=>{if(acting()){sound();choose(value)}}
@@ -29,24 +29,40 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    routes.get(from).push({el,title,action,index,note:note||title})
    from.classList.add('can-drag')
  }
+ function labelTarget(el,title){
+   if(!labels.has(el))labels.set(el,[el.getAttribute('title'),el.getAttribute('aria-label')])
+   el.title=title
+   if(el.matches('button')){
+     const name=el.querySelector('img')?.alt
+     el.setAttribute('aria-label',name?name+' · '+title:title)
+   }
+ }
  function mark(el,index,act,title){
    if(!el)return
    direct.set(el,act||(()=>submit(index)))
    el.classList.add('targetable')
    if(index!=null)el.dataset.pick=index
    if(title){
-     if(!el.hasAttribute('data-old-title'))el.dataset.oldTitle=el.title
-     el.title=title
+     labelTarget(el,title)
+     // An Era receives keyboard activation through its header.
+     if(el.matches('.era'))labelTarget(el.querySelector('.erahead'),title)
    }
  }
  function clearMarks(){
    for(const el of direct.keys()){
      el.classList.remove('targetable')
      delete el.dataset.pick
-     if(el.dataset.oldTitle!=null){el.title=el.dataset.oldTitle;delete el.dataset.oldTitle}
    }
    direct.clear()
+   for(const [control,[title,label]] of labels){
+     if(title==null)control.removeAttribute('title')
+     else control.title=title
+     if(label==null)control.removeAttribute('aria-label')
+     else control.setAttribute('aria-label',label)
+   }
+   labels.clear()
    held?.classList.remove('picked')
+   held?.removeAttribute('aria-pressed')
    held=null
  }
  function reset(){
@@ -62,39 +78,35 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      timeline.scrollLeft+=r.left+r.width/2-tl.left-tl.width/2
    }
  }
- function select(from,title,content,foot=''){
+ function select(from,title,hint=''){
    clearMarks()
    held=from
    from.classList.add('picked')
+   from.setAttribute('aria-pressed','true')
    bar.classList.add('picking')
-   bar.innerHTML='<div class="board-actions"><div class="pick-head"><h3>'+esc(title)+'</h3>'+foot+button('cancel-pick','Cancel','bare')+'</div>'+content+'</div>'
- }
- function buttons(moves){
-   return moves.map(o=>{
-     const text=o.op==='action'?o.label+' · '+era(o.e):o.label
-     return button('choose:'+o.index,text,o.op==='play'?'play-option':'',o.sub)
-   }).join('')
+   bar.innerHTML='<div><h3>'+esc(title)+'</h3>'+(hint?'<small>'+esc(hint)+'</small>':'')+'</div>'
  }
  function cardActions(id,only){
    const from=card(id),moves=only||opts.filter(o=>o.hand===id)
    if(!from||!moves.length)return false
-   if(from===held&&!only){reset();return true}
    const x=view.P[me].hand.find(x=>x.id===id)
-   const plays=moves.filter(o=>o.op==='play'),costs=moves.filter(o=>o.op!=='play')
-   const groups=(plays.length?'<div class="action-strip">'+buttons(plays)+'</div>':'')+
-     (costs.length?'<div class="action-strip costs"><span>Discard this card</span>'+buttons(costs)+'</div>':'')
-   select(from,cardLabel(x),groups,button('inspect-hand:'+id,'Inspect','bare'))
+   select(from,cardLabel(x),only?'Tap the Era to play or ✦ to pay for the Action.':'')
    for(const r of routes.get(from)||[])if(moves.some(o=>o.index===r.index)){
      // After selecting a card explicitly, tapping a ✦ chooses that
      // Action. Tapping the surrounding Era plays the card there.
      mark(r.el,r.index,r.el.dataset.piece?null:r.action,r.title)
    }
+   // On a narrow board, reveal a play if all legal Eras are off screen.
+   const eras=all('.era.targetable'),bounds=timeline.getBoundingClientRect()
+   if(eras.length&&!eras.some(el=>{
+     const r=el.getBoundingClientRect(),center=r.left+r.width/2
+     return center>=bounds.left&&center<=bounds.right
+   }))focus(eras[0])
    return true
  }
  function pay(from,moves,name,eraseId){
    if(!moves.length)return false
-   const inspect=from.dataset.piece?button('inspect-piece:'+from.dataset.piece,'Inspect','bare'):''
-   select(from,name,'<small>Discard a highlighted card to pay.</small>',inspect)
+   select(from,name,'Discard a highlighted card to pay.')
    for(const o of moves)mark(card(o.hand),o.index,()=>submit(eraseId!=null?{index:o.index,eraseId}:o.index),'Discard to pay · '+name)
    return true
  }
@@ -140,7 +152,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      if(o.op==='deploy'||o.op==='rewind')route(from,stock(o.op),'Discard to '+o.label,send,o.index,o.op==='deploy'?'Deploy':'Rewind')
      if(o.op==='action'){
        const src=card(o.actionId),play=opts.find(a=>a.hand===o.hand&&a.op==='play'&&a.e===o.e)
-       // Where Play overlaps Activate, show both costs before spending.
+       // Where Play overlaps Activate, wait for a specific tap before spending.
        route(from,src,'Discard to '+o.label,play?()=>cardActions(o.hand,[play,o]):send,o.index,'Activate')
        route(src,from,'Discard to '+o.label,send,o.index,'Pay')
      }
@@ -174,7 +186,6 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    if(!turn)return false
    const source=card(id)
    if(!source)return false
-   if(held===source){reset();return true}
    const actions=opts.filter(o=>o.op==='action'&&o.actionId===id)
    if(actions.length)return pay(source,actions,actions[0].label+' · '+era(actions[0].e))
    return false
@@ -390,6 +401,20 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    })
    d.rail=rail
  }
+ function inspect(source){
+   if(!acting()||!source)return
+   cancel()
+   reset()
+   clearLook()
+   if(source.dataset.hand)handDetail(+source.dataset.hand)
+   else showPiece(+source.dataset.piece)
+ }
+ function inspectEvent(event){
+   const source=event.target.closest('[data-hand],[data-piece]')
+   if(!source||dragging?.ghost||dragging?.swiping)return
+   event.preventDefault()
+   inspect(source)
+ }
  function start(event){
    skipClick=0
    if(event.button!==0||!event.isPrimary||!acting()||event.target.closest('.queue-film'))return
@@ -404,6 +429,9 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      if(held!==discard)paths.push({...paths[0],el:held})
    }
    dragging={source,routes:paths,pointer:event.pointerId,x:event.clientX,y:event.clientY,scroll:hand.scrollLeft,touch:event.pointerType==='touch'}
+   if(turn&&source.matches('[data-hand],[data-piece]')){
+     dragging.hold=setTimeout(()=>inspect(source),450)
+   }
  }
  function lift(d){
    clearLook()
@@ -459,6 +487,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    const dx=event.clientX-d.x,dy=event.clientY-d.y
    if(!event.buttons){cancel();return}
    if(!d.ghost&&Math.hypot(dx,dy)<7)return
+   clearTimeout(d.hold)
    if(!d.source.hasPointerCapture(d.pointer)){
      try{d.source.setPointerCapture(d.pointer)}catch{cancel();return}
    }
@@ -475,6 +504,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    const d=dragging
    if(!d)return
    dragging=null
+   clearTimeout(d.hold)
    if(d.raf)cancelAnimationFrame(d.raf)
    if(d.source.hasPointerCapture(d.pointer))d.source.releasePointerCapture(d.pointer)
    if(!d.ghost)return
@@ -516,6 +546,11 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
      direct.get(target)()
      return
    }
+   if(turn&&held&&(held.contains(event.target)||!event.target.closest('button'))){
+     event.preventDefault();event.stopImmediatePropagation()
+     reset()
+     return
+   }
    if(!order)return
    const seq=event.target.closest('.reordering')
    if(!seq)return
@@ -537,10 +572,16 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
  table.addEventListener('pointerdown',start)
  // The table element stays mounted during the gesture. Rebuilding the
  // board retires its listeners and all drafts, including on reconnect.
- if(turn)setupTurn()
+ if(turn){
+   setupTurn()
+   table.addEventListener('contextmenu',inspectEvent)
+   table.addEventListener('keydown',e=>{
+     if(e.key.toLowerCase()==='i'&&!e.altKey&&!e.metaKey&&!e.ctrlKey)inspectEvent(e)
+   })
+ }
  else setupChoice()
  return {
-   served,move,release,cancel,escape,reset,order,
+   served,move,release,cancel,escape,order,
    get busy(){return !!dragging},
    lost(event){if(dragging?.pointer===event.pointerId)cancel(true)},
    tapStock,tapPiece,

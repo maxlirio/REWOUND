@@ -1,6 +1,7 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
+import {playFromHand} from './hand-input.js'
 mkdirSync('shots',{recursive:true})
 const target=process.env.TARGET||'http://127.0.0.1:4371/'
 const browser=await (process.env.WEBKIT?webkit:chromium).launch()
@@ -40,7 +41,7 @@ try{
    else if(key==='begin')await p.waitForSelector('.chiefs')
    else if(key==='ready')await p.waitForSelector('dialog.rewind-picker[open]')
    else if(key==='lockrewind')await p.waitForSelector('.handcard')
-   else await p.waitForSelector('.board-actions [data-a="cancel-pick"]')
+   else await p.waitForSelector('.handcard.picked')
    console.log('Dropped tap recovered',key,Date.now()-started,'ms')
  }
  await drop('sound')
@@ -98,8 +99,22 @@ try{
  assert.equal(await p.locator('.holding, .lifted, .legal, dialog[open]').count(),0)
  assert.equal((await state()).view.serial,serial)
  await drop(await card.getAttribute('data-a'))
- assert.equal(await p.locator('dialog[open]').count(),0)
- await tap('cancel-pick')
+ assert.equal(await p.locator('dialog[open], .eventbar aside button').count(),0)
+ const cardName=await card.locator('img.face').getAttribute('alt')
+ assert.equal(await p.locator('.eventbar aside h3').textContent(),cardName)
+ assert.ok(await p.locator('.targetable[data-pick]').count())
+ await shot('hand-selected')
+ await card.tap()
+ assert.equal(await p.locator('.handcard.picked, .targetable').count(),0)
+ // A stationary hold should inspect the card without spending it on release.
+ await card.hover()
+ await p.mouse.down()
+ try{
+   await p.waitForSelector('dialog[open] .handfocus')
+ }finally{await p.mouse.up()}
+ assert.equal(await p.locator('dialog[open] .handfocus h2').textContent(),cardName)
+ await tap('close')
+ assert.equal((await state()).view.serial,serial)
  // Activate the actual Informant in a seeded practice duel on a touch screen.
  const turn=()=>p.waitForFunction(()=>{
    const q=JSON.parse(window.render_game_to_text()).view.prompt
@@ -110,8 +125,7 @@ try{
    const {view}=await state()
    const n=view.prompt.opts.findIndex(o=>o.op===op&&(!k||o.k===k)&&(e==null||o.e===e))
    assert.ok(n>=0,op)
-   await tap('hand:'+view.prompt.opts[n].hand)
-   await p.locator('.board-actions [data-a="choose:'+n+'"]').tap()
+   await playFromHand(p,view.prompt.opts[n],n,el=>el.tap())
    await p.waitForFunction(v=>JSON.parse(window.render_game_to_text()).view.serial>v,view.serial)
  }
  await spend('deploy')
@@ -275,10 +289,12 @@ try{
  assert.ok(await firstCrest.isVisible())
  await shot('luther-rose')
  assert.ok(!remote.prompt.opts.some(o=>o.op==='play'&&o.e===0))
- const pick='[data-a="choose:'+action+'"]'
+ const pick='.targetable[data-piece="'+actionId+'"][data-pick="'+action+'"]'
  await tap('hand:'+hand)
- assert.match(await p.locator('.board-actions '+pick).textContent(),/Theses/)
- await tap('cancel-pick')
+ assert.match(await p.locator(pick).getAttribute('title'),/Theses/)
+ assert.equal(await p.locator('.eventbar aside button').count(),0)
+ await p.keyboard.press('Escape')
+ assert.equal(await p.locator('.handcard.picked, .targetable').count(),0)
  await tap('era:0')
  assert.match(await p.locator('dialog.era-view .era-control').textContent(),/Protestant control · 1 Pamphlet · 0 Bulls/)
  const line=p.locator('dialog.era-view [data-a="piece:'+actionId+'"]')

@@ -9,7 +9,7 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 1. Select **Create room**, pick a scenario and share the six-character code or invite link with one friend.
 2. Your friend can open the link or select **Join room** and type the code.
 3. Choose different Commanders. Keep the starter deck or swap cards. Select **Choose Rewind** and pick one card unless you’re playing The Shard of Time Travel. Then select **Ready up**.
-4. Drag a hand card onto a lit Era to play it. Release outside a highlighted space to cancel. Tap a hand card for its complete action list.
+4. Drag a hand card onto a lit Era, or tap the card and then a highlighted target. Tap the selected card again or press Escape to cancel. For details and the full list of moves, hold or right-click the card, or focus it and press **I**.
 
 ## The Black Death
 
