@@ -1,6 +1,6 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=22'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=23'
 import {matchups,encounter} from './battle.js?v=9'
-import {theater,finale} from './cinema.js?v=29'
+import {theater,finale} from './cinema.js?v=30'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=6';

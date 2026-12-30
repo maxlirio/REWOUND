@@ -1,16 +1,16 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=23'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=24'
 import {battlePlan,paintBattle,troops} from './battle.js?v=9'
-import {shardKeys,shardPlan,paintShard} from './shard.js?v=9'
+import {shardKeys,shardPlan,paintShard} from './shard.js?v=10'
 import {loadFlight,flight,flyby,sky} from './flight.js?v=8'
 import {phaseAway,eraseLegacy,eraseEvent} from './rupture.js?v=12'
 import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=4'
 import {paintStasis} from './stasis.js?v=5'
-import {reactionCells} from './action.js?v=23'
+import {reactionCells} from './action.js?v=24'
 import {cards} from './cards.js?v=6'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=30'
-import {blackKeys,blackPreview,blackTarget,blackPlan,paintBlack} from './black.js?v=1'
+import {unit,historic,assassin,cmd,pool,blackChiefs} from './engine.js?v=30'
+import {blackKeys,blackPreview,blackTarget,blackPlan,paintBlack} from './black.js?v=2'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
@@ -121,7 +121,13 @@ export function canTarget(source,k,chief){
    case 'd4':case 'd8':case 'd13':return true
    // All chiefs can erase themselves during cleanup. Mara and Noor
    // have no ability to erase a rival chief.
-   case 'command':return blackKeys.includes(chief)?chief===k:!blackKeys.includes(k)&&(!['c1','c5'].includes(chief)||!cmd({k})||chief===k)
+   case 'command':
+     if(blackChiefs.includes(chief)){
+       // Cleanup can target your own Commander and fixed unit, or any
+       // friendly Historical unit or shared deck unit.
+       return inScenario('b',k)&&(!/^b[np]/.test(k)||k.startsWith(chief))
+     }
+     return !blackKeys.includes(k)&&(!['c1','c5'].includes(chief)||!cmd({k})||chief===k)
    case 'terror':case 'f8':return prisoners.includes(k)
    case 'verdict':case 'f4':case 'f5':return inScenario('f',k)
    case 'f7':case 'f9':return inScenario('f',k)&&k!==source

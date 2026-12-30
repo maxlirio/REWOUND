@@ -1591,6 +1591,25 @@ test('Every Commander phases away alone on voluntary erasure and at cleanup',asy
  }
 })
 
+test('Both Black Death Commanders can erase friendly units during cleanup with their own art',async()=>{
+ const {actionPlan,paintAction}=await import('../action.js')
+ const {canTarget}=await import('../story.js')
+ for(const chief of ['bn','bp']){
+   const rival=chief==='bn'?'bp':'bn'
+   assert.equal(canTarget('command',rival,chief),false)
+   assert.equal(canTarget('command',rival+'4',chief),false)
+   for(const k of ['b7','b10','d6',chief+'4',chief]){
+     assert.ok(canTarget('command',k,chief))
+     const plan=actionPlan('command',[{k}],false,chief)
+     assert.equal(plan.files.stage,'films/cast/messina.webp')
+     for(const path of Object.values(plan.files))assert.ok(existsSync(path),path)
+     const layers=t=>traceFrame(plan,paintAction,t).map(d=>d[0])
+     assert.ok(layers(0).includes('glass-'+k))
+     assert.deepEqual(layers(3.4),k===chief?['stage']:['stage','act-'+chief])
+   }
+ }
+})
+
 test('Only the lone, releasing Commander gets the self-erasure film',async()=>{
  const {actionPlan}=await import('../action.js')
  const chief={k:'c3',id:2,i:1},unit={k:'d2',id:3,i:1}

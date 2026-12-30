@@ -222,8 +222,12 @@ try{
    assert.match(await p.locator('dialog[open]').textContent(),/Historical units purged/)
    await tap('close')
    await spend('deploy')
+   // The AI may play Assassin on the new Commander immediately.
    await turn()
-   assert.equal((await state()).view.P[0].deployed,0)
+   const next=(await state()).view
+   const actor=chief==='bp'?'The Preservationist':'The Nihilist'
+   assert.ok(next.log.some(s=>s.includes(actor+' deploys in Era I.')))
+   assert.ok(next.P[0].deployed===0||next.log.some(s=>s.includes(actor+' erased in Era I.')))
    await tap('menu')
    await tap('leave')
  }

@@ -2,7 +2,7 @@
 // clients and the gallery. Private draws are always shown face down.
 import {cards} from './cards.js?v=6'
 import {isCitizen,unit,rev,pool} from './engine.js?v=30'
-import {actionPlan,cover} from './action.js?v=23'
+import {actionPlan,cover} from './action.js?v=24'
 import {player,landscape,loadActors,loadSet,shadow} from './cast.js?v=4'
 import {phaseAway,eraseLegacy} from './rupture.js?v=12'
 

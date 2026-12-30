@@ -4,9 +4,9 @@ import {loadFlight,flyby,flight,sky} from './flight.js?v=8'
 import {paintOrder,prepareOrder} from './order.js?v=6'
 import {rollAt,roll,exposureAt} from './cels.js?v=1'
 import {paintIntact,phaseAway,soloPhase,preparePhase,prepareLegacy,prepareEvent} from './rupture.js?v=12'
-import {file,loadSet,landscape,fitCostumes,lead,shadow,tile} from './cast.js?v=4'
+import {file,loadSet,landscape,fitCostumes,lead,shadow,tile,player} from './cast.js?v=4'
 import {impact,impactPath,impactContact} from './battle.js?v=9'
-import {cmd,token} from './engine.js?v=30'
+import {cmd,token,blackChiefs} from './engine.js?v=30'
 const people=['infantry','revolutionary','engineer','paratrooper']
 const lethal=({result})=>result==='hit'||result==='wreck'
 const root='films/action/'
@@ -67,13 +67,14 @@ export function actionPlan(key,cast,fromRight=false,source,scene){
    :key==='verdict'?'verdict-glass':key==='bomb'?'detonation':key==='lance'?key:'command'
  const files={}
  actors(targets,files)
- const set=loadSet(files,{source:scene?.location||key,mode:scene?.mode},targets)
+ const set=loadSet(files,{source:scene?.location||(key==='command'?source:key),mode:scene?.mode},targets)
  if(key==='assassin')Object.assign(files,{shots:root+'shots.webp',lead:file('lead-d7')})
  if(key==='bomb')files.blow=file('detonation')
  if(key==='lance')files.shaft=roll('d14')
  if(key==='verdict')files.order=roll('f8')
  if(key==='command'&&!selfErase&&targets[0]?.k!=='fighter'){
-   files.lead=file('lead-order-'+source)
+   if(blackChiefs.includes(source))files['act-'+source]=file('act-'+source)
+   else files.lead=file('lead-order-'+source)
    if(source==='c5')files.pendant=file('act-c5')
    if(source==='c4')files.gesture=roll('order-c4')
  }
@@ -248,8 +249,12 @@ function montage(c,p,m,t){
    landscape(c,m,set)
    const j=exposureAt(t),phase=(t-at)/(end-at)
    if(target.k==='armor'||target.k==='artillery')return groundOrder(c,m,p,j,target,phase)
-   shadow(c,332,675,270)
-   paintOrder(c,m,p.source,j,p.source==='c4'?-113:-208,77,1144,644)
+   if(blackChiefs.includes(p.source)){
+     player(c,m,{k:p.source},7,325,600,false,706)
+   }else{
+     shadow(c,332,675,270)
+     paintOrder(c,m,p.source,j,p.source==='c4'?-113:-208,77,1144,644)
+   }
    phaseAway(c,m,target,phase,303+Math.max(0,(.51-centers[target.k][0])*1180),59,1180,664)
    return
  }

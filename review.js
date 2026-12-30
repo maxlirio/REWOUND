@@ -1,7 +1,7 @@
 // Deterministic catalogue for offline screenings and coverage tests.
 // Each panel is one full-speed run of a production plan. No in-game RNG.
 import {cards as C} from './cards.js'
-import {pool,chiefs,assassin,historic,eras} from './engine.js'
+import {pool,chiefs,blackChiefs,assassin,historic,eras} from './engine.js'
 import {actionPlan,reactionCells} from './action.js'
 import {battlefields,storyPlan,escortPlan,preview,canTarget} from './story.js'
 import {matchups,troops,fieldScenes,encounter,battlePlan} from './battle.js'
@@ -76,7 +76,7 @@ export function review(){
  run('Time Lance','To the bottom of the Queue','lance')
  run('Time Bomb','Detonation','bomb')
  run('Erasure','Voluntary erasure','release')
- for(const k of chiefs)run('Commanders',n(k),'command',false,k)
+ for(const k of [...chiefs,...blackChiefs])run('Commanders',n(k),'command',false,k)
  for(const [kind,keys] of [['bomb',['d1','f3','revolutionary','d9']],['bomb',['infantry','engineer','fighter','armor']],['bomb',['d13','c5','d11']],['verdict',['d2','revolutionary','f6']],['verdict',['d6','d9']]]){
    insert('Groups',kind==='bomb'?'Time Bomb':'Reign of Terror · Initiative tie',[seat(keys.map(n).join('  /  '),action(kind,keys),keys)])
  }

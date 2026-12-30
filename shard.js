@@ -1,6 +1,6 @@
 import {drawCel,exposureAt,roll} from './cels.js?v=1'
 import {landscape,loadActors,loadSet,player} from './cast.js?v=4'
-import {actors,contact} from './action.js?v=23'
+import {actors,contact} from './action.js?v=24'
 import {unit} from './engine.js?v=30'
 import {phaseAway} from './rupture.js?v=12'
 
