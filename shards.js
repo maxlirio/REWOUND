@@ -1,9 +1,15 @@
-// Each scenario awards its own Shard. The same card can be equipped in any scenario.
+// A victory unlocks the same card in every scenario. Keys are saved in existing collections.
 export const shards={
- f:{name:'The Oath',text:'Put a non-Historical unit from your hand on the bottom of your deck. Draw one card.'},
- r:{name:'The Soothsayer',text:'Look at the top two cards of your deck. You may swap them.'},
- w:{name:'Operation Fortitude',text:'Look at the bottom card of your deck. You may put it on top.'},
- p:{name:'The Printed Word',text:'Put a non-Historical Event from your hand on the bottom of your deck. Draw one card.'},
- s:{name:'First Light',text:'Look at the top card of your deck. You may put it on the bottom.'},
- b:{name:'The Last Entry',text:'Put a non-Historical card from your discard on the bottom of your deck.'}
+ f:{name:'The Guillotine',text:'Erase one opposing Revisionist in Era IV. You cannot choose a Commander.',
+    need:'Your opponent needs a Revisionist other than a Commander in Era IV.'},
+ r:{name:'The Conspiracy',text:'Choose an opposing Commander in an Era with at least two friendly units. It has 0 Power and cannot use its Action this round.',
+    need:'Gather two friendly units in the opposing Commander’s Era.'},
+ w:{name:'Armored Column',text:'If you are tied or behind in the Current Era, summon a 2-Power Armor token there. Remove it at round end or when it leaves play.',
+    need:'You must be tied or behind in Power in the Current Era.'},
+ p:{name:'The Printed Word',text:'Replay Borrowed Time, Stasis Field or Temporal Manipulation from your discard in the Current Era. Then purge that Event.',
+    need:'You need a listed Event in your discard with a legal play in the Current Era.'},
+ s:{name:'First Light',text:'Move one friendly Revisionist from any other Era to the Current Era, or from the Current Era to any other Era. You cannot move a Commander.',
+    need:'A friendly Revisionist other than a Commander needs room to move into or out of the Current Era.'},
+ b:{name:'The Last Entry',text:'Return a 1-Power Revisionist from your discard to play in the Current Era. Ignore its ON PLAY ability.',
+    need:'You need a 1-Power Revisionist in your discard and space in the Current Era.'}
 }

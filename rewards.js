@@ -1,4 +1,4 @@
-import {shards} from './shards.js?v=1'
+import {shards} from './shards.js?v=2'
 
 // One entry per scenario. Two games finishing in separate tabs cannot
 // overwrite one another. Only the equipped key is shared with another player.

@@ -1,12 +1,12 @@
 import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=24'
 import {matchups,encounter} from './battle.js?v=9'
-import {theater,finale} from './cinema.js?v=31'
-import {shards} from './shards.js?v=1'
-import {collection} from './rewards.js?v=1'
-import {mixer} from './sound.js?v=6'
+import {theater,finale} from './cinema.js?v=32'
+import {shards} from './shards.js?v=2'
+import {collection} from './rewards.js?v=2'
+import {mixer} from './sound.js?v=7'
 
 import {cards as C} from './cards.js?v=6';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=31';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=32';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -277,24 +277,46 @@ function canPrepare(){
 }
 function rewindLabel(){
  if(mine)return 'Waiting for opponent…'
+ if(earned.count())return (mode==='s'?'Choose Shard':'Rewind & Shard')+' '+icon('arrow')
  if(mode==='s')return practice?'Start duel '+icon('arrow'):'Ready up '+icon('check')
  return (rewindPick?C['x'+rewindPick].n:'Choose Rewind')+' '+icon('arrow')
 }
 function updateReady(){
  const open=$('.ready [data-a="ready"]'),lock=$('dialog[open] [data-a="lockrewind"]')
  if(open){open.disabled=!canPrepare();open.innerHTML=rewindLabel()}
- if(lock)lock.disabled=!canPrepare()||!rewindPick
+ if(lock)lock.disabled=!canPrepare()||mode!=='s'&&!rewindPick
+}
+function shardSlot(){
+ const keys=Object.keys(shards).filter(earned.owns)
+ if(!keys.length)return ''
+ const options=keys.map(k=>btn('bring:'+k,shardFace(k)+'<i>'+icon('check')+'</i>','bring-card',
+   'aria-pressed="'+(equipped===k)+'" '+tip(shards[k].name+' · '+S[k][0]))).join('')
+ const pick=shards[equipped]
+ return '<section class="bring"><div class="bring-options" role="group" aria-label="Collected Shards">'+options+'</div>'+
+   '<div class="bring-summary" aria-live="polite">'+tag('Shard · Optional')+'<h3>'+esc(pick?.name||'Choose a Shard')+'</h3>'+
+   '<p>'+esc(pick?.text||'Bring one earned Shard beside your deck. Use it once per game before spending a card.')+'</p></div></section>'
 }
 function chooseRewind(){
  if(!canPrepare())return
  const choices=nums.slice(1).map(n=>btn('rewind:'+n,
    face('x'+n)+'<span>'+era(n)+' '+icon('arrow')+' '+eras[n-1]+'</span><i>'+icon('check')+'</i>',
    'rewind-option','aria-pressed="'+(rewindPick===n)+'" aria-label="'+C['x'+n].n+' from '+era(n)+'"')).join('')
- dialog(title('Choose one Rewind','Final choice')+
-   '<p>Keep it outside your deck. Discard a card in the indicated Era to use it once. You won’t get another.</p>'+
-   '<div class="rewind-options" role="group" aria-label="Rewind cards">'+choices+'</div>'+
-   '<div class="rewind-actions">'+btn('close','Back to deck','bare')+
-   btn('lockrewind',practice?'Start duel '+icon('arrow'):'Ready up '+icon('check'),'gold',disabled(!rewindPick))+'</div>','rewind-picker')
+ const slot=shardSlot()
+ const intro=mode==='s'?title('Choose a Shard','Final choice')+'<p>This scenario uses Funding instead of a Rewind.</p>':
+   title(slot?'Rewind & Shard':'Choose one Rewind','Final choice')+
+   '<p>Choose one Rewind. Discard a card in its starting Era to use it once.</p>'+
+   '<div class="rewind-options" role="group" aria-label="Rewind cards">'+choices+'</div>'
+ dialog(intro+slot+'<div class="rewind-actions">'+btn('close','Back to deck','bare')+
+   btn('lockrewind',practice?'Start duel '+icon('arrow'):'Ready up '+icon('check'),'gold',disabled(mode!=='s'&&!rewindPick))+'</div>','rewind-picker'+(slot?' paired':''))
+}
+function bringShard(k){
+ if(mine||!dlg.open||!dlg.matches('.rewind-picker')||!earned.owns(k))return
+ equipped=equipped===k?null:k
+ dlg.querySelector('.bring').outerHTML=shardSlot()
+ dlg.querySelector('[data-a="bring:'+k+'"]').focus({preventScroll:true})
+ const label=$('.slot-shard')
+ label.innerHTML=icon('crystal')+esc(shards[equipped]?.name||'Shards')
+ label.classList.toggle('filled',!!equipped)
 }
 function pickRewind(n){
  if(mine||!dlg.open||!dlg.matches('.rewind-picker')||!nums.slice(1).includes(n))return
@@ -534,7 +556,7 @@ function refresh(v){
  })
  const effects=animate&&old?cues:[]
  const origins=effects.map(f=>{
-   const query=f.kind==='secure'?'[data-queue="'+Number(f.id)+'"]':f.kind==='play'||f.kind==='discard'?'[data-a="hand:'+Number(f.id)+'"]':'[data-piece="'+Number(f.id)+'"]'
+   const query=f.kind==='summon'?(f.i===me?'.equipped-shard':'.rival'):f.kind==='secure'?'[data-queue="'+Number(f.id)+'"]':f.kind==='play'||f.kind==='discard'?'[data-a="hand:'+Number(f.id)+'"]':'[data-piece="'+Number(f.id)+'"]'
    if(dropOrigin&&dropOrigin.serial===old.serial&&f.id===dropOrigin.id)return {...dropOrigin,released:true}
    // The Theses travel from their Era to the other player’s discard.
    const el=$(query)||(f.kind==='discard'&&$('[data-piece="'+Number(f.id)+'"]'))
@@ -648,7 +670,7 @@ const blackRule='The Nihilist may purge a Historical unit in the same Era once p
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario, a Commander and ten cards. In The Black Death, the host chooses sides. Each side comes with a Commander and five cards. Choose five more. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
- ['Collect Shards','Win a game against the AI or a friend to keep that scenario’s Shard in this browser. Choose one earned Shard during setup for any scenario. It stays outside your deck. Use it once on your turn before you spend a card. Your normal play is still available.'],
+ ['Collect Shards','Win a game against the AI or a friend to keep that scenario’s Shard in this browser. Choose an earned Shard alongside your Rewind, or on its own in The Shard of Time Travel. It sits beside your deck. Use it once on your turn before you spend a card. Your normal play is still available.'],
  ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. You can also tap a card, then a highlighted target. Tap the card again to cancel. Hold or right-click a card, or focus it and press I, for details and other moves. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. Skip empty Queues when advancing, except in The Black Death.'],
@@ -660,7 +682,7 @@ function guide(){
 }
 // The collection is outside the deck. A Shard is a public, once-per-game
 // choice. Only the local seat can confirm its use on that seat's turn.
-const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
+const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp?v=2" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
 function showShards(){
  const total=Object.keys(shards).length
  const cards=Object.keys(shards).map(key=>{
@@ -704,7 +726,7 @@ function shardDetails(key,seat=null){
    note=spent?'Already used this game.':seat!==me?'Equipped by your opponent.':
      canUse?'You can still play or discard a card afterward.':
      view.prompt?.i!==me||view.prompt.kind!=='turn'?'Available on your turn.':
-     ({f:'You need a non-Historical unit in hand and a card in your deck.',p:'You need a non-Historical Event in hand and a card in your deck.',b:'You need one of your own non-Historical cards in your discard.',r:'You need two cards in your deck.'})[key]||'You need a card in your deck.'
+     !legalMoves().some(o=>o.hand)?'Available before you spend a card.':shard.need
    if(canUse)action=btn('use-shard','Use Shard '+icon('crystal'),'gold')
  }else{
    note=!own?'Win '+S[key][0]+' to unlock this Shard.':equipped===key&&screen==='setup'?'Equipped for this duel.':'Collected · Available in every scenario.'
@@ -787,7 +809,7 @@ function inspectEra(n){
  const piece=x=>{
    const watch=moves.findIndex(o=>o.free&&o.k==='d6'&&o.actionId===x.id)
    if(watch>=0)return listCard(x,'Keeping Watch · Move Commander here for free','choose:'+watch)
-   const status=canActivate(moves,x.id)?' · ✦ Activate':x.muted?' · Silenced':x.acted===view.round?' · Action used':''
+   const status=x.temporary?' · Leaves at round end':canActivate(moves,x.id)?' · ✦ Activate':x.muted?' · Silenced':x.acted===view.round?' · Action used':''
    return listCard(x,'Row '+x.row+status,'piece:'+x.id)
  }
  const line=i=>'<div><h4 class="'+color(i)+'">'+label(i)+' · '+b.power[i]+' Power</h4>'+b.rows.filter(x=>x.i===i).map(piece).join('')+(b.flags[i]?listCard({k:i===side?'pam':'bull',i},'× '+b.flags[i]):'')+'</div>';
@@ -872,8 +894,8 @@ function timeline(b,n){
    const pieces=row.filter(x=>!stack||x.k!=='funding'||x===coins[0]).map(x=>{
      const watch=moves.findIndex(o=>freeCard(o)&&o.actionId===x.id)
      const canUse=canActivate(moves,x.id)
-     const hint=watch>=0?' · '+moves[watch].label+(x.k==='s7'?'':' for free'):canUse?' · Activate in '+era(n):''
-     return btn(watch>=0?'choose:'+watch:'piece:'+x.id,face(x.k,x.o)+(stack&&x.k==='funding'?'<i class="coins">×'+coins.length+'</i>':'')+(unit(x)?'<i>'+x.power+'</i>':'')+(canUse?'<span class="abilitymark">✦</span>':''),watch>=0?'piece watching':'piece',tip(C[x.k].n+(stack&&x.k==='funding'?' × '+coins.length:'')+' · '+label(i)+hint)+' data-piece="'+x.id+'" data-card="'+x.id+'"')
+     const hint=x.temporary?' · Leaves at round end':x.muted?' · Silenced':watch>=0?' · '+moves[watch].label+(x.k==='s7'?'':' for free'):canUse?' · Activate in '+era(n):''
+     return btn(watch>=0?'choose:'+watch:'piece:'+x.id,face(x.k,x.o)+(stack&&x.k==='funding'?'<i class="coins">×'+coins.length+'</i>':'')+(unit(x)?'<i>'+x.power+'</i>':'')+(x.temporary?'<span class="abilitymark">'+icon('crystal')+'</span>':canUse?'<span class="abilitymark">✦</span>':''),watch>=0?'piece watching':'piece',tip(C[x.k].n+(stack&&x.k==='funding'?' × '+coins.length:'')+' · '+label(i)+hint)+' data-piece="'+x.id+'" data-card="'+x.id+'"')
    }).join('')
    const token=i===side?'pam':'bull'
    const flags=b.flags[i]?btn('detail:'+token,'◆ '+b.flags[i],'flagcount','data-flag="'+n+'-'+i+'" '+tip(C[token].n+' × '+b.flags[i])):''
@@ -919,6 +941,8 @@ function showPiece(id){
    return choice({k:h.k,owner:h.o,label:C[h.k].n},i,true,'pickcard')
  }).join('')
  if(!actions){
+   if(x.temporary)return dialog(preview(x.k,x.o)+'<p class="unavailable">Armored Column · This token leaves at round end. It cannot enter a pile or the reserve.</p>','detail')
+   if(x.silence>=view.round&&cmd(x))return dialog(preview(x.k,x.o)+'<p class="unavailable">The Conspiracy · 0 Power and no Action this round.</p>','detail')
    const blocked={
      d11:'This Queue has no non-Historical cards to erase.',
      d15:'You need a friendly Historical unit in this Era to transfer.',
@@ -1294,7 +1318,8 @@ installControls(root,dlg,b=>{
    break
  }
  case 'preset':if(!mine){picks=preset();redrawPicks()}break;
- case 'ready':if(mode==='s')ready();else chooseRewind();break;
+ case 'ready':if(mode==='s'&&!earned.count())ready();else chooseRewind();break;
+ case 'bring':bringShard(k);break;
  case 'rewind':pickRewind(+k);break;
  case 'lockrewind':ready();break;
  case 'copy':case 'link':copy(a==='link');break;

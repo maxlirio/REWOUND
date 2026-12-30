@@ -1,5 +1,5 @@
 import {cards as C} from './cards.js?v=6';
-import {shards} from './shards.js?v=1';
+import {shards} from './shards.js?v=2';
 export const eras=['I','II','III','IV','V'], nums=[0,1,2,3,4], sides=[0,1];
 export const scenarios={
  f:['The French Revolution','1789 – 1794','Control Robespierre and erase him with Fall of Robespierre in the same Era.','f2'],
@@ -13,7 +13,7 @@ export const pool=Array.from({length:20},(_,i)=>'d'+(i+1)), chiefs=pool.slice(0,
 export const blackChiefs=['bn','bp'], blackDeck=chief=>blackChiefs.includes(chief)?nums.map(n=>chief+(n+1)):[];
 export const isCitizen=x=>/^b([1-9]|10)$/.test(x.k);
 const deckCard=x=>pool.includes(x.k)||/^b[np][1-5]$/.test(x.k)
-export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k)||blackChiefs.includes(x.k), rev=x=>cmd(x)||deckCard(x)&&unit(x), historic=x=>!cmd(x)&&!deckCard(x)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper','funding'].includes(x.k);
+export const era=e=>'Era '+eras[e], unit=x=>C[x.k].p!==null, cmd=x=>chiefs.includes(x.k)||blackChiefs.includes(x.k), rev=x=>cmd(x)||deckCard(x)&&unit(x), historic=x=>!x.temporary&&!cmd(x)&&!deckCard(x)&&!['pam','bull'].includes(x.k), assassin=x=>C[x.k].t==='Historical Assassin', field=x=>C[x.k].t==='Battlefield', fixed=x=>field(x)||['p10','r10'].includes(x.k), token=x=>['revolutionary','infantry','armor','fighter','engineer','artillery','paratrooper','funding'].includes(x.k);
 const repeatable=x=>x.k==='d11'||x.k==='d15';
 const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let i=a.indexOf(x);if(i>=0)a.splice(i,1)}, total=a=>a.reduce((s,v)=>s+v,0);
 export function validSet(c,mode){
@@ -169,7 +169,16 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(mode==='b')g.cast=(i===side?g.ban:all()).filter(isCitizen).map(publicUnit)
    g.win=i;g.reason=reason;log(reason);throw finished}
  const finished=Symbol();
+ // Shard Armor disappears instead of entering the reserve or a player's piles.
+ function dismiss(x){
+   const e=loc(x)
+   if(e<0)return
+   show('purge',x,x.i,e)
+   remove(x)
+   log('The temporary Armor leaves '+era(e)+'.')
+ }
  function purge(x){
+   if(x.temporary)return dismiss(x)
    const e=loc(x)
    if(e>=0&&unit(x))show('purge',x,x.i,e)
    if(e>=0&&x.k==='funding')fundingChange(x.i,e,-1)
@@ -182,6 +191,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  }
  function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
  function* dest(x,i,to='discard',e){
+   if(x.temporary)return dismiss(x)
    if(to!=='Queue'&&token(x)){
      const back={...opt('Purge token',true,x.k,'',2),drop:{zone:'reserve',i}}
      const keep={...opt('Keep in '+to,false),drop:{zone:to,i}}
@@ -848,51 +858,85 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }
    return e===g.cur?6:Math.abs(g.cur-e)<Math.abs(g.cur-from)?5:-1
  }
- // A Shard is equipped outside the deck. Only its owner receives private
- // prompts, and changing the draw order never fires play or discard effects.
+ // The host offers exactly the targets the Shard can resolve. Inspecting
+ // those public choices or backing out never spends a player's Shard.
+ function riftDestinations(x){
+   return (loc(x)===g.cur?nums:[g.cur]).filter(e=>e!==loc(x)&&fits(x,e))
+ }
  function shardTargets(i){
-   const {shard,shardUsed,hand,deck,discard}=P[i]
+   const {shard,shardUsed,discard}=P[i],e=g.cur,j=1-i
    if(!shard||shardUsed)return []
-   const own=x=>x.o===i&&deckCard(x)
+   const agent=x=>rev(x)&&!cmd(x)
    switch(shard){
-     case 'b':return discard.filter(own)
-     case 'f':case 'p':return deck.length?hand.filter(x=>own(x)&&(shard==='f'?unit(x):C[x.k].t==='Event')):[]
-     case 'r':return deck.length>=2?deck.slice(0,2):[]
-     case 'w':return deck.slice(-1)
-     case 's':return deck.slice(0,1)
+     case 'f':return us(3,j).filter(agent)
+     case 'r':return all().filter(x=>cmd(x)&&x.i===j&&us(loc(x),i).length>=2&&!(x.silence>=g.round))
+     case 'w':return power(e,i)<=power(e,j)?[e]:[]
+     case 'p':return discard.filter(x=>x.o===i&&(
+       x.k==='d3'||x.k==='d4'&&us(e,j).some(y=>val(y)>0)||
+       x.k==='d8'&&row(e).some(y=>unit(y)&&riftDestinations(y).length)))
+     case 's':return all().filter(x=>x.i===i&&agent(x)&&riftDestinations(x).length)
+     case 'b':return discard.filter(x=>x.o===i&&agent(x)&&C[x.k].p===1&&fits(x,e,i))
    }
+   return []
  }
  function* useShard(i,targets){
-   const p=P[i],{shard,deck}=p,title=shards[shard].name
+   const p=P[i],{shard}=p,e=g.cur,title=shards[shard].name
    const spend=()=>{
      p.shardUsed=true
      log(who(i)+' uses '+title+'.')
    }
-   if(shard==='f'||shard==='p'||shard==='b'){
-     const card=yield* pick(i,title+' · Put a card on the bottom of your deck',targets,null,true,()=>2,{shard,drop:{zone:'deck',i}})
-     if(!card)return
+   if(shard==='w'){
      spend()
-     rm(shard==='b'?p.discard:p.hand,card)
-     deck.push(card)
-     if(shard!=='b')draw(i,1)
+     // This reinforcement belongs to the Shard, never to the WWII supply.
+     const tank={...make('armor'),temporary:true}
+     place(tank,e,i)
+     show('summon',tank,i,e)
+     log(who(i)+' summons Armor in '+era(e)+' for this round.')
      return
    }
-   // Looking is itself the benefit. Keeping the order still spends the Shard.
+   const choices={
+     f:['Erase a Revisionist in Era IV',discardDrop(i)],
+     r:['Silence the opposing Commander'],
+     p:['Reprint an Event in '+era(e),{zone:'lane',e,i}],
+     s:['Move a Revisionist through '+era(e)],
+     b:['Restore a Revisionist in '+era(e),{zone:'lane',e,i}]
+   }
+   const [label,drop]=choices[shard]
+   const selected=yield* pick(i,title+' · '+label,targets,null,true,()=>3,{shard,drop},shard==='s'?riftDestinations:null)
+   if(!selected)return
+   if(shard==='s'){
+     const {a}=selected
+     const to=selected.to??(yield* which(i,'Move '+name(a)+' to',riftDestinations(a),null,true,{shard,movingId:a.id}))
+     if(to==null)return
+     spend()
+     move(a,to)
+     return
+   }
    spend()
-   const [first,second]=targets
-   const option=(x,label)=>opt(label,x,x.k,name(x))
-   if(shard==='r'){
-     const top=yield* ask(i,title+' · Choose the top card',[option(first,'Keep on top'),option(second,'Move second card to top')],null,{shard})
-     if(top===second)[deck[0],deck[1]]=[second,first]
-   }else{
-     const bottom=shard==='w'
-     const options=[option(first,bottom?'Keep on bottom':'Keep on top')]
-     if(deck.length>1)options.push(opt(bottom?'Move to top':'Move to bottom',null))
-     const keep=yield* ask(i,title+' · '+(bottom?'Bottom':'Top')+' card',options,null,{shard})
-     if(!keep){
-       if(bottom)deck.unshift(deck.pop())
-       else deck.push(deck.shift())
+   const x=selected
+   switch(shard){
+     case 'f':{
+       const cast=[]
+       yield* erase(x,i,false,cast)
+       // Use the scaffold only for a matching figure. A bodyguard can
+       // replace the chosen unit, or move it away from the blade entirely.
+       if(paced&&cast.length)g.scene={kind:pool.includes(cast[0].k)?'terror':'release',i,e:3,cast,shard}
+       break
      }
+     case 'r':
+       x.silence=g.round
+       log(name(x)+' loses its Power and Action for this round.')
+       break
+     case 'p':
+       log(who(i)+' reprints '+name(x)+' in '+era(e)+'.')
+       yield* record(x,e,i,play(x,e,i))
+       purge(x)
+       break
+     case 'b':
+       place(x,e,i)
+       show('summon',x,i,e)
+       log(who(i)+' restores '+name(x)+' in '+era(e)+' without its ON PLAY ability.')
+       break
    }
  }
  function* turn(i){
@@ -1217,6 +1261,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    g.phase='Cleanup';
    if(mode==='b'&&e===4&&g.init!==side)win(1-side,'The Preservationist has Initiative at cleanup in Era V.')
    if(mode==='s')finishTrips()
+   for(const x of all().filter(y=>y.temporary))dismiss(x)
    for(let i of [g.init,1-g.init]){
      let ce=loc(P[i].chief);
      if(ce<0)continue;

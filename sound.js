@@ -1,7 +1,7 @@
 // Preload the first two controls without opening an audio session until input.
 const keys='tap press place slide deal lock crack fall rewind wood'.split(' ')
 const buttons=new Set(['tap','press'])
-const cue={secure:'lock',play:'place',rewind:'rewind',erase:'crack',purge:'fall',action:'wood',move:'slide',discard:'slide',deploy:'place'}
+const cue={summon:'place',secure:'lock',play:'place',rewind:'rewind',erase:'crack',purge:'fall',action:'wood',move:'slide',discard:'slide',deploy:'place'}
 
 export function mixer(silent){
  let context,bus,resuming,generation=0,lastDrop=-Infinity

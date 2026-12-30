@@ -260,7 +260,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
    const jump=queue&&source==='d2'&&scene?.moves?.[0]
    if(queue){
      box.className='queue-film'
-     const label=plan?.selfErase?C[plan.targets[0].k].n+' · Self-erasure':C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
+     const label=scene?.shard==='f'?'The Guillotine':plan?.selfErase?C[plan.targets[0].k].n+' · Self-erasure':C[source]?.n||({assassin:'Assassin',lance:'Time Lance',bomb:'Time Bomb',verdict:'Reign of Terror',terror:'Reign of Terror',release:'Erasure'})[key]||'Cinematic'
      box.setAttribute('role','group')
      box.setAttribute('aria-label',queueCaption(label,scene))
      queue.append(box)
