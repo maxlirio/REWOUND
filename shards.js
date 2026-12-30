@@ -10,6 +10,6 @@ export const shards={
     need:'You need a listed Event in your discard with a legal play in the Current Era.'},
  s:{name:'First Light',text:'Move one friendly Revisionist from any other Era to the Current Era, or from the Current Era to any other Era. You cannot move a Commander.',
     need:'A friendly Revisionist other than a Commander needs room to move into or out of the Current Era.'},
- b:{name:'The Last Entry',text:'Return a 1-Power Revisionist from your discard to play in the Current Era. Ignore its ON PLAY ability.',
-    need:'You need a 1-Power Revisionist in your discard and space in the Current Era.'}
+ b:{name:'The Last Entry',text:'Purge one friendly and one opposing 1-Power Revisionist in the Current Era. You cannot choose Commanders.',
+    need:'Each side needs a non-Commander Revisionist with 1 printed Power in the Current Era.'}
 }

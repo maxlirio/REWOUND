@@ -1,5 +1,5 @@
 import {cards as C} from './cards.js?v=6';
-import {shards} from './shards.js?v=2';
+import {shards} from './shards.js?v=3';
 export const eras=['I','II','III','IV','V'], nums=[0,1,2,3,4], sides=[0,1];
 export const scenarios={
  f:['The French Revolution','1789 – 1794','Control Robespierre and erase him with Fall of Robespierre in the same Era.','f2'],
@@ -863,6 +863,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  function riftDestinations(x){
    return (loc(x)===g.cur?nums:[g.cur]).filter(e=>e!==loc(x)&&fits(x,e))
  }
+ function lastEntryTargets(i){
+   return us(g.cur,i).filter(x=>rev(x)&&!cmd(x)&&C[x.k].p===1)
+ }
  function shardTargets(i){
    const {shard,shardUsed,discard}=P[i],e=g.cur,j=1-i
    if(!shard||shardUsed)return []
@@ -875,7 +878,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        x.k==='d3'||x.k==='d4'&&us(e,j).some(y=>val(y)>0)||
        x.k==='d8'&&row(e).some(y=>unit(y)&&riftDestinations(y).length)))
      case 's':return all().filter(x=>x.i===i&&agent(x)&&riftDestinations(x).length)
-     case 'b':return discard.filter(x=>x.o===i&&agent(x)&&C[x.k].p===1&&fits(x,e,i))
+     case 'b':return lastEntryTargets(j).length?lastEntryTargets(i):[]
    }
    return []
  }
@@ -899,11 +902,20 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      r:['Silence the opposing Commander'],
      p:['Reprint an Event in '+era(e),{zone:'lane',e,i}],
      s:['Move a Revisionist through '+era(e)],
-     b:['Restore a Revisionist in '+era(e),{zone:'lane',e,i}]
+     b:['Choose a friendly 1-Power Revisionist in '+era(e),purgeDrop]
    }
    const [label,drop]=choices[shard]
    const selected=yield* pick(i,title+' · '+label,targets,null,true,()=>3,{shard,drop},shard==='s'?riftDestinations:null)
    if(!selected)return
+   if(shard==='b'){
+     // Both choices are provisional until the player confirms the pair.
+     const opposing=yield* pick(i,title+' · Choose an opposing 1-Power Revisionist in '+era(e),lastEntryTargets(1-i),null,true,()=>3,{shard,drop})
+     if(!opposing)return
+     spend()
+     purge(selected)
+     purge(opposing)
+     return
+   }
    if(shard==='s'){
      const {a}=selected
      const to=selected.to??(yield* which(i,'Move '+name(a)+' to',riftDestinations(a),null,true,{shard,movingId:a.id}))
@@ -931,11 +943,6 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        log(who(i)+' reprints '+name(x)+' in '+era(e)+'.')
        yield* record(x,e,i,play(x,e,i))
        purge(x)
-       break
-     case 'b':
-       place(x,e,i)
-       show('summon',x,i,e)
-       log(who(i)+' restores '+name(x)+' in '+era(e)+' without its ON PLAY ability.')
        break
    }
  }

@@ -26,7 +26,7 @@ Once per game, before spending a card on your turn, select the Shard and confirm
 | World War II | Armored Column | When tied or behind in the Current Era, summon 2-Power Armor there. It leaves at round end or when removed. This temporary reinforcement is separate from the WWII reserve. |
 | The Protestant Reformation | The Printed Word | Replay Borrowed Time, Stasis Field or Temporal Manipulation from your discard in the Current Era and purge that Event. |
 | The Shard of Time Travel | First Light | Move a friendly Revisionist other than a Commander between the Current Era and any other Era. Observe the three-Revisionist limit. |
-| The Black Death | The Last Entry | Restore a 1-Power Revisionist from your discard in the Current Era without triggering ON PLAY. |
+| The Black Death | The Last Entry | Purge one friendly and one opposing 1-Power Revisionist in the Current Era. You cannot choose Commanders. Use printed Power. Choose your unit first. Skipping either choice leaves both units in play and the Shard ready. |
 
 The print expansion The Cold War awards **The Hotline**. If both Commanders share an Era, return both to their Command Zones.
 

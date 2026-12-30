@@ -1,12 +1,12 @@
 import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=24'
 import {matchups,encounter} from './battle.js?v=9'
 import {theater,finale} from './cinema.js?v=32'
-import {shards} from './shards.js?v=2'
-import {collection} from './rewards.js?v=2'
+import {shards} from './shards.js?v=3'
+import {collection} from './rewards.js?v=3'
 import {mixer} from './sound.js?v=7'
 
 import {cards as C} from './cards.js?v=6';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=32';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=33';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -682,7 +682,7 @@ function guide(){
 }
 // The collection is outside the deck. A Shard is a public, once-per-game
 // choice. Only the local seat can confirm its use on that seat's turn.
-const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp?v=4" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
+const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp?v=5" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
 function showShards(){
  const total=Object.keys(shards).length
  const cards=Object.keys(shards).map(key=>{

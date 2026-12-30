@@ -85,7 +85,7 @@ for(const mode in scenarios)test('All earned Shards work in '+scenarios[mode][0]
      break
     case 'p':choose(g,o=>discard(o)&&o.k==='d4');choose(g,play('d1'));break
     case 's':choose(g,play('d1'));choose(g,discard);break
-    case 'b':choose(g,play('d1'));choose(g,play('d7'));choose(g,card('d1'));break
+    case 'b':choose(g,play('d1'));choose(g,play('d1'));break
     case 'w':break
     default:assert.fail('Add the cross-scenario play for '+name)
    }
@@ -107,6 +107,7 @@ for(const mode in scenarios)test('All earned Shards work in '+scenarios[mode][0]
      assert.equal(targets.length,1,id)
      choose(g,o=>o===targets[0],id==='s'?4:undefined)
      if(id==='p')choose(g,card('d1'))
+     if(id==='b')choose(g,card('d1'))
    }
    const after=checkUsed(g)
    assert.deepEqual(after.P[0].hand,before.P[0].hand)
@@ -127,8 +128,9 @@ for(const mode in scenarios)test('All earned Shards work in '+scenarios[mode][0]
    }
    if(id==='s')assert.equal(after.E[4].rows[0].id,before.E[0].rows[0].id)
    if(id==='b'){
-     assert.ok(row.some(x=>x.id===before.P[0].discard[0].id&&x.i===0))
-     assert.deepEqual(after.P[0].discard,[])
+     assert.deepEqual(row,[])
+     assert.deepEqual(after.ban.map(x=>x.id),before.E[0].rows.map(x=>x.id))
+     assert.deepEqual(after.P.map(p=>p.discard),[[],[]])
    }
    if(id==='w'){
      assert.deepEqual(after.stats,before.stats)
@@ -270,39 +272,83 @@ test('First Light restricts drag and tap to valid directions, with no Commander 
  assert.equal(checkUsed(g).E[3].rows.length,0)
 })
 
-test('The Last Entry uses printed Power, returns the exact unit and skips its ON PLAY',()=>{
- const g=start('b',['d9','d12','d7'],['d11'])
- for(const k of ['d9','d12','d7']){
-   assert.ok(!g.prompt.opts.some(use))
-   choose(g,o=>discard(o)&&o.k===k);choose(g,k==='d9'?play('d11'):discard)
- }
- choose(g,use)
- assert.deepEqual(g.prompt.opts.filter(o=>o.cardId).map(o=>o.k),['d7'])
- const {cardId}=choose(g,card('d7'))
- const result=checkUsed(g)
- assert.deepEqual(result.E[0].rows.map(x=>x.k),['d11','d7'])
- assert.equal(result.E[0].rows[1].id,cardId)
- assert.deepEqual(result.P[0].discard.map(x=>x.k),['d9','d12'])
+test('The Last Entry requires targets on both sides in the Current Era, regardless of the discard',()=>{
+ const g=start('b',['d1','d2','d8'],['d11','d9'],{other:'b'})
+ choose(g,o=>discard(o)&&o.k==='d1');choose(g,play('d11'))
+ assert.ok(!g.prompt.opts.some(use))
+ choose(g,play('d2'))
+ assert.ok(g.prompt.opts.some(use))
+ choose(g,play('d9'))
+ assert.ok(g.prompt.opts.some(use))
+ choose(g,play('d8'));choose(g,card('d11'),1)
+ assert.ok(!g.prompt.opts.some(use))
+ choose(g,discard)
+ assert.ok(!g.prompt.opts.some(use))
+ assert.equal(g.view(0).P[0].shardUsed,false)
 })
 
-test('Restoring and moving units both respect the three-Revisionist limit',()=>{
- for(const id of ['b','s']){
-   const g=start(id,['d1','d11','d2','d12','d13'])
-   choose(g,id==='b'?o=>discard(o)&&o.k==='d1':play('d1'));choose(g,discard)
-   if(id==='s'){
-     choose(g,play('d13'));choose(g,card('d1'),1);choose(g,discard)
-   }
-   for(const k of ['d11','d2',...(id==='b'?['d12']:[])]){
-     choose(g,play(k));choose(g,discard)
-   }
-   const v=g.view(0)
-   assert.equal(v.E[0].rows.filter(rev).length,3)
-   if(id==='b')assert.ok(!g.prompt.opts.some(use))
-   else{
-     choose(g,use)
-     assert.ok(!g.prompt.opts.some(card('d1')))
-   }
+test('The Last Entry uses printed Power and never targets Commanders or units with 0 or 2 printed Power',()=>{
+ const g=start('b',['d1','d9','d4'],['d2','d4','d12'])
+ choose(g,play('d1'));choose(g,play('d2'))
+ choose(g,play('d9'));choose(g,play('d12'))
+ choose(g,play('d4'));choose(g,card('d2'))
+ choose(g,play('d4'));choose(g,card('d1'))
+ const deploy=o=>o.op==='deploy'
+ choose(g,deploy);choose(g,deploy)
+ const before=g.view(0)
+ assert.equal(before.E[0].rows.length,6)
+ assert.ok(before.E[0].rows.filter(x=>['d1','d2'].includes(x.k)).every(x=>x.power===0))
+ choose(g,use)
+ for(const k of ['d1','d2']){
+   assert.deepEqual(g.prompt.opts.filter(o=>o.cardId).map(o=>o.k),[k])
+   choose(g,card(k))
  }
+ assert.deepEqual(checkUsed(g).ban.map(x=>x.k),['d1','d2'])
+})
+
+test('The Last Entry can skip either choice and publishes both purges only after selecting the opponent',()=>{
+ const g=start(null,['d1','d2'],['d1','d11'],{other:'b',paced:true})
+ choose(g,play('d1'));choose(g,play('d11'))
+ choose(g,play('d2'));choose(g,play('d1'));choose(g,discard)
+ const before=g.view(1),ids=side=>before.E[0].rows.filter(x=>x.i===side).map(x=>x.id)
+ const unchanged=()=>{
+   const v=g.view(1)
+   for(const field of ['P','E','log','ban','stats'])assert.deepEqual(v[field],before[field])
+   assert.deepEqual(v.effects,[])
+   assert.equal(v.scene,undefined)
+ }
+ const choices=side=>{
+   assert.equal(g.prompt.i,1)
+   assert.equal(g.prompt.shard,'b')
+   assert.deepEqual(g.prompt.drop,{zone:'purged'})
+   assert.deepEqual(g.prompt.opts.filter(o=>o.cardId).map(o=>o.cardId),ids(side))
+   assert.deepEqual(g.view(0).prompt,{i:1})
+   assert.equal(g.choose(0,0),false)
+   unchanged()
+ }
+ choose(g,use);choices(1);choose(g,skip);unchanged()
+ choose(g,use);choices(1);choose(g,card('d11'));choices(0);choose(g,skip);unchanged()
+ choose(g,use);choices(1)
+ const friendly=choose(g,card('d1')).cardId
+ choices(0)
+ const opposing=choose(g,card('d2')).cardId
+ const result=checkUsed(g,1)
+ assert.deepEqual(result.ban.map(x=>x.id),[friendly,opposing])
+ assert.deepEqual(result.effects.map(x=>[x.kind,x.id,x.i,x.e]),[['purge',friendly,1,0],['purge',opposing,0,0]])
+ assert.deepEqual(result.effects,g.view(0).effects)
+ assert.deepEqual(result.E[0].rows.map(x=>x.id),[ids(0)[0],ids(1)[0]])
+})
+
+test('First Light respects the three-Revisionist limit',()=>{
+ const g=start('s',['d1','d11','d2','d12','d13'])
+ choose(g,play('d1'));choose(g,discard)
+ choose(g,play('d13'));choose(g,card('d1'),1);choose(g,discard)
+ for(const k of ['d11','d2']){
+   choose(g,play(k));choose(g,discard)
+ }
+ assert.equal(g.view(0).E[0].rows.filter(rev).length,3)
+ choose(g,use)
+ assert.ok(!g.prompt.opts.some(card('d1')))
 })
 
 test('A free ability after spending a card does not reopen the Shard window',()=>{
