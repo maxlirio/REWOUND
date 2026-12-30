@@ -1,5 +1,5 @@
 import {drawCel} from './cels.js?v=1'
-import {lead,shadow} from './cast.js?v=3'
+import {lead,shadow} from './cast.js?v=4'
 
 // Let the gesture settle on the opening pulse, stay extended through
 // the drift, then relax. Lin begins with her empty hand already raised.

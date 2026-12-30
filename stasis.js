@@ -28,7 +28,7 @@ const light=[0,0,.04,.11,.2,.32,.49,1,.75,.59,.56,.54,.52,.5,.5,.5,.5]
 
 export function paintStasis(c,m,k,t,paintActor){
  const i=Math.min(16,exposureAt(t))
- const [stop,x,y,w,h]=k?marks[k]:[0,112,61,118,118]
+ const [stop,x,y,w,h]=k?.startsWith('b')?[6,112,63,146,152]:k?marks[k]:[0,112,61,118,118]
  paintActor(c,m,k,Math.min(i,stop))
  if(!i)return
 

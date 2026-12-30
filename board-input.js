@@ -1,7 +1,7 @@
 // The host supplies legal choices. Every gesture ends in one of those choices,
 // never a client-side mutation of a Queue, hand, stock or unit.
-import {cards as C} from './cards.js?v=5'
-import {era,cmd,token} from './engine.js?v=29'
+import {cards as C} from './cards.js?v=6'
+import {era,cmd,token} from './engine.js?v=30'
 
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(action,text,style='',description='')=>'<button type="button" data-a="'+action+'" class="'+style+'"'+(description?' title="'+esc(description)+'"':'')+'>'+esc(text)+'</button>'
@@ -187,7 +187,7 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
  // retaining their actual IDs even if the two decks contain the same card.
  function exposePileCards(){
    const hidden=opts.filter(o=>o.cardId!=null&&!card(o.cardId)&&
-     (view.ban.some(x=>x.id===o.cardId)||view.P[me].discard.some(x=>x.id===o.cardId)))
+     (view.ban.some(x=>x.id===o.cardId)||view.P.some(p=>p.discard.some(x=>x.id===o.cardId))))
    if(!hidden.length)return
    const list=document.createElement('div')
    list.className='pile-picks'
@@ -195,7 +195,9 @@ export function boardInput({table,view,me,choose,face,sound,motion,clearLook,onR
    hidden.forEach((o,i)=>{
      const el=list.children[i]
      el.dataset.card=o.cardId
-     el.innerHTML=face(o.k,o.owner)+'<span>'+esc(cardLabel(o))+'</span>'
+     const pile=view.mode==='b'?view.P.findIndex(p=>p.discard.some(x=>x.id===o.cardId)):-1
+     const origin=pile<0?'':'<small>'+(pile===me?'Your discard':'Their discard')+'</small>'
+     el.innerHTML=face(o.k,o.owner)+'<span>'+esc(cardLabel(o))+'</span>'+origin
    })
    bar.append(list)
  }

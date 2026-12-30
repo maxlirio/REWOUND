@@ -2,7 +2,7 @@
 
 [Play on GitHub Pages](https://maxlirio.github.io/REWOUND/) · [Full tabletop rules](https://maxlirio.github.io/REWOUND/rules.pdf)
 
-A two-player card game across five Eras. Choose a Commander, build a ten-card deck and rewrite history in the French Revolution, the Ides of March, World War II, the Protestant Reformation or The Shard of Time Travel.
+A two-player card game across five Eras. Choose a Commander, build a ten-card deck and rewrite history in the French Revolution, the Ides of March, World War II, the Protestant Reformation, The Shard of Time Travel or The Black Death.
 
 ## Play with a friend
 
@@ -10,6 +10,15 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 2. Your friend can open the link or select **Join room** and type the code.
 3. Choose different Commanders. Keep the starter deck or swap cards. Select **Choose Rewind** and pick one card unless you’re playing The Shard of Time Travel. Then select **Ready up**.
 4. Drag a hand card onto a lit Era to play it. Release outside a highlighted space to cancel. Tap a hand card for its complete action list.
+
+## The Black Death
+
+Choose **Practice against AI** or **Create room**, then select **VI · The Black Death**. The host chooses a side before either player locks in. Each player gets their Commander, five fixed cards, five picks from the regular deck and one separate Rewind.
+
+- **The Nihilist** wins as soon as six Historical units are in the shared Purge pile. Once per round, after Securing a Historical card, you may purge one Historical unit on either side of that Era.
+- **The Preservationist** wins by holding Initiative during cleanup in Era V. After all Queues resolve, compare Power in the Current Era. Initiative breaks a tie. If you win the check, erase one Historical unit on either side there if possible.
+
+Tap the Historical counter to inspect the Purge pile. Erased units go to discard and can return. Only purged Historical units count toward six. Advance one Era at a time even if a Queue is empty. If the Nihilist holds Initiative during Era V cleanup, the next round starts in Era V.
 
 ## The Shard of Time Travel
 
@@ -33,7 +42,7 @@ The host sets Queue speed in Settings or the Duel menu. Standard gives each card
 
 Tokens other than Funding sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
 
-When advancing after cleanup, skip Eras with empty Queues. If Era II is empty, the game can go directly from Era I to Era III without an extra round or draw. Rewind still goes to the Era named on its card.
+Outside The Black Death, skip Eras with empty Queues when advancing after cleanup. If Era II is empty, the game can go directly from Era I to Era III without an extra round or draw. Rewind still goes to the Era named on its card.
 
 To erase an opposing unit with Idris Okoro or Silas Grey, select the Commander’s Action and discard a card. Idris can target either side in a future Era. Grey can target either side in an Era before his own. The ordinary discard to erase a friendly unit is a separate move.
 

@@ -1,15 +1,16 @@
 // Poses are exposures of a locked shot. All timing is driven by audio.
 import {drawCel,exposureAt,rollAt,roll} from './cels.js?v=1'
-import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=22'
-import {battlePlan,paintBattle,troops} from './battle.js?v=8'
-import {shardKeys,shardPlan,paintShard} from './shard.js?v=8'
-import {loadFlight,flight,flyby,sky} from './flight.js?v=7'
-import {phaseAway,eraseLegacy,eraseEvent} from './rupture.js?v=11'
-import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=3'
-import {paintStasis} from './stasis.js?v=4'
-import {reactionCells} from './action.js?v=22'
-import {cards} from './cards.js?v=5'
-import {unit,historic,assassin,cmd,pool} from './engine.js?v=29'
+import {paintAction,cover,cell,exposure,actors,contact,actionPlan} from './action.js?v=23'
+import {battlePlan,paintBattle,troops} from './battle.js?v=9'
+import {shardKeys,shardPlan,paintShard} from './shard.js?v=9'
+import {loadFlight,flight,flyby,sky} from './flight.js?v=8'
+import {phaseAway,eraseLegacy,eraseEvent} from './rupture.js?v=12'
+import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} from './cast.js?v=4'
+import {paintStasis} from './stasis.js?v=5'
+import {reactionCells} from './action.js?v=23'
+import {cards} from './cards.js?v=6'
+import {unit,historic,assassin,cmd,pool} from './engine.js?v=30'
+import {blackKeys,blackPreview,blackTarget,blackPlan,paintBlack} from './black.js?v=1'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
@@ -22,7 +23,7 @@ const score={
  d11:'axe',d12:'rift',d13:'echo',d14:'rift',d15:'magic',d16:'crash',d17:'magic',d18:'echo',d19:'rift',d20:'axe'
 }
 export const battlefields=['w2','w4','w6','w8','w10']
-export const chapterKeys=[...Object.keys(score),...battlefields,...shardKeys]
+export const chapterKeys=[...Object.keys(score),...battlefields,...shardKeys,...blackKeys]
 const rescues=['r4','r5','r7','r9']
 const unique=xs=>xs.filter((x,i)=>xs.findIndex(y=>(x.id!=null&&y.id!=null)?x.id===y.id:x.k===y.k)===i)
 const featured=new Set(['d11','d13','d15','f9','r6','r8','r10'])
@@ -34,6 +35,7 @@ export function storyPlan(scene){
  if(scene.kind==='battle')return battlePlan(scene)
  if(scene.kind==='assassin')return actionPlan('assassin',scene.cast,scene.fromRight,'d7',scene)
  const k=scene.source
+ if(blackKeys.includes(k)||blackKeys.includes(scene.copied?.k))return blackPlan(scene)
  if(shardKeys.includes(k))return shardPlan(scene)
  const event=courierEvent(scene)
  if(event)return {key:'story',scene,courier:true,targets:[],cuts:[],
@@ -45,12 +47,15 @@ export function storyPlan(scene){
    return {key:'story',scene,files,targets:[],cuts:[],iconoclast:true,
      audio:root+(files.legacy?'iconoclast':'cloth')+'.mp3'}
  }
+ const pruned=k==='d11'&&scene.losses?.find(a=>!unit(a))
+ if(pruned)return {key:'story',scene,pruned:true,targets:[],cuts:[],audio:root+'axe.mp3',
+   files:{main:roll('d11'),legacy:'assets/'+pruned.k+'.webp'}}
  const name=k[0]==='x'?'sandglass':k==='r10'&&!scene.assassinated?'safe':k
  const files={main:roll(name)}
  const victims=(scene.losses||[]).filter(unit)
  const reactions=victims.length?actionPlan('bomb',victims,false,undefined,scene):null
  if(reactions)actors(reactions.targets,files)
- const gain=scene.changes?.findLast(x=>x.amount>0)
+ const gain=scene.changes?.findLast(x=>x.amount>0&&x.k!=='draw')
  const senate=k==='r10'&&scene.assassinated
  const people=unique([scene.mark,scene.protected,...scene.moves||[],...scene.arrivals||[],scene.copied,...senate?scene.cast:[]]
    .filter(x=>x&&unit(x)&&!victims.some(y=>y.id!=null&&y.id===x.id)))
@@ -97,6 +102,8 @@ export function storyPlan(scene){
 // match always supplies its own resolved participants, including protectors.
 export function inScenario(mode,k){
  if(!Object.hasOwn(reactionCells,k))return false
+ if(blackKeys.includes(k))return mode==='b'
+ if(mode==='b')return pool.includes(k)
  if(!historic({k}))return true
  if(troops.includes(k))return mode==='w'
  if(k==='revolutionary')return mode==='f'
@@ -104,6 +111,8 @@ export function inScenario(mode,k){
  return k[0]===mode
 }
 export function canTarget(source,k,chief){
+ if(blackKeys.includes(source))return blackTarget(source,k)
+ if(source==='d11'&&cards[k]&&!unit({k}))return pool.includes(k)||blackKeys.includes(k)&&['Legacy','Event'].includes(cards[k].t)
  if(source==='d1')return cards[k]?.t==='Event'
  if(source==='d20')return cards[k]?.t==='Legacy'
  if(!Object.hasOwn(reactionCells,k))return false
@@ -112,14 +121,14 @@ export function canTarget(source,k,chief){
    case 'd4':case 'd8':case 'd13':return true
    // All chiefs can erase themselves during cleanup. Mara and Noor
    // have no ability to erase a rival chief.
-   case 'command':return !['c1','c5'].includes(chief)||!cmd({k})||chief===k
+   case 'command':return blackKeys.includes(chief)?chief===k:!blackKeys.includes(k)&&(!['c1','c5'].includes(chief)||!cmd({k})||chief===k)
    case 'terror':case 'f8':return prisoners.includes(k)
    case 'verdict':case 'f4':case 'f5':return inScenario('f',k)
    case 'f7':case 'f9':return inScenario('f',k)&&k!==source
    case 'f10':return k==='f7'
    case 'd11':return !historic({k})
    case 'd15':return historic({k})
-   case 'd18':return k!=='d18'&&pool.includes(k)&&cards[k].r[0].startsWith('ON PLAY')
+   case 'd18':return k!=='d18'&&(pool.includes(k)||['bp4','bn4'].includes(k))&&cards[k].r[0].startsWith('ON PLAY')
    case 'r4':return inScenario('r',k)&&historic({k})&&k!==source
    case 'r6':case 'r7':case 'r9':return inScenario('r',k)&&k!==source
    case 'r8':case 'r10':return assassin({k})
@@ -138,6 +147,7 @@ const examples={d1:'d17',d20:'s3',d4:'d9',d8:'d5',d11:'d6',d13:'d2',d15:'f3',d18
  w1:'infantry',w3:'infantry',w5:'armor',w7:'paratrooper',w9:'fighter',
  s4:'d9',s7:'s1',s8:'d2'}
 export function preview(source,target=examples[source]){
+ if(blackKeys.includes(source))return blackPreview(source,target||undefined)
  target=target||examples[source]
  if(target&&!canTarget(source,target))return null
  const e=/^[frwps]\d+$/.test(source)?Math.floor((Number(source.slice(1))-1)/2):2
@@ -187,6 +197,7 @@ export function preview(source,target=examples[source]){
    case 'r4':arrival(target,who.id);break
    case 'd18':
      base.copied=who
+     if(blackKeys.includes(target))return {...blackPreview(target),source,copied:who,moves:[{k:'b1',id:52,i:0,from:2,to:3,via:target}]}
      if(target==='d1')base.losses.push({k:examples.d1,id:52,i:1,kind:'erase'})
      if(target==='d20')base.mark={k:examples.d20,id:52,i:1}
      if(target==='d7')return {...base,kind:'assassin',cast:[{k:'d9',id:52,i:1}]}
@@ -427,6 +438,11 @@ function paintChapter(c,p,m,t){
    eraseEvent(c,m,(j-7)/7,j)
    return
  }
+ if(p.pruned){
+   drawCel(c,m.main,Math.min(15,exposureAt(t)),'d11')
+   eraseLegacy(c,m.legacy,(t-1.6)/1.45)
+   return
+ }
  if(p.iconoclast){
    // The hammer meets the left edge of the window on exposure nine.
    // With no Legacy in the Era he stops without swinging.
@@ -448,6 +464,7 @@ function paintChapter(c,p,m,t){
 export function paintStory(c,plan,m,t){
  c.save();c.scale(c.canvas.width/1280,c.canvas.height/720)
  if(plan.key==='battle')paintBattle(c,plan,m,t)
+ else if(plan.black)paintBlack(c,plan,m,t)
  else if(plan.shard)paintShard(c,plan,m,t)
  else paintChapter(c,plan,m,t)
  c.restore()

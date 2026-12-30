@@ -311,6 +311,45 @@ try{
    assert.deepEqual(view.E[1].rows.map(x=>x.id),[idris])
  }
  await guest.waitForTimeout(650);await shot(guest,'idris-result')
+ // Connect a fresh room with the opposite of the regular host color.
+ // Check the guest's selected side changes before they lock their deck.
+ await Promise.all(peers.map(p=>p.close()))
+ host=await tab(1440,900);guest=await tab(390,844)
+ for(const key of ['create','scenario:b','begin','chief:bp'])await click(host,key)
+ await host.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Room open',null,{timeout:20000})
+ await click(guest,'join');await guest.fill('#room',(await state(host)).code);await guest.click('#joinform button')
+ await guest.waitForSelector('.black-sides',{timeout:28000})
+ assert.equal((await state(guest)).chief,'bn')
+ assert.equal(await guest.locator('.black-sides button:disabled').count(),2)
+ await click(host,'chief:bn')
+ await guest.waitForSelector('[data-a="chief:bp"][aria-pressed="true"]')
+ await prepare(guest,1)
+ await host.waitForSelector('.black-sides button:disabled')
+ await prepare(host,4)
+ const blackPeers=[host,guest]
+ for(const p of blackPeers){
+   await p.waitForSelector('.table[data-campaign="b"]',{timeout:12000})
+   const {view,me}=await state(p)
+   assert.deepEqual(view.P.map(player=>player.chief.k),['bn','bp'])
+   assert.deepEqual(view.P.map(player=>player.rew),[[4],[1]])
+   assert.equal(typeof view.P[1-me].hand,'number')
+   assert.equal(view.P[me].hand.length,5)
+   assert.equal(view.side,0)
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+ }
+ await host.waitForTimeout(600)
+ await shot(host,'black-room');await shot(guest,'black-room-mobile')
+ for(let i=0;i<2;i++){
+   const {prompt,serial}=(await state(host)).view
+   const p=blackPeers[prompt.i],{opts}=(await state(p)).view.prompt
+   const deploy=opts.findIndex(o=>o.op==='deploy')
+   assert.ok(deploy>=0)
+   await click(p,'hand:'+opts[deploy].hand);await click(p,'choose:'+deploy)
+   await Promise.all(blackPeers.map(page=>page.waitForFunction(n=>JSON.parse(window.render_game_to_text()).view.serial>n,serial,{timeout:5000})))
+ }
+ assert.deepEqual((await state(host)).view.E,(await state(guest)).view.E)
+ assert.deepEqual((await state(host)).view.P.map(v=>v.deployed),[0,0])
+ console.log('Remote Black Death room played both Commanders')
  assert.deepEqual(errors,[])
 } catch(err){
  for(let [i,p] of [host,guest].entries())if(p){console.log((await state(p))?.status);await shot(p,'error'+i)}

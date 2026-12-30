@@ -918,5 +918,225 @@ export const cards = {
    "VICTORY / GATHER INVESTORS",
    "When Going Public is secured while Era V is the current Era, the player who has the fewest purged friendly Revisionists wins the game. In a tie, the player with initiative wins."
   ]
+ },
+ "bA": {
+  "n": "A Clean Slate",
+  "t": "Objective",
+  "p": null,
+  "r": [
+   "ROUND END / THE BLACK DEATH",
+   "Once per round, after you secure a historical card, you may purge a Historical unit in that Era.",
+   "VICTORY / YEAR ZERO",
+   "You win immediately when six Historical units are in the Purge pile."
+  ]
+ },
+ "bB": {
+  "n": "The Living Record",
+  "t": "Objective",
+  "p": null,
+  "r": [
+   "ROUND END / THE BLACK DEATH",
+   "If you win the Power check after Queue resolution, erase one Historical unit on either side of the Current Era, if possible.",
+   "VICTORY / SURVIVAL",
+   "In the clean up phase, if Era V is the current Era and you have initiative, you win the game."
+  ]
+ },
+ "bn": {
+  "n": "The Nihilist",
+  "t": "Commander",
+  "p": 2,
+  "r": [
+   "ACTION / NO TRACE",
+   "Purge one friendly Historical unit in this Era. If you do, you may move this unit to the Current Era."
+  ]
+ },
+ "bp": {
+  "n": "The Preservationist",
+  "t": "Commander",
+  "p": 2,
+  "r": [
+   "ACTION / EVACUATION",
+   "Erase one Historical unit on either side of this Era. If you do, you may move this unit to the Current Era."
+  ]
+ },
+ "bn1": {
+  "n": "The Empty House",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "PASSIVE / ABANDONED",
+   "Opposing Historical units in this Era have 0 Power."
+  ]
+ },
+ "bn2": {
+  "n": "Last Rites",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Purge one friendly Historical unit in this Era. If you do, draw one card. Purge this card."
+  ]
+ },
+ "bn3": {
+  "n": "The Lost Register",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Purge one Historical unit from your discard. Purge this card."
+  ]
+ },
+ "bn4": {
+  "n": "Warden",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / LOCK THE GATES",
+   "Move one Historical unit from an adjacent Era to this Era."
+  ]
+ },
+ "bn5": {
+  "n": "A World Without Us",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Choose one opposing unit in this Era. If it is Historical and you have more Power in this Era, purge it. Otherwise, erase it. Purge this card."
+  ]
+ },
+ "bp1": {
+  "n": "The Hospice",
+  "t": "Legacy",
+  "p": null,
+  "r": [
+   "PASSIVE / SANCTUARY",
+   "If a Historical unit in this Era would be purged, you may erase this Legacy instead."
+  ]
+ },
+ "bp2": {
+  "n": "The Last Ferry",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Move up to two Historical units from this Era to an earlier Era. You may move your Commander with them if it is also in this Era. Discard this card."
+  ]
+ },
+ "bp3": {
+  "n": "A Second Copy",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Put one Historical unit from a discard pile into your hand. If you do, draw one card."
+  ]
+ },
+ "bp4": {
+  "n": "Guide",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / SAFE CONDUCT",
+   "You may move one Historical unit in this Era to an adjacent Era. If you do, you may move this unit with it."
+  ]
+ },
+ "bp5": {
+  "n": "Second Chance",
+  "t": "Event",
+  "p": null,
+  "r": [
+   "ON PLAY",
+   "Gain control of one Historical unit from a discard pile. Play it in this Era. If you do, gain Initiative. Purge this card."
+  ]
+ },
+ "b1": {
+  "n": "Dockworker",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / SHORE LEAVE",
+   "You may move one friendly Revisionist in this Era to an adjacent Era."
+  ]
+ },
+ "b2": {
+  "n": "Shipwright",
+  "t": "Unit",
+  "p": 2,
+  "r": [
+   "ACTION / SET SAIL",
+   "Move this unit and up to one other friendly unit in this Era to the next Era."
+  ]
+ },
+ "b3": {
+  "n": "Weaver",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "PASSIVE / SOLE PROVIDER",
+   "This unit has +1 Power while it is the only friendly Historical unit in this Era."
+  ]
+ },
+ "b4": {
+  "n": "Notary",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / THE DEED",
+   "You may put one Event from your discard into your hand."
+  ]
+ },
+ "b5": {
+  "n": "Physician",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "PASSIVE / TRIAGE",
+   "If another friendly Historical unit in this Era would be purged, you may erase this unit instead."
+  ]
+ },
+ "b6": {
+  "n": "Ferryman",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / CROSSING",
+   "You may move one other unit in this Era to the previous Era."
+  ]
+ },
+ "b7": {
+  "n": "Baker",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / DAILY BREAD",
+   "Draw one card. If you control another Historical unit in this Era, draw an additional card."
+  ]
+ },
+ "b8": {
+  "n": "Bell Ringer",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / SUMMONS",
+   "You may move your Commander from another Era to this Era."
+  ]
+ },
+ "b9": {
+  "n": "Midwife",
+  "t": "Unit",
+  "p": 1,
+  "r": [
+   "ON PLAY / NEW LIFE",
+   "You may play one Historical unit with 1 printed Power from your discard in this Era."
+  ]
+ },
+ "b10": {
+  "n": "Gravedigger",
+  "t": "Unit",
+  "p": 2,
+  "r": [
+   "ON PLAY / BURIAL",
+   "You may erase one other unit in this Era."
+  ]
  }
 };

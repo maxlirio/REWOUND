@@ -36,6 +36,20 @@ Match each public card ID to the card painting in `assets/ID.webp`, the movement
 | s1 | Donovan Hiedrich | Blue fade | Blue fade | To Queue | — |
 | s5 | Historical Rights Activists | Blue fade | Blue fade | To Queue | — |
 | s7 | Dr. Eames | Blue fade | Blue fade | To Queue | — |
+| bn | The Nihilist | Blue fade | Blue fade | To Queue | — |
+| bp | The Preservationist | Blue fade | Blue fade | To Queue | — |
+| bn4 | Warden | Blue fade | Blue fade | To Queue | — |
+| bp4 | Guide | Blue fade | Blue fade | To Queue | — |
+| b1 | Dockworker | Blue fade | Blue fade | To Queue | — |
+| b2 | Shipwright | Blue fade | Blue fade | To Queue | — |
+| b3 | Weaver | Blue fade | Blue fade | To Queue | — |
+| b4 | Notary | Blue fade | Blue fade | To Queue | — |
+| b5 | Physician | Blue fade | Blue fade | To Queue | — |
+| b6 | Ferryman | Blue fade | Blue fade | To Queue | — |
+| b7 | Baker | Blue fade | Blue fade | To Queue | — |
+| b8 | Bell Ringer | Blue fade | Blue fade | To Queue | — |
+| b9 | Midwife | Blue fade | Blue fade | To Queue | — |
+| b10 | Gravedigger | Blue fade | Blue fade | To Queue | — |
 | c1 | Mara Vale | Blue fade | Blue fade | To Queue | — |
 | c2 | Idris Okoro | Blue fade | Blue fade | To Queue | — |
 | c3 | Lin Ren | Blue fade | Blue fade | To Queue | — |
@@ -105,6 +119,10 @@ The ten chapters use [shard.js](shard.js). At the protest, the crowd calls up th
 
 The Funding reel uses blank gold coins. Its captions count gains, payments and transfers, including the route between Eras. The shared 12-second ending moves from a page turning in the ledger to the first crossing and sunrise above the institute.
 
+## The Black Death
+
+The 24 chapters in [black.js](black.js) cover the ten shared Historical units, two Commanders, ten faction cards and both Objectives. Play the result for the actual cards moved, recovered, erased or purged. Draws use the black card back so the opponent cannot see what entered the hand. The two victory films also appear under Endings.
+
 ## Motion and sound
 
 A full-length action sheet holds 16 consecutive paintings. The game samples the media clock in [cels.js](cels.js) at five frames per second and draws only when the exposure changes. The review uses the same painters. Film times come from the media, so holding the last pose does not delay the next turn.
@@ -119,6 +137,6 @@ Check [the Commander gestures](order.js) in the Queue and at full size. Lin begi
 
 ## Review catalogue
 
-[review.js](review.js) builds 645 screens with 1,929 labeled panels from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, all six Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, thirteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
+[review.js](review.js) builds the screening catalogue from the production plans. The catalogue includes both Assassin angles, every unit’s reaction, the six standard Commanders and the two Black Death Commanders, both flags at each site, each printed matchup, the Roman conspiracies, protection and transfer variants, fifteen endings and the different victory casts. A cast with several targets uses the same per-unit paintings in resolution order. The review includes examples of groups alongside the individual outcomes. Repeated game states, shuffled deck orders, arbitrary rosters and player names are not separate animations.
 
 When adding a unit, follow the [art checklist](ART-DIRECTION.md), update the assignments and run the rules, rendering and two-browser tests. Refresh the review and index before publishing.

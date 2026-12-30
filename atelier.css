@@ -357,25 +357,40 @@ dialog.rewind-picker{width:min(57rem,94vw);padding:clamp(1.15rem,3vw,2.1rem);tex
  .rewind-actions{margin-top:.6rem;padding-top:.6rem}
 }
 
-/* Five scenarios. Keep the last landscape centered on compact displays. */
-@media(min-width:1080px){
- .selecting .shell{max-width:1560px;width:95%}
- .selecting .scenarios{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(.7rem,1.15vw,1.4rem)}
- .selecting .scenario>div{padding:4rem clamp(.85rem,1.25vw,1.35rem) 1.35rem}
- .selecting .scenario h3{font-size:clamp(1.6rem,2.04vw,2.5rem)}
- .selecting .scenario p{font-size:clamp(.86rem,1.02vw,1.05rem)}
+/* Six scenarios, with two or three columns on smaller screens. */
+@media(min-width:1340px){
+ .selecting .shell{max-width:1750px;width:95%}
+ .selecting .scenarios{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(.7rem,1vw,1.25rem)}
+ .selecting .scenario>div{padding:4rem clamp(.8rem,1.05vw,1.25rem) 1.35rem}
+ .selecting .scenario h3{font-size:clamp(1.6rem,1.77vw,2.5rem)}
+ .selecting .scenario p{font-size:clamp(.86rem,.93vw,1.05rem)}
 }
-@media(min-width:751px) and (max-width:1079px){
- .selecting .scenarios{grid-template-columns:repeat(6,minmax(0,1fr))}
- .selecting .scenario{grid-column:span 2;min-height:clamp(262px,35svh,365px)}
- .selecting .scenario:nth-child(4){grid-column:2 / span 2}
+@media(min-width:751px) and (max-width:1339px){
+ .selecting .scenarios{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .selecting .scenario{min-height:clamp(228px,31svh,365px)}
  .selecting .scenario>div{padding:3.5rem 1rem 1rem}
  .selecting .scenario h3{font-size:1.65rem}
  .selecting .scenario p{font-size:.87rem}
 }
+.bench .chiefs.black-sides{grid-template-columns:2fr 3fr;gap:.3rem;margin:0 0 .52rem}
+.black-sides button{border:1px solid var(--line);color:var(--team);padding:.52rem .15rem;font-size:clamp(.8rem,1.1vw,1rem)}
+.black-sides button:is(.selected,:hover:enabled){background:color-mix(in srgb,var(--team) 14%,transparent);border-color:var(--team)}
+.black-sides button.selected:disabled{opacity:1}
+.black-sides~.tag{display:block;margin:.85rem 0 .5rem}
+.black-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.28rem}
+.black-cards button{padding:0;border:0}
+.black-cards button:is(:hover,:focus-visible){outline:1px solid var(--gold)}
+.battle [data-campaign=b] .phase img{display:none}
+.black-count{display:flex;align-items:center;gap:.28rem;white-space:nowrap;margin:.2rem auto 0;padding:.2rem .3rem;border:1px solid #e5a58b66;color:#ffbfab;background:#301c1c80;font:.76rem Sans}
+.black-count svg{width:1.05em;height:1.05em}
+.black-count:hover{border-color:currentColor}
+.pile-picks button small{color:var(--gold)}
 @media(max-width:750px){
- .selecting .scenario:last-child{grid-column:1/-1;min-height:205px}
- .selecting .scenario:last-child .vista{object-position:50% 42%}
+ .black-sides button{font-size:1rem;min-height:2.5rem}
+ .black-sides~.biography h3{overflow-wrap:anywhere;font-size:clamp(1.15rem,5.4vw,1.55rem)}
+ .black-sides~.biography .portrait>div{padding-inline:.5rem}
+ .black-cards{gap:.5rem}
+ .black-count{font-size:.69rem;padding:.18rem .25rem}
 }
 .shard-score{display:flex;flex-wrap:wrap;gap:1rem 2.5rem;margin:1.2rem 0}
 .stocks .supply{grid-column:2}

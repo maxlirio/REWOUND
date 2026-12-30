@@ -1,7 +1,7 @@
-import {fieldScenes} from './battle.js?v=8'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=21'
+import {fieldScenes} from './battle.js?v=9'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=22'
 import {exposureAt,fps} from './cels.js?v=1'
-import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=22'
+import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=23'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
 const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 function loadPainting(path){
@@ -17,9 +17,9 @@ function loadPainting(path){
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
-import {cards as C} from './cards.js?v=5'
-import {eras} from './engine.js?v=29'
-const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA'])
+import {cards as C} from './cards.js?v=6'
+import {eras} from './engine.js?v=30'
+const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA','bA','bB'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
  if(v.mode==='s')return 'sA'
@@ -32,6 +32,15 @@ export function queueCaption(label,scene){
  const event=courierEvent(scene)
  if(event)return label+' · '+C[event.k].n
  if((k==='d20'||scene?.copied?.k==='d20')&&scene.mark)return label+' · '+C[scene.mark.k].n
+ if(k?.startsWith('b')||scene?.copied?.k?.startsWith('b')){
+   const move=scene.moves?.[0]
+   const loss=scene.losses?.find(a=>a.k!==k)
+   const focus=scene.protected||loss||scene.restored||scene.arrivals?.[0]||move||scene.mark
+   const action=scene.protected?'Saved ':loss?.kind==='purge'?'Purged ':loss?'Erased ':scene.restored?'Recovered ':''
+   if(focus)return label+' · '+action+C[focus.k].n+(move&&!loss?' · '+eras[move.from]+' → '+eras[move.to]:'')
+   const draws=scene.changes?.find(a=>a.k==='draw')
+   return draws?label+' · Draw '+draws.amount:label
+ }
  if(k!=='funding'&&!/^s\d+$/.test(k))return label
  const move=scene.moves?.[0]
  if(move){
@@ -211,8 +220,19 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
  document.addEventListener('keydown',event=>{
    if(event.key==='Escape'&&inQueue()&&!document.querySelector('dialog[open]'))stop(true)
  })
+ // The Nihilist always wears red, even when the host chose seat zero.
+ // Recolour a presentation copy, including nested Secure and replay effects.
+ function costumeScene(scene){
+   if(!scene)return scene
+   const dress=a=>a?.k?.startsWith('d')&&[0,1].includes(a.i)?{...a,i:1-a.i}:a
+   const copy={...scene,after:costumeScene(scene.after)}
+   for(const k of ['cast','moves','losses','arrivals'])if(scene[k])copy[k]=scene[k].map(dress)
+   for(const k of ['copied','protected','restored','mark'])if(scene[k])copy[k]=dress(scene[k])
+   return copy
+ }
  function playQueue(scene,queue,exit){
    if(!queue?.isConnected)return exit()
+   if(scene.mode==='b'&&scene.side===0)scene=costumeScene(scene)
    const {kind,tie,cast,fromRight,source}=scene
    play(kind==='terror'&&tie?'verdict':kind,cast,exit,fromRight,source,scene,{queue})
  }

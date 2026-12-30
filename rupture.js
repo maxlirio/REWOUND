@@ -1,11 +1,11 @@
-import {tile,article} from './cast.js?v=3'
+import {tile,article} from './cast.js?v=4'
 import {drawCel} from './cels.js?v=1'
 
 // Stalker, Fighter and Shard units have full paintings. The older 3 × 3 sheets
 // store the intact portrait in the first frame.
 const portrait=(m,actor)=>actor.k==='fighter'?m.airborne:article(m,'glass-',actor)
 function intact(c,sheet,actor,x,y,w,h){
- if(['fighter','d2','s1','s5','s7'].includes(actor.k))c.drawImage(sheet,x,y,w,h)
+ if(actor.k.startsWith('b')||['fighter','d2','s1','s5','s7'].includes(actor.k))c.drawImage(sheet,x,y,w,h)
  else tile(c,sheet,3,3,0,x,y,w,h)
 }
 

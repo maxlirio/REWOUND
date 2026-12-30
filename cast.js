@@ -51,6 +51,7 @@ export function placeOf(scene,actors=[]){
    if(k==='pope'||k==='luther')return 'p'
    if(k==='revolutionary')return 'f'
    if(k==='funding')return 's'
+   if(/^b([npAB]|\d)/.test(k))return 'b'
    if(/^[frpws]\d/.test(k))return k[0]
    if(['infantry','artillery','fighter','paratrooper','armor','engineer'].includes(k))return 'w'
  }
@@ -61,6 +62,10 @@ export function loadSet(files,scene,actors=[]){
  const place=placeOf(scene,actors)
  // The new laboratory is one complete painting. Negative tile numbers
  // select a full frame for the wide shot and the Assassin's close view.
+ if(place==='b'){
+   files.stage=file('messina')
+   return -1
+ }
  if(place==='s'){
    files.stage=file('shard')
    return -1
@@ -136,7 +141,10 @@ export function player(c,m,actor,index,x=640,height=688,flip=false,y=724){
  if(k==='armor'||k==='artillery')shadow(c,x,y-height*.115,w*.37)
  if(k==='s5')shadow(c,x,y-height*.08,w*.215)
  if(['d1','d2','d5','d6','d15','d18','d20','c3','c4','c6','paratrooper','s1','s7'].includes(k))shadow(c,x,y-height*(k==='paratrooper'?.12:.014),w*.23)
- tile(c,img,4,2,frame,x-centre[k][frame]*w/416,y-height,w,height)
+ if(k.startsWith('b')){
+   shadow(c,x,y-height*.024,w*.15)
+   tile(c,img,4,2,frame,x-w*.5,y-height,w,height)
+ }else tile(c,img,4,2,frame,x-centre[k][frame]*w/416,y-height,w,height)
  c.restore()
 }
 export function lead(c,m,index,x=0,y=0,w=1280,h=720){

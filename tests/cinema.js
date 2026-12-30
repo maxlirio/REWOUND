@@ -15,7 +15,9 @@ try{
  await p.waitForTimeout(500)
  await shot('gallery')
  const keys=await p.locator('.gallery .reels button').evaluateAll(list=>list.map(b=>b.dataset.a))
- assert.equal(keys.length,94)
+ assert.equal(keys.length,120)
+ for(const k of Object.keys(cards).filter(k=>k.startsWith('b')&&k!=='bull'))assert.ok(keys.includes('film:'+k),k)
+ for(const k of ['bA','bB'])assert.ok(keys.includes('ending:'+k),k)
  for(const k of ['funding','sA',...Array.from({length:10},(_,j)=>'s'+(j+1))])assert.ok(keys.includes('film:'+k))
  assert.equal(new Set(keys).size,keys.length)
  for(const key of keys){
@@ -38,7 +40,7 @@ try{
        await watch(1.38);await shot('first-target')
      }
      const name=key.slice(5)
-     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8','p4','f7','s1','s10','d6','s3','s4','s5','s6','s7','s8','s9','funding'].includes(name)){
+     if(['assassin','shot','wreck','command','bomb','lance','verdict','terror','w6','r10','p2','f2','d8','p4','f7','s1','s10','d6','s3','s4','s5','s6','s7','s8','s9','funding','b2','b5','bn4','bp4','bA','bB'].includes(name)){
        await watch(name==='command'?1.96:name==='terror'?1.19:2.31)
        await shot(name)
        if(name==='lance'){
@@ -72,13 +74,13 @@ try{
    await p.locator('.skip').click()
  }
  const events=Object.keys(cards).filter(k=>cards[k].t==='Event')
- assert.equal(await p.locator('#preview-unit option').count(),57+events.length)
+ assert.equal(await p.locator('#preview-unit option').count(),1+Object.values(cards).filter(c=>c.p!==null||c.t==='Legacy'||c.t==='Event').length)
  const offered=k=>p.locator('[data-a="film:'+k+'"]').isVisible()
  const courierOptions=p.locator('#preview-unit optgroup[label="Events · Courier"] option')
  assert.deepEqual((await courierOptions.evaluateAll(opts=>opts.map(o=>o.value))).sort(),events.sort())
  for(const event of events){
    await p.selectOption('#preview-unit',event)
-   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d1'],event)
+   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),/^(?:d|b[np])/.test(event)?['film:b4','film:d1','film:d11']:['film:d1'],event)
  }
  for(const [target,source] of [['s4','d1'],['d1','d18']]){
    await p.selectOption('#preview-unit',target)
@@ -88,9 +90,9 @@ try{
    await shot(source==='d1'?'courier-combustion':'echo-courier')
    await p.locator('.skip').click()
  }
- for(const legacy of ['f1','r2','p2','p6','p8','p10','pam','bull','s2','s3','s6','s9','funding']){
+ for(const legacy of ['f1','r2','p2','p6','p8','p10','pam','bull','s2','s3','s6','s9','funding','bn1','bp1']){
    await p.selectOption('#preview-unit',legacy)
-   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d20'],legacy)
+   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['bn1','bp1'].includes(legacy)?['film:d11','film:d20']:['film:d20'],legacy)
  }
  await p.selectOption('#preview-unit','s9')
  await click('film:d20')

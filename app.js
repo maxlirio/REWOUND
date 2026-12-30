@@ -1,14 +1,14 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=21'
-import {matchups,encounter} from './battle.js?v=8'
-import {theater,finale} from './cinema.js?v=28'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=22'
+import {matchups,encounter} from './battle.js?v=9'
+import {theater,finale} from './cinema.js?v=29'
 import {mixer} from './sound.js?v=6'
 
-import {cards as C} from './cards.js?v=5';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin} from './engine.js?v=29';
+import {cards as C} from './cards.js?v=6';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=30';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
-import {boardInput} from './board-input.js?v=5'
+import {boardInput} from './board-input.js?v=6'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
@@ -36,7 +36,8 @@ const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+c
 const shardArtVersion=k=>k==='s5'?'?v=3':k==='s9'?'?v=2':''
 const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+shardArtVersion(k)+'">';
 const updatedFaces=new Set(['s1','bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB'])
-const faceURL=(k,owner=me)=>'faces/'+k+(owner===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':shardArtVersion(k));
+const team=i=>mode==='b'&&(screen==='setup'||screen==='battle')&&(i===0||i===1)?Number(i===side):i
+const faceURL=(k,owner=me)=>'faces/'+k+(team(owner)===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':shardArtVersion(k));
 const face=(k,owner=me)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner)+'" draggable="false">';
 const tag=t=>'<span class="tag">'+t+'</span>', disabled=v=>v?'disabled':'', tip=t=>'title="'+esc(t)+'" aria-label="'+esc(t)+'"';
 const dialog=(html,cl='')=>{clearLook();dlg.className=cl;dlg.innerHTML=btn('close',icon('close'),'corner',tip('Close'))+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
@@ -95,18 +96,34 @@ function joinForm(c=''){
  $('#joinform').onsubmit=e=>{e.preventDefault();const k=$('#room').value.trim().toUpperCase();if(!/^[A-Z2-9]{6}$/.test(k)){$('#room').setCustomValidity('Enter the six-character room code.');$('#room').reportValidity();return}rememberName(1);dlg.close();startRoom(k,1)};
  $('#room').oninput=()=>$('#room').setCustomValidity('');(c?$('#name'):$('#room')).focus()
 }
-function rememberName(i){names[i]=$('#name').value.trim().slice(0,18)||['Blue','Red'][i];prefs.set('rwName',$('#name').value.trim()?names[i]:null)}
+let unnamed=false
+function rememberName(i){
+ const name=$('#name').value.trim().slice(0,18)
+ unnamed=!name
+ names[i]=name||['Blue','Red'][i]
+ prefs.set('rwName',name||null)
+}
+const scenarioNumbers=[...eras,'VI']
 function scenarios(ai){
  screen='scenarios';practice=ai;document.body.className='inner selecting';
  root.innerHTML=header()+'<section class="shell"><div class="pagehead">'+title('Choose a scenario',ai?'Practice':'Play online')+'</div><div class="scenarios">'+
- Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,'<i class="scenario-index">'+eras[i]+'</i><img class="vista" alt="" src="assets/scene-'+k+'.webp">'+'<div>'+tag(date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''),'aria-pressed="'+(mode===k)+'"')).join('')+
+ Object.entries(S).map(([k,[n,date,goal,img]],i)=>btn('scenario:'+k,'<i class="scenario-index">'+scenarioNumbers[i]+'</i><img class="vista" alt="" src="assets/scene-'+k+'.webp">'+'<div>'+tag(date)+'<h3>'+n+'</h3><p>'+goal+'</p></div>','scenario '+(mode===k?'picked':''),'aria-pressed="'+(mode===k)+'"')).join('')+
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
  enter()
 }
 function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
+const blackChief=i=>blackChiefs[i===side?0:1]
+const pickLimit=()=>mode==='b'?5:10
+const preset=()=>mode==='b'?['d2','d3','d6','d7','d13']:[...starter]
+function assignBlackDeath(){
+ chief=blackChief(me)
+ picks=preset()
+ if(unnamed)names[me]=me?'Guest':practice?'Player':'Host'
+}
 function startRoom(k,i){
  resetLobby();me=i;code=k;side=coin()%2;init=coin()%2;
  if(!i){names[1]=practice?'The Archivist':'';roundId=coin()}
+ if(!i&&mode==='b')assignBlackDeath()
  if(practice){status='Practice';screen='setup';return setup()}
  screen=i?'connecting':'setup';status='Connecting…';setup();
  net=connect(code,i===0,s=>{
@@ -128,6 +145,8 @@ function receive(m){
   if(m.type==='name'&&!engine&&typeof m.n==='string'&&m.n.trim()){names[1]=m.n.slice(0,18);if(!engine)setup();sync();return}
   if(m.type==='ready'&&!engine&&names[1]){
    if(sets[1])return sync()
+   // A guest may ready up while the host's side change is still in transit.
+   if(mode==='b'&&m.chief!==blackChief(1))return sync()
    if(!validSet(m,mode)){net.send({type:'invalid',id:roundId});return}
    if(sets[0]?.chief===m.chief){net.send({type:'taken'});return}
    sets[1]={chief:m.chief,picks:m.picks,rewind:m.rewind,name:names[1]};
@@ -145,10 +164,19 @@ function receive(m){
    return toast('This room uses an unavailable scenario. Ask the host to refresh and start a new room.')
   }
   if(m.type==='lobby'){
-   if(screen==='connecting'||roundId!==m.id||mode!==m.mode){picks=[...starter];cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
+   const joining=screen==='connecting'||roundId!==m.id||mode!==m.mode
+   if(joining){picks=[...starter];cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
+   if(mode==='b'){
+     if(joining)assignBlackDeath()
+     else if(chief!==blackChief(me)){
+       chief=blackChief(me)
+       dlg.close()
+       toast('The host switched sides. You’re now '+C[chief].n+'.')
+     }
+   }
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
-   if(guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
+   if(mode!=='b'&&guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
    mine=!!m.ready
    if(mine&&validSet(m.locked,mode)){chief=m.locked.chief;picks=[...m.locked.picks];rewindPick=m.locked.rewind;dlg.close()}
    screen='setup';setup();updateReady()
@@ -156,7 +184,9 @@ function receive(m){
   if(m.type==='state'&&m.v){
     paused=!!m.paused;quick=!!m.quick
     if(roundId===m.id&&view?.serial===m.v.serial&&view.win===m.v.win&&offer===m.offer){updatePace();return}
-    roundId=m.id;offer=m.offer;mode=m.v.mode;side=m.v.side;names=m.v.P.map(p=>p.name);refresh(m.v)
+    roundId=m.id;offer=m.offer;mode=m.v.mode;side=m.v.side;names=m.v.P.map(p=>p.name)
+    if(mode==='b')chief=blackChief(me)
+    refresh(m.v)
   }
  }
 }
@@ -172,12 +202,12 @@ function deckTile(k){
  return '<div class="deck-slot '+(active?'selected':'')+'">'+btn('detail:'+k,pic(k)+'<span>'+C[k].n+'<small>'+C[k].t+(unit({k})?' · '+C[k].p+' Power':'')+'</small></span>','deck-inspect')+edit+'</div>'
 }
 function deckSummary(){
- return '<div class="deck-count" aria-live="polite"><b>'+picks.length+' / 10</b> · '+C[chief].n+'<div aria-hidden="true">'+Array.from({length:10},(_,j)=>'<i class="'+(j<picks.length?'filled':'')+'"></i>').join('')+'</div></div>'
+ return '<div class="deck-count" aria-live="polite"><b>'+picks.length+' / '+pickLimit()+'</b> · '+C[chief].n+'<div aria-hidden="true">'+Array.from({length:pickLimit()},(_,j)=>'<i class="'+(j<picks.length?'filled':'')+'"></i>').join('')+'</div></div>'
 }
 function togglePick(k){
  if(mine||!pool.includes(k))return
  if(picks.includes(k))picks=picks.filter(v=>v!==k)
- else if(picks.length<10)picks.push(k)
+ else if(picks.length<pickLimit())picks.push(k)
  else{
    dialog(title('Replace a card','Adding '+esc(C[k].n))+'<p>Choose a card to take out of your deck.</p><div class="swaps">'+picks.map(old=>btn('swap:'+k+':'+old,pic(old)+esc(C[old].n),'swap')).join('')+'</div>','swapmenu')
    return
@@ -200,6 +230,17 @@ function redrawPicks(){
 function captain(){
  return '<div class="portrait">'+pic(chief)+'<div>'+tag(C[chief].r[0].split(' / ')[1])+'<h3>'+C[chief].n+'</h3></div></div><p class="ability">'+C[chief].r[1]+'</p>'
 }
+function blackCaptain(taken){
+ const locked=me===1||mine||!!taken
+ const roles=blackChiefs.map(k=>btn('chief:'+k,C[k].n.replace(/^The /,''),
+   (k==='bn'?'red':'blue')+(chief===k?' selected':''),
+   'aria-pressed="'+(chief===k)+'" '+disabled(locked))).join('')
+ const cards=blackDeck(chief).map(k=>btn('detail:'+k,face(k),'',tip(C[k].n))).join('')
+ return '<div class="sectionhead"><h3>'+(locked?'Your side':'Choose a side')+'</h3></div>'+
+   '<div class="chiefs black-sides" role="group" aria-label="Commander">'+roles+'</div>'+
+   '<div class="biography">'+captain()+'</div>'+tag('Included in your deck')+
+   '<div class="black-cards">'+cards+'</div>'
+}
 function setup(){
  clearLook()
  document.body.className='inner';
@@ -212,15 +253,16 @@ function setup(){
  (!practice&&!me?'<p class="roomtip">Share the room code or invite link. Keep this tab open.</p>':'')+
  '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
 
- '<div class="bench"><section class="captain"><div class="sectionhead"><h3>Commander</h3></div><div class="biography">'+captain()+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<span>'+C[k].n.split(' ')[0]+'</span>','chief '+(k===chief?'picked':''),tip(C[k].n+(k===taken?' · Opponent’s Commander':''))+' aria-pressed="'+(k===chief)+'" '+disabled(mine||k===taken))).join('')+'</div></section>'+
- '<section class="roster"><div class="sectionhead"><h3>Starting deck</h3>'+btn('preset',icon('time')+' Starter deck','bare',disabled(mine))+'</div><p>'+(mode==='p'?C[me===side?'luther':'pope'].n+' joins as your eleventh card.':mode==='s'?'No Rewind card. Only non-units can pay discard costs.':'Choose ten cards. Use + to swap in a new card.')+'</p>'+
+ '<div class="bench"><section class="captain">'+(mode==='b'?blackCaptain(taken):
+ '<div class="sectionhead"><h3>Commander</h3></div><div class="biography">'+captain()+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<span>'+C[k].n.split(' ')[0]+'</span>','chief '+(k===chief?'picked':''),tip(C[k].n+(k===taken?' · Opponent’s Commander':''))+' aria-pressed="'+(k===chief)+'" '+disabled(mine||k===taken))).join('')+'</div>')+'</section>'+
+ '<section class="roster"><div class="sectionhead"><h3>Starting deck</h3>'+btn('preset',icon('time')+' Starter deck','bare',disabled(mine))+'</div><p>'+(mode==='b'?'Your side supplies five cards. Choose five more. Use + to swap cards.':mode==='p'?C[me===side?'luther':'pope'].n+' joins as your eleventh card.':mode==='s'?'No Rewind card. Only non-units can pay discard costs.':'Choose ten cards. Use + to swap in a new card.')+'</p>'+
 
  '<div class="pool">'+pool.map(deckTile).join('')+'</div></section></div></section>'+
  '<div class="ready">'+deckSummary()+btn('ready',rewindLabel(),'gold',disabled(!canPrepare()))+'</div>';
  updateConnection();window.scrollTo(0,scroll);if(first)enter()
 }
 function canPrepare(){
- return screen==='setup'&&!mine&&picks.length===10&&(!me||status==='Connected')
+ return screen==='setup'&&!mine&&picks.length===pickLimit()&&(!me||status==='Connected')
 }
 function rewindLabel(){
  if(mine)return 'Waiting for opponent…'
@@ -259,7 +301,7 @@ function ready(){
    }
    setup();return
  }
- sets[0]=set;if(practice)sets[1]={name:names[1],chief:rand(chiefs.filter(k=>k!==chief)),picks:[...starter],rewind:mode==='s'?null:rand(nums.slice(1))};
+ sets[0]=set;if(practice)sets[1]={name:names[1],chief:mode==='b'?blackChief(1):rand(chiefs.filter(k=>k!==chief)),picks:preset(),rewind:mode==='s'?null:rand(nums.slice(1))};
  checkStart()
 }
 function checkStart(){
@@ -533,7 +575,7 @@ function refresh(v){
    const queue=$('.timeline').children[e]?.querySelector('.queue')
    const timer=$('.queue-time')
    if(timer)timer.style.animationPlayState='paused'
-   cinema.playQueue({...v.scene,mode:v.mode},queue,()=>{
+   cinema.playQueue({...v.scene,mode:v.mode,side:v.side},queue,()=>{
      if(timer)timer.style.animationPlayState=''
    })
  }
@@ -576,31 +618,35 @@ function preview(k,owner=me){
 }
 function detail(k,owner=me){
  if(!C[k])return;let selected=picks.includes(k);
- dialog(preview(k,owner)+(screen==='setup'&&pool.includes(k)&&!mine?btn('toggle:'+k,selected?'Remove from deck':picks.length>=10?'Swap into deck':'Add to deck','gold wide'):''),'detail')
+ dialog(preview(k,owner)+(screen==='setup'&&pool.includes(k)&&!mine?btn('toggle:'+k,selected?'Remove from deck':picks.length>=pickLimit()?'Swap into deck':'Add to deck','gold wide'):''),'detail')
 }
+const blackRule='The Nihilist may purge a Historical unit in the same Era once per round after Securing a Historical card. The Preservationist erases a Historical unit in the Current Era after winning the Power check at the end of Queue resolution. Every Era is played, even if its Queue is empty.'
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
- ['Choose your side','Pick a scenario and one of six unique Commanders. Take ten cards from the shared selection. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
+ ['Choose your side','Pick a scenario, a Commander and ten cards. In The Black Death, the host chooses sides. Each side comes with a Commander and five cards. Choose five more. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
  ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. Tap a card to see its options. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
- ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. When advancing, skip empty Queues. If Era II is empty, you can go straight from Era I to Era III.'],
+ ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. Skip empty Queues when advancing, except in The Black Death.'],
  ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
  ['The Shard of Time Travel','Both players share 15 Funding. Secure a Historical card to gain one Funding in that Era. Each player may carry Funding forward at the end of an Era. You cannot discard units, play Rewind cards or put Legacies into Queues. Kairos 3.0 can still return the game to Era III. Tap the glowing Dr. Eames to spend one Funding to move a unit to an earlier Era.'],
+ ['The Black Death',S.b[2]+' '+blackRule],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
  ].map(([n,t],i)=>'<div><b>0'+(i+1)+'</b><section><h3>'+n+'</h3><p>'+t+'</p></section></div>').join('')+'</div><p>The tabletop PDF predates the latest card changes. For current abilities, use the Card archive.</p><a class="outline wide" href="rules.pdf" target="_blank" rel="noopener">Earlier tabletop rulebook ↗</a>','large')
 }
 function archive(){
- let groups={Deck:pool,Commanders:chiefs,Rewinds:['x1','x2','x3','x4'],France:['f','revolutionary'],Rome:['r'],WWII:['w','infantry','armor','engineer','artillery','paratrooper','fighter'],Reformation:['p','luther','pope','pam','bull'],Shard:['s','funding']},ids=groups[filter];
+ let groups={Deck:pool,Commanders:chiefs,Rewinds:['x1','x2','x3','x4'],France:['f','revolutionary'],Rome:['r'],WWII:['w','infantry','armor','engineer','artillery','paratrooper','fighter'],Reformation:['p','luther','pope','pam','bull'],Shard:['s','funding'],'Black Death':['b',...blackChiefs,...blackChiefs.flatMap(blackDeck)]},ids=groups[filter];
  if(ids[0].length===1)ids=[...Array.from({length:10},(_,i)=>ids[0]+(i+1)),...ids[0]==='f'?[]:ids[0]==='s'?['sA']:[ids[0]+'A',ids[0]+'B'],...ids.slice(1)];
  dialog(title('Card archive','Field manual')+'<nav>'+Object.keys(groups).map(f=>btn('filter:'+f,f,filter===f?'picked':'')).join('')+'</nav><div class="library">'+ids.map(k=>btn('read:'+k,face(k)+'<b>'+esc(C[k].n)+'</b>')).join('')+'</div>','large')
 }
 const purged=i=>view.ban.filter(x=>x.o===i&&rev(x)).length
+const blackCount=()=>view.ban.filter(isCitizen).length+' / 6'
+const blackScore=()=>mode==='b'&&view?'<div class="purge-score">Historical units purged · '+blackCount()+'</div>':''
 const purgeLink=()=>btn('purged',icon('purged')+' Purged cards · '+view.ban.length,'outline wide')
 function showPurged(){
  const cards=view.ban
  const score=mode==='s'?'<div class="purge-score">'+[me,other()].map(i=>
    '<span class="'+color(i)+'">'+label(i)+' · '+purged(i)+' purged Revisionist'+(purged(i)===1?'':'s')+'</span>').join('')+'</div>':
-   mode==='r'?'<div class="purge-score">Historical Assassins · '+cards.filter(assassin).length+' / 3</div>':''
+   mode==='r'?'<div class="purge-score">Historical Assassins · '+cards.filter(assassin).length+' / 3</div>':blackScore()
  const gallery=cards.length?'<div class="purge-cards">'+[...cards].reverse().map(x=>{
    const owner=x.o==null?'Scenario':label(x.o)+(x.o===me?' · You':'')
    return btn('purged-card:'+x.id,face(x.k,x.o)+'<b>'+esc(C[x.k].n)+'</b><small>'+owner+'</small>',
@@ -620,9 +666,10 @@ function shardBrief(){
 }
 function objective(){
  let n=me===side?'A':'B';
- dialog(title(S[mode][0],'Objective · '+role(me))+'<p>'+S[mode][2]+'</p>'+(mode==='f'?preview('f10'):mode==='s'?shardBrief():preview(mode+n)+preview(mode+(n==='A'?'B':'A')))+(mode==='p'?'<h3>Token control</h3><p>Each side can earn one Objective token per Era. Flipping a token transfers control. When an Era ends, Pamphlets spread to the next Era first. Bulls then flip opposing tokens in the Era that just ended. Tied Eras count for neither side. The 15 tokens stay in their Eras during a Rewind.</p>':'')+(view?purgeLink()+'<p>'+Object.entries(mode==='s'?{}:view.reserve).map(([k,n])=>C[k].n+' × '+n).join(' · ')+'</p>':''),'large')
+ const progress=mode==='b'?blackScore()+'<p>Play every Era, even when its Queue is empty. If the Nihilist has Initiative at cleanup in Era V, play another round in that Era.</p>':''
+ dialog(title(S[mode][0],'Objective · '+role(me))+'<p>'+S[mode][2]+'</p>'+progress+(mode==='f'?preview('f10'):mode==='s'?shardBrief():preview(mode+n)+preview(mode+(n==='A'?'B':'A')))+(mode==='p'?'<h3>Token control</h3><p>Each side can earn one Objective token per Era. Flipping a token transfers control. When an Era ends, Pamphlets spread to the next Era first. Bulls then flip opposing tokens in the Era that just ended. Tied Eras count for neither side. The 15 tokens stay in their Eras during a Rewind.</p>':'')+(view?purgeLink()+'<p>'+Object.entries(mode==='s'?{}:view.reserve).map(([k,n])=>C[k].n+' × '+n).join(' · ')+'</p>':''),'large')
 }
-const color=i=>i===0?'blue':i===1?'red':'';
+const color=i=>team(i)===0?'blue':team(i)===1?'red':'';
 function listCard(x,sub='',action='detail:'+x.k+':'+(x.o??me)){
  return btn(action,face(x.k,x.o)+'<span><b>'+esc(C[x.k].n)+'</b><small>'+esc(sub)+'</small></span>'+(unit(x)?'<strong>'+(x.power??C[x.k].p)+'</strong>':''),'linecard '+color(x.i??x.o))
 }
@@ -711,7 +758,8 @@ function showOptions(){
 function player(i){
  let p=view.P[i],mine=i===me;
  const history=!mine&&p.historicalInHand?btn('piles:'+i,historicalBack()+p.historicalInHand+' Historical','history-count',tip(p.historicalInHand+' Historical in hand · View card backs')):''
- return '<div class="profile '+color(i)+'">'+btn('detail:'+p.chief.k,pic(p.chief.k),'avatar',tip(C[p.chief.k].n))+'<div><b>'+label(i)+(mine?' · You':'')+(view.init===i?' <em title="Initiative">◆</em>':'')+'</b><small>'+C[p.chief.k].n+' · '+(p.zone?'Ready':p.deployed<0?'In Queue':era(p.deployed))+'</small>'+history+'</div>'+
+ const initiative=view.init===i?'<em title="Initiative" aria-label="Initiative">◆</em>':''
+ return '<div class="profile '+color(i)+'">'+btn('detail:'+p.chief.k,pic(p.chief.k),'avatar',tip(C[p.chief.k].n))+'<div><b>'+(mode==='b'&&initiative?initiative+' ':'')+label(i)+(mine?' · You':'')+(mode!=='b'&&initiative?' '+initiative:'')+'</b><small>'+C[p.chief.k].n+' · '+(p.zone?'Ready':p.deployed<0?'In Queue':era(p.deployed))+'</small>'+history+'</div>'+
  btn('piles:'+i,icon('cards')+(mine?p.hand.length:p.hand),'bare piles',tip('View piles · '+p.deck+' in deck · '+p.discard.length+' discarded'))+'</div>'
 }
 function pile(i){
@@ -749,7 +797,7 @@ function cardStacks(i){
  const stack=(what,n,img,shared=false)=>btn(shared?'purged':'piles:'+i,
    '<span class="cardstack '+(n>1?'thick':'')+'">'+(img||'<span>◇</span>')+'</span><small>'+what+' · '+n+'</small>',
    'stock '+what.toLowerCase(),shared?tip('Purged · '+n+' · View shared pile'):'data-stock="'+i+'-'+what+'"')
- return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+i+'.webp">':'')+
+ return stack('Deck',p.deck,p.deck?'<img alt="" src="faces/back'+team(i)+'.webp">':'')+
    stack('Discard',p.discard.length,top?face(top.k,top.o):'')+
    (i===me?stack('Purged',view.ban.length,last?face(last.k,last.o):'<span>'+icon('purged')+'</span>',true):'')
 }
@@ -759,7 +807,7 @@ function historicalBack(){
 // Reconstruct groups from counts so the fan never exposes the actual hand order.
 function opposingBacks(limit=Infinity){
  const p=view.P[other()],count=Math.min(limit,p.hand),historical=Math.min(count,p.historicalInHand??0)
- return ('<img alt="" draggable="false" src="faces/back'+other()+'.webp">').repeat(count-historical)+historicalBack().repeat(historical)
+ return ('<img alt="" draggable="false" src="faces/back'+team(other())+'.webp">').repeat(count-historical)+historicalBack().repeat(historical)
 }
 function fan(){
  const p=view.P[other()]
@@ -787,6 +835,9 @@ function showPiece(id){
      s5:'There is no opposing Funding in this Era.',
      s6:'You need friendly Funding in this Era.',
      s9:'The Current Era must be IV or V. You can spend friendly Funding from any Era.',
+     bn:'You need a friendly Historical unit in this Era.',
+     bp:'You need a Historical unit on either side of this Era.',
+     b2:'The Shipwright cannot sail beyond Era V.',
      p6:'You need a friendly token here and a legal placement or flip in an adjacent Era.'
    }
    if((!passage(x.k)&&!blocked[x.k])||x.i!==me||view.prompt?.i!==me||view.prompt.kind!=='turn')return detail(x.k,x.o)
@@ -854,7 +905,8 @@ function board(focusEra=false){
    remote?'Tap a ✦ card in any Era to use its Action.':
    active&&!pick&&v.round===1&&v.P[me].hand.length>=5?'Drag a card or tap to see its moves.':''
  const shell=document.createElement('template')
- shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
+ const progress=mode==='b'?btn('purged',icon('purged')+' Historical '+blackCount(),'black-count',tip('Historical units purged · '+blackCount()+' · View shared pile')):''
+ shell.innerHTML=header(heads)+'<div class="table" data-campaign="'+mode+'"><div class="roundbar">'+player(other())+fan()+'<div class="phase"><img src="mark.svg" alt=""><div><b>Round '+v.round+'</b>'+tag(v.phase)+progress+'</div></div><div class="rivalstock">'+cardStacks(other())+'</div>'+player(me)+'</div>'+
  '<div class="timeline">'+v.E.map(timeline).join('')+'</div>'+
  drawNotice()+
  '<div class="eventbar">'+btn('log',icon('list')+'<span>'+esc(v.log[0])+'</span>','bare',tip('Duel history'))+
@@ -937,7 +989,7 @@ function previewFilm(k){
  }
  if(chapterKeys.includes(k)){
    const scene=previewScene(k,target)
-   if(k.startsWith('d')||k.startsWith('s')){
+   if(k.startsWith('d')||k.startsWith('s')||k.startsWith('b')){
      if(k.startsWith('d')&&mode&&[scene.mark,...scene.moves,...scene.cast,...scene.losses].filter(Boolean).every(x=>inScenario(mode,x.k)))scene.mode=mode
      if(scene.mark)scene.mark=dress(scene.mark)
      if(scene.restored)scene.restored=dress(scene.restored)
@@ -945,14 +997,16 @@ function previewFilm(k){
    }
    return cinema.play(scene.kind,scene.cast,undefined,undefined,k,scene)
  }
- const actors=target?[target]:(examples[k]||[]).slice(2)
- const settingFits=mode&&['assassin','bomb','command','lance'].includes(k)&&actors.every(a=>inScenario(mode,a))
+ const blackOrder=k==='command'&&blackChiefs.includes(chief)
+ const actors=target?[target]:blackOrder?[chief]:(examples[k]||[]).slice(2)
+ const settingFits=mode&&['assassin','bomb','command','lance'].includes(k)&&actors.every(a=>inScenario(mode,a))&&(k!=='command'||(mode==='b')===blackOrder)
  cinema.play(['shot','wreck'].includes(k)?'assassin':k,actors.map(k=>dress({k})),undefined,undefined,k==='command'?chief:undefined,settingFits?{mode}:undefined)
 }
 function gallery(){
- const cards=keys=>'<div class="reels">'+keys.map(k=>{
+ const cards=(keys,endings)=>'<div class="reels">'+keys.map(k=>{
    const [art,label]=examples[k]||[k,C[k].n]
-   return btn('film:'+k,pic(art)+'<span>'+esc(label)+'</span><small>'+(chiefs.includes(k)||/[AB]$/.test(k)?'12s':'4s')+'</small>')
+   const prefix=endings&&chapterKeys.includes(k)?'ending:':'film:'
+   return btn(prefix+k,pic(art)+'<span>'+esc(label)+'</span><small>'+(endings?'12s':'4s')+'</small>')
  }).join('')+'</div>'
  const groups=[
    ['In play',Object.keys(examples)],
@@ -960,7 +1014,7 @@ function gallery(){
      const group=chapterKeys.filter(k=>!['f8','d7','d10','d14'].includes(k)&&(k==='funding'?s==='s':k[0]===s||s==='p'&&['luther','pope'].includes(k)))
      group.sort((a,b)=>(Number(a.slice(1))||99)-(Number(b.slice(1))||99))
      return [s==='d'?'Revisionists':s==='x'?'Rewinds':S[s][0],group]
-   }),['Endings',[...chiefs,'rA','rB','pA','pB','wA','wB','sA']]
+   }),['Endings',[...chiefs,'rA','rB','pA','pB','wA','wB','sA','bA','bB']]
  ]
  const targets=(label,accept)=>'<optgroup label="'+esc(label)+'">'+Object.keys(C).filter(accept)
    .sort((a,b)=>C[a].n.localeCompare(C[b].n)).map(k=>'<option value="'+k+'">'+esc(C[k].n)+'</option>').join('')+'</optgroup>'
@@ -970,12 +1024,12 @@ function gallery(){
  const extras='<details class="filmsettings"><summary>Cast &amp; battlefield options</summary><div>'+
    '<label>Shared effects<select id="film-setting"><option value="">Match the cast</option>'+Object.entries(S).map(([key,[name]])=>'<option value="'+key+'">'+esc(name)+'</option>').join('')+'</select></label>'+
    '<label>Revisionist target<select id="film-seat"><option value="">Original colors</option><option value="0">Blue</option><option value="1">Red</option></select></label>'+
-   '<label>Commander<select id="film-chief">'+chiefs.map(k=>'<option value="'+k+'" '+(k==='c2'?'selected':'')+'>'+esc(C[k].n)+'</option>').join('')+'</select></label>'+
+   '<label>Commander<select id="film-chief">'+[...chiefs,...blackChiefs].map(k=>'<option value="'+k+'" '+(k==='c2'?'selected':'')+'>'+esc(C[k].n)+'</option>').join('')+'</select></label>'+
    '<label>Capture flag<select id="flag-side"><option>Allies</option><option>Axis</option></select></label>'+
    '<label>Before capture<select id="attrition"><option value="">Flag only</option>'+matchups.map(([a,b])=>'<option value="'+a+'-'+b+'">'+C[a].n+' → '+C[b].n+(a==='artillery'?' · Barrage':'')+'</option>').join('')+'</select></label>'+
    '</div></details>'
  const controls='<div class="reeltools"><input type="search" id="search-film" aria-label="Search films" placeholder="Find a card or film"><select id="film-group" aria-label="Filter by chapter"><option value="">All chapters</option>'+groups.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select><select aria-label="Target" id="preview-unit"><option value="">Original cast</option>'+options+'</select></div>'
- dialog(title('Cinema','The archive')+controls+extras+'<div class="screenings">'+groups.map(([name,keys])=>'<section>'+tag(name)+cards(keys)+'</section>').join('')+'<p hidden>No matching films.</p></div>','gallery')
+ dialog(title('Cinema','The archive')+controls+extras+'<div class="screenings">'+groups.map(([name,keys])=>'<section>'+tag(name)+cards(keys,name==='Endings')+'</section>').join('')+'<p hidden>No matching films.</p></div>','gallery')
  const search=$('#search-film'),group=$('#film-group'),target=$('#preview-unit'),chief=$('#film-chief')
  function apply(){
    const setting=$('#film-setting'),seat=$('#film-seat')
@@ -987,7 +1041,7 @@ function gallery(){
    dlg.querySelectorAll('.screenings section').forEach((section,j)=>{
      let n=0
      for(const b of section.querySelectorAll('button')){
-        b.hidden=!b.textContent.toLowerCase().includes(q)||!!target.value&&!canTarget(b.dataset.a.slice(5),target.value,chief.value)
+        b.hidden=!b.textContent.toLowerCase().includes(q)||!!target.value&&(!b.dataset.a.startsWith('film:')||!canTarget(b.dataset.a.slice(5),target.value,chief.value))
         if(!b.hidden)n++
      }
      section.hidden=!!(group.value&&Number(group.value)!==j)||n===0
@@ -1008,7 +1062,7 @@ function result(){
  const stats=v.stats?'<table><thead><tr><th>'+label(0)+'</th><th>Round '+v.round+'</th><th>'+label(1)+'</th></tr></thead><tbody>'+
    rows.map(([k,t])=>'<tr><td>'+stat(0,k)+'</td><th>'+t+'</th><td>'+stat(1,k)+'</td></tr>').join('')+'</tbody></table>':''
  const heading=v.win===2?'Stalemate':label(v.win)+'<small>Has Rewritten History</small>'
- dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+stats+(v.ban.length?purgeLink():'')+
+ dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+blackScore()+stats+(v.ban.length?purgeLink():'')+
    (me?'<p>The host can start a rematch.</p>':'')+'<div class="commands">'+
    (me?'':btn('again','Play again','gold'))+(clip?btn('replay','Replay ending','outline'):'')+btn('leave','Main menu','outline')+'</div>','epilogue')
 }
@@ -1026,7 +1080,7 @@ const legalMoves=()=>view?.prompt?.i===me&&view?.prompt.kind==='turn'&&view.win=
 // Draw the enlarged face outside scrollable rows so it can extend past
 // the edge of the hand without changing any hit boxes or drag destinations.
 let magnified=null,lookTimer
-const readableCards='.queue-art,.handcard,.queued,.poolcard,.library button,.expanded,.pickcard:not(.choice),.stock'
+const readableCards='.queue-art,.handcard,.queued,.poolcard,.library button,.black-cards button,.expanded,.pickcard:not(.choice),.stock'
 function clearLook(){
   clearTimeout(lookTimer)
   magnified?.remove()
@@ -1111,6 +1165,7 @@ installControls(root,dlg,b=>{
  case 'join':joinForm();break;
  case 'gallery':gallery();break;
  case 'film':previewFilm(k);break;
+ case 'ending':cinema.play(k,[]);break;
  case 'replay':dlg.close();cinema.play(finale(view),view.cast,result);break;
  case 'guide':guide();break;
  case 'objective':objective();break;
@@ -1123,6 +1178,13 @@ installControls(root,dlg,b=>{
  case 'swap':if(!mine&&pool.includes(k)&&!picks.includes(k)&&picks.includes(arg)){picks[picks.indexOf(arg)]=k;dlg.close();redrawPicks()}break;
  case 'chief':{
    if(k===chief)break
+   if(mode==='b'){
+     if(me||mine||sets[1]||!blackChiefs.includes(k))break
+     side=blackChiefs.indexOf(k)
+     chief=k
+     setup();sync()
+     break
+   }
    chief=k
    for(const el of document.querySelectorAll('.chiefs button')){
      el.classList.toggle('picked',el===b);el.setAttribute('aria-pressed',el===b)
@@ -1132,7 +1194,7 @@ installControls(root,dlg,b=>{
    redrawPicks()
    break
  }
- case 'preset':if(!mine){picks=[...starter];redrawPicks()}break;
+ case 'preset':if(!mine){picks=preset();redrawPicks()}break;
  case 'ready':if(mode==='s')ready();else chooseRewind();break;
  case 'rewind':pickRewind(+k);break;
  case 'lockrewind':ready();break;
@@ -1165,7 +1227,7 @@ installControls(root,dlg,b=>{
  case 'menu':menu();break;
  case 'confirm':dialog(title('Concede the duel?','End match')+btn('end:resign','Concede','gold wide')+btn('close','Cancel','outline wide'));break;
  case 'end':dlg.close();if(me)net.send({type:'end',what:k,id:roundId});else finish(0,k);break;
- case 'again':dlg.close();resetLobby();roundId=coin();init=coin()%2;side=coin()%2;screen='setup';setup();sync();break;
+ case 'again':dlg.close();resetLobby();roundId=coin();init=coin()%2;side=coin()%2;if(mode==='b')assignBlackDeath();screen='setup';setup();sync();break;
  }
 });
 window.addEventListener('beforeunload',e=>{if(!practice&&view&&view.win===null&&!me){e.preventDefault();e.returnValue=''}});

@@ -4,6 +4,7 @@ import {game,starter,validSet,scenarios,era,unit,rev,historic,token as isToken} 
 import {cards} from '../cards.js';
 import {existsSync} from 'node:fs';
 const players=[0,1].map(i=>({name:['Blue','Red'][i],chief:'c'+(i+1),picks:starter,rewind:1}));
+const playersFor=mode=>mode==='b'?players.map((p,i)=>({...p,chief:i?'bn':'bp',picks:p.picks.slice(0,5)})):players
 const withRewinds=(blue,red)=>players.map((p,i)=>({...p,rewind:i===0?blue:red}))
 test('All cards have local artwork and current rules',()=>{
   for(let [id,c] of Object.entries(cards)){
@@ -33,7 +34,7 @@ test('Private hands, distinct commanders, legal deck size and initiative',()=>{
   assert.equal(validSet({...players[0],picks:starter.slice(1)}),false)
   assert.throws(()=>game('f',[players[0],players[0]],0,0,7))
   for(const k in scenarios){
-    const g=game(k,players,1,1,52)
+    const g=game(k,playersFor(k),1,1,52)
     assert.equal(g.choose(0,0),false);assert.equal(g.choose(1,-1),false)
     for(let i of [0,1]){
       let s=g.view(i)
@@ -608,8 +609,8 @@ test('Both players see films in the resolving Queue, even in an earlier Commande
 
 test('Pacing preserves decisions and outcomes across scenarios, including Rewinds',()=>{
  for(const mode of Object.keys(scenarios)){
-   const fast=game(mode,players,1,0,71)
-   const slow=game(mode,players,1,0,71,{paced:true})
+   const fast=game(mode,playersFor(mode),1,0,71)
+   const slow=game(mode,playersFor(mode),1,0,71,{paced:true})
    let steps=0
    for(let n=0;n<175;n++){
      while(slow.prompt?.kind==='queue'){
@@ -993,11 +994,11 @@ test('Both seats agree on the shots, the alternating angle and the actual outcom
  assert.ok(mixedBomb)
 })
 
-test('Only shot tokens take physical hits or wrecks across all 43 actors and both angles',async()=>{
+test('Only shot tokens take physical hits or wrecks across all 57 actors and both angles',async()=>{
  const {actionPlan,paintAction}=await import('../action.js')
  const {inScenario}=await import('../story.js')
  const units=Object.keys(cards).filter(k=>unit({k}))
- assert.equal(units.length,43)
+ assert.equal(units.length,57)
  assert.equal(units.filter(k=>isToken({k})).length,7)
  for(const k of units){
    const actor={k}
@@ -1064,7 +1065,7 @@ test('Time Bomb cuts show every resolved target in order, even repeated tokens',
 
 test('Every chapter and alternative outcome has local art and a soundtrack',async()=>{
  const {storyPlan,preview,chapterKeys,escortPlan}=await import('../story.js')
- const expected=Object.keys(cards).filter(k=>/^(?:[fprwsdx]\d+|luther|pope|funding)$/.test(k))
+ const expected=Object.keys(cards).filter(k=>/^(?:[fprwsdx]\d+|b(?:[np][1-5]?|[AB]|\d+)|luther|pope|funding)$/.test(k))
  assert.deepEqual([...chapterKeys].sort(),expected.sort())
  function files(plan){
    for(const file of [plan.audio,...Object.values(plan.files),...plan.cuts.map(b=>b.sample)])assert.ok(existsSync(file.split('?')[0]),file)
@@ -1224,16 +1225,16 @@ test('The review covers every printed chapter, painted role, live pairing and wi
  assert.ok(ids.includes('f8'))
  const casts=query=>[...new Set(all.filter(query).flatMap(p=>p.targets.map(t=>t.k)))].sort()
  for(const k of chiefs){
-   const targets=units.filter(t=>!['c1','c5'].includes(k)||!chiefs.includes(t)||t===k)
+   const targets=units.filter(t=>t[0]!=='b'&&(!['c1','c5'].includes(k)||!chiefs.includes(t)||t===k))
    assert.deepEqual(casts(p=>p.key==='command'&&p.source===k),targets,k)
  }
  for(const direction of [false,true])assert.deepEqual(casts(p=>p.key==='assassin'&&p.mirrored===direction),units)
  for(const key of ['bomb','lance','release'])assert.deepEqual(casts(p=>p.key===key),units,key)
- assert.deepEqual(casts(p=>p.key==='verdict'),units.filter(t=>!historic({k:t})||['revolutionary','f3','f6','f7','f9'].includes(t)))
+ assert.deepEqual(casts(p=>p.key==='verdict'),units.filter(t=>t[0]!=='b'&&(!historic({k:t})||['revolutionary','f3','f6','f7','f9'].includes(t))))
  const battles=all.filter(p=>p.key==='battle')
  assert.deepEqual(new Set(battles.flatMap(p=>p.beats.map(({a,b})=>a.k+'/'+b.k))),new Set(matchups.map(pair=>pair.join('/'))))
  assert.equal(new Set(battles.filter(p=>!p.beats.length).map(p=>p.banner)).size,10)
- assert.equal(new Set(all.filter(p=>p.key==='ending').map(p=>p.movie)).size,13)
+ assert.equal(new Set(all.filter(p=>p.key==='ending').map(p=>p.movie)).size,15)
  assert.equal(new Set(all.filter(p=>p.key==='escort').map(p=>p.files.stock+'/'+p.tile)).size,16)
  for(const {items}of pages){
    assert.ok(items.length>=1&&items.length<=4)
@@ -1247,7 +1248,7 @@ test('The review covers every printed chapter, painted role, live pairing and wi
 test('Each historical chapter uses only distinct units that exist in its game',async()=>{
  const {canTarget,preview,escortPlan}=await import('../story.js')
  const {review,roster}=await import('../review.js')
- const core=roster.filter(k=>!historic({k}))
+ const core=roster.filter(k=>!historic({k})&&k[0]!=='b')
  const french=[...core,'revolutionary','f3','f6','f7','f9']
  const italy=[...core,'r1','r4','r5','r7','r9']
  const germany=[...core,'p1','p3','p5','p9','luther','pope']
@@ -1277,8 +1278,8 @@ test('Each historical chapter uses only distinct units that exist in its game',a
  for(const k of ['s4','s8'])choices(k,core.filter(t=>t[0]==='d'))
  for(const k of ['w1','w3','w5','w7','w9'])choices(k,war)
  choices('d15',roster.filter(k=>historic({k})))
- choices('d11',core)
- choices('d18',['d1','d5','d6','d7','d13','d20'])
+ choices('d11',roster.filter(k=>!historic({k})))
+ choices('d18',['d1','d5','d6','d7','d13','d20','bn4','bp4'])
  for(const k of ['d4','d8','d13'])choices(k,roster)
  assert.equal(escortPlan({k:'armor'}),null)
  assert.equal(escortPlan({k:'luther'}),null)
@@ -1512,7 +1513,7 @@ test('Unscheduled Combustion still cuts away to the chosen sacrifice when a unit
 test('Eames still carries only the selected actor',async()=>{
  const {storyPlan,preview,paintStory}=await import('../story.js')
  const {roster}=await import('../review.js')
- for(const k of roster.filter(t=>!historic({k:t})||['s1','s5','s7'].includes(t))){
+ for(const k of roster.filter(t=>t[0]!=='b'&&(!historic({k:t})||['s1','s5','s7'].includes(t)))){
    const scene=preview('s7',k)
    const p=storyPlan(scene)
    assert.deepEqual(p.people,scene.moves)
@@ -1718,7 +1719,7 @@ test('Every archive frame has a real source layer and finite coordinates',async(
      // No prepared pixel buffers in this harness. The fallback must sample
      // only the intact top-left cell of each legacy 3×3 actor sheet.
      for(const [name,...box] of layers)if(name.startsWith('glass-')){
-       if(['glass-d2','glass-s1','glass-s5','glass-s7'].includes(name))assert.equal(box.length,4,name+' uses a full portrait')
+       if(name.startsWith('glass-b')||['glass-d2','glass-s1','glass-s5','glass-s7'].includes(name))assert.equal(box.length,4,name+' uses a full portrait')
        else assert.deepEqual(box.slice(0,4),[1,1,1664/3-2,936/3-2],name)
      }
      if(frame<55)assert.ok(layers.length,plan.scene?.source||plan.key)
@@ -1730,7 +1731,7 @@ test('Stasis holds the selected actor on the same set and erasure leaves it empt
  const {roster}=await import('../review.js')
  const {storyPlan,preview,paintStory,inScenario}=await import('../story.js')
  const {actionPlan,paintAction}=await import('../action.js')
- for(const k of roster)for(const [set,mode] of [...[...'frpw'].entries(),[-1,'s']]){
+ for(const k of roster)for(const [set,mode] of [...[...'frpw'].entries(),[-1,'s'],[-1,'b']]){
    if(!inScenario(mode,k))continue
    const p=storyPlan({...preview('d4',k),mode})
    assert.equal(p.set,set)
