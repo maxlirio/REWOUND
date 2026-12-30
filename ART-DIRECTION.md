@@ -46,3 +46,10 @@ Whenever a unit is added, add its card painting and new unit-specific painted ac
 ## The Shard of Time Travel
 
 Keep the oil daubs broad. Paint Historical Rights Activists from within the crowd on the steps. Keep the figures varied and loosely painted, with a cardboard Hands Off History sign and a smaller red hourglass sign. The back of Donovan’s plan is plain blue. In Going Public he holds the microphone in his right hand and lifts his left palm from behind his coat. Keep the Funding coins blank, Donovan without spectacles, and Dr. Eames out of Breakthrough. The first two Kairos machines have twin coils and a central capsule. Keep the camera on one passenger at the door until it closes and glows. End the shot there. Kairos 3.0 connects to the same angular landscape shard used for Breakthrough. Each lower clamp has one hose ending at a brass socket on the steel housing.
+
+## Shard checklist for every new scenario
+
+- Design one collectible Shard with the expansion, including print-only expansions. It commemorates a whole-game win. Give it one small, historically specific effect on the owner's own cards before they spend a card, once per game. Keep the normal hand size and Power intact.
+- Use the airy oil paintings in Kairos 3.0 and A World Without Us as references. Show the historical scene inside one coherent piece of glass. Keep the turquoise frame, gold trim and single-line title when it fits above 45 pt. Reuse the shared multi-era glass back in `faces/back-shard.webp`.
+- Add the editable front to the CardForge Shards set. For digital releases, add the matching entry to `shards.js`, implement and test its effect in `engine.js`, and ship `faces/shard-{scenario key}.webp` at 640 × 896. Include the Shard in the README. Run the reward, cross-scenario, and browser tests. Check win, save, rematch, private choices and once-per-game use.
+- The Cold War already has a physical Shard, The Hotline. When adding that scenario to the game, use its existing painting and effect.

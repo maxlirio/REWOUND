@@ -1,0 +1,98 @@
+import {chromium,webkit} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import {shards} from '../shards.js'
+
+mkdirSync('shots',{recursive:true})
+const mobile=!!process.env.WEBKIT
+const browser=await (mobile?webkit:chromium).launch()
+const page=await browser.newPage({
+ viewport:mobile?{width:390,height:844}:{width:1440,height:900},
+ hasTouch:mobile,reducedMotion:'reduce'
+})
+page.setDefaultTimeout(7500)
+const errors=[]
+page.on('pageerror',e=>errors.push(e.message))
+const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
+const button=key=>page.locator('[data-a="'+key+'"]:visible').first()
+const press=key=>mobile?button(key).tap():button(key).click()
+const back='img[src*="faces/back-shard.webp"]'
+async function shot(name){
+ await page.evaluate(async()=>{
+   await document.fonts.ready
+   await Promise.all([...document.querySelectorAll('img')].filter(im=>im.getClientRects().length).map(im=>im.decode()))
+ })
+ const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('dialog[open]')].map(el=>el.scrollWidth-el.clientWidth))
+ assert.ok(overflow.every(px=>px<=1),name+' horizontal overflow '+overflow)
+ await page.screenshot({path:'shots/reward-'+browser.browserType().name()+'-'+name+'.jpg',quality:90})
+}
+try{
+ await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(0)})
+ await page.goto(process.env.TARGET||'http://127.0.0.1:4371/')
+ await press('shards')
+ const vault=page.locator('dialog.shard-vault[open]')
+ await vault.waitFor()
+ const entries=vault.locator('[data-a^="shard-view:"]')
+ assert.equal(await entries.count(),Object.keys(shards).length)
+ assert.equal(await entries.locator(back).count(),Object.keys(shards).length)
+ await shot('locked')
+ await press('shard-view:r')
+ assert.equal(await button('equip:r').count(),0)
+ await shot('detail')
+ await press('shard-flip')
+ await page.locator('dialog[open] '+back).first().waitFor()
+ await shot('glass')
+ await press('close')
+ // Start a fresh page with a single previous victory, in a different scenario.
+ await page.evaluate(()=>localStorage.setItem('rwShard.r','1'))
+ await page.reload()
+ for(const key of ['practice','scenario:f','begin','shards'])await press(key)
+ await vault.waitFor()
+ assert.equal(await entries.locator(back).count(),Object.keys(shards).length-1)
+ await shot('vault')
+ await press('shard-view:r')
+ await press('equip:r')
+ assert.equal(await page.locator('dialog[open]').count(),0)
+ await shot('setup')
+ for(const key of ['ready','rewind:4','lockrewind'])await press(key)
+ const stock=page.locator('.stocks [data-a="shard-play:0"]')
+ await stock.waitFor()
+ const {mode,view:before}=await state()
+ assert.equal(mode,'f')
+ assert.equal(before.P[0].shard,'r')
+ assert.equal(before.P[0].shardUsed,false)
+ assert.equal(before.P[0].hand.length,5)
+ assert.equal(before.P[0].deck,5)
+ assert.equal(before.prompt.opts.filter(o=>o.op==='shard').length,1)
+ await shot('table')
+ await press('shard-play:0')
+ await press('close')
+ assert.equal((await state()).view.serial,before.serial)
+ await press('shard-play:0')
+ await press('use-shard')
+ const decision=page.locator('dialog.decision[open]')
+ await decision.waitFor()
+ const keep=decision.locator('[data-a="choose:0"]')
+ assert.match(await keep.textContent(),/Keep on top/i)
+ assert.equal(await decision.locator('[data-a^="choose:"]').count(),2)
+ await shot('choice')
+ await press('choose:0')
+ const {view:after}=await state()
+ assert.equal(after.P[0].shardUsed,true)
+ assert.deepEqual(after.P[0].hand,before.P[0].hand)
+ assert.equal(after.P[0].deck,before.P[0].deck)
+ assert.equal(after.prompt.i,0)
+ assert.equal(after.prompt.kind,'turn')
+ assert.ok(after.prompt.opts.some(o=>o.op==='play'))
+ assert.ok(!after.prompt.opts.some(o=>o.op==='shard'))
+ await stock.waitFor()
+ await press('shard-play:0')
+ await page.waitForSelector('dialog[open]')
+ assert.equal(await button('use-shard').count(),0)
+ for(const key of ['close','menu','confirm','end:resign'])await press(key)
+ await page.waitForSelector('dialog.epilogue[open]')
+ assert.equal((await state()).view.win,1)
+ assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('rwShard.r'),localStorage.getItem('rwShard.f')]),['1',null])
+ assert.deepEqual(errors,[])
+ console.log('Shard vault, cross-scenario equipment, optional use, once per game and loss passed')
+}finally{await browser.close()}

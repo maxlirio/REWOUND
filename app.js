@@ -1,10 +1,12 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=23'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=24'
 import {matchups,encounter} from './battle.js?v=9'
-import {theater,finale} from './cinema.js?v=30'
+import {theater,finale} from './cinema.js?v=31'
+import {shards} from './shards.js?v=1'
+import {collection} from './rewards.js?v=1'
 import {mixer} from './sound.js?v=6'
 
 import {cards as C} from './cards.js?v=6';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=30';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=31';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -12,6 +14,7 @@ import {boardInput} from './board-input.js?v=7'
 import {arrangeQueue} from './queue-order.js?v=1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('#dialog'), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icons={
+ crystal:'M12 2l8 7-6 12-9-3L3 8zM3 8l8 3 9-2M11 11l1-9m-1 9 3 10',
  purged:'M5 3h14M5 21h14M7 3v3l3 4m7-7v3l-3 4M7 21v-3l3-4m7 7v-3l-3-4M3 19l18-14',
  film:'M3 8h18v13H3zM3 8l-1-4 18-3 1 4zM8 3l3 3m4-4 3 3M10 12l5 3-5 3z',
  tune:'M2 7h9m5 0h6M2 17h4m5 0h11M11 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
@@ -33,18 +36,19 @@ const icons={
 };
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>';
-const shardArtVersion=k=>k==='s5'?'?v=3':k==='s9'?'?v=2':''
-const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+shardArtVersion(k)+'">';
+const artVersion=k=>k==='s5'?'?v=3':k==='s9'||k==='bn3'?'?v=2':''
+const pic=(k,cl='')=>'<img alt="" draggable="false" class="'+cl+'" src="assets/'+k+'.webp'+artVersion(k)+'">';
 const updatedFaces=new Set(['s1','bull','d1','c4','r2','r10','d11','d15','d16','d20','p2','p6','p10','pA','pB'])
 const team=i=>mode==='b'&&(screen==='setup'||screen==='battle')&&(i===0||i===1)?Number(i===side):i
-const faceURL=(k,owner=me)=>'faces/'+k+(team(owner)===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':shardArtVersion(k));
+const faceURL=(k,owner=me)=>'faces/'+k+(team(owner)===1&&/^[dx]\d+$/.test(k)?'-red':'')+'.webp'+(updatedFaces.has(k)?'?v=2':artVersion(k));
 const face=(k,owner=me)=>'<img class="face'+(C[k].t==='Battlefield'?' wideface':'')+'" alt="'+esc(C[k].n)+'" src="'+faceURL(k,owner)+'" draggable="false">';
 const tag=t=>'<span class="tag">'+t+'</span>', disabled=v=>v?'disabled':'', tip=t=>'title="'+esc(t)+'" aria-label="'+esc(t)+'"';
 const dialog=(html,cl='')=>{clearLook();dlg.className=cl;dlg.innerHTML=btn('close',icon('close'),'corner',tip('Close'))+html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
 const title=(t,k)=>tag(k)+'<h2>'+t+'</h2>';
 let msgTimer;
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#toast').classList.remove('on'),3300)}
-const prefs=storage('localStorage')
+const prefs=storage('localStorage'),earned=collection(prefs)
+let equipped=null,newReward=false
 let muted=prefs.get('rwMute')==='1'
 const cinema=theater({icon,frameQueue,muted:()=>muted,toggle:toggleSound,failed:()=>toast('Film unavailable. You can continue playing.')})
 const mix=mixer(()=>muted||cinema.playing)
@@ -84,7 +88,7 @@ function enter(){
 function home(){
  screen='home';document.body.className='home';particles(0)
  const action=(key,symbol,text)=>btn(key,icon(symbol)+'<span>'+text+'</span>'+icon('arrow'),'play-row','id="'+key+'"')
- root.innerHTML='<div class="topbar"><div class="tools">'+btn('settings',icon('tune'),'bare',tip('Settings'))+settings()+'</div></div>'+
+ root.innerHTML='<div class="topbar">'+btn('shards',icon('crystal')+'Shards <span>'+earned.count()+' / '+Object.keys(shards).length+'</span>','bare shard-link')+'<div class="tools">'+btn('settings',icon('tune'),'bare',tip('Settings'))+settings()+'</div></div>'+
  '<section class="hero"><div class="maker"><img alt="" src="mark.svg"><i></i></div><h1>Rewound</h1><div class="motto">History belongs to the victor.</div><nav aria-label="Play">'+
  action('create','crest','Create room')+action('join','door','Join room')+action('practice','bot','Practice against AI')+
  '</nav></section><nav class="shelf" aria-label="Explore">'+btn('guide',icon('book')+'How to play','bare')+btn('archive',icon('cards')+'Card archive','bare')+btn('gallery',icon('film')+'Cinema','bare films')+'</nav>'
@@ -111,7 +115,7 @@ function scenarios(ai){
  '</div><div class="proceed">'+nameField()+btn('begin',ai?'Choose deck '+icon('arrow'):'Create room '+icon('arrow'),'gold')+'</div></section>'
  enter()
 }
-function resetLobby(){cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
+function resetLobby(){equipped=null;newReward=false;cinema.stop();clearTimeout(queueTimer);paused=false;chief='c1';picks=[...starter];rewindPick=null;mine=false;sets=[null,null];offer=null;engine=null;view=null;guestInfo=null}
 const blackChief=i=>blackChiefs[i===side?0:1]
 const pickLimit=()=>mode==='b'?5:10
 const preset=(role=chief)=>mode!=='b'?[...starter]:
@@ -156,7 +160,7 @@ function receive(m){
    if(mode==='b'&&m.chief!==blackChief(1))return sync()
    if(!validSet(m,mode)){net.send({type:'invalid',id:roundId});return}
    if(sets[0]?.chief===m.chief){net.send({type:'taken'});return}
-   sets[1]={chief:m.chief,picks:m.picks,rewind:m.rewind,name:names[1]};
+   sets[1]={chief:m.chief,picks:m.picks,rewind:m.rewind,shard:m.shard??null,name:names[1]};
    if(!mine&&chief===m.chief)chief=chiefs.find(k=>k!==m.chief);
    checkStart()
   }
@@ -172,7 +176,7 @@ function receive(m){
   }
   if(m.type==='lobby'){
    const joining=screen==='connecting'||roundId!==m.id||mode!==m.mode
-   if(joining){picks=[...starter];cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
+   if(joining){equipped=null;newReward=false;picks=[...starter];cinema.stop();mine=false;dlg.close();view=null;chief='c2';rewindPick=null;offer=null}
    roundId=m.id;side=m.side;init=m.init;mode=m.mode;names[0]=m.name;guestInfo=m.chief;
    if(mode==='b'){
      if(joining)assignBlackDeath()
@@ -185,7 +189,7 @@ function receive(m){
    if(!m.joined)net.send({type:'name',id:roundId,n:names[1]});
    if(mode!=='b'&&guestInfo===chief)chief=chiefs.find(k=>k!==guestInfo);
    mine=!!m.ready
-   if(mine&&validSet(m.locked,mode)){chief=m.locked.chief;picks=[...m.locked.picks];rewindPick=m.locked.rewind;dlg.close()}
+   if(mine&&validSet(m.locked,mode)){chief=m.locked.chief;picks=[...m.locked.picks];rewindPick=m.locked.rewind;equipped=m.locked.shard??null;dlg.close()}
    screen='setup';setup();updateReady()
   }
   if(m.type==='state'&&m.v){
@@ -258,7 +262,7 @@ function setup(){
  let objective=mode==='f'?S.f[2]:mode==='s'?C.sA.r.at(-1):C[mode+(side===me?'A':'B')].r.at(-1);
  root.innerHTML=header()+'<section class="shell build"><div class="lobby">'+lobby+'<div>'+tag('Opponent')+' <b>'+esc(names[other()]||'Waiting for player…')+'</b> '+(taken?icon('check'):'')+'</div></div>'+
  (!practice&&!me?'<p class="roomtip">Share the room code or invite link. Keep this tab open.</p>':'')+
- '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+btn('objective',icon('flag')+' Briefing','outline')+'</div>'+
+ '<div class="mission">'+pic(S[mode][3])+'<div>'+tag(role(me)+' · '+(init===me?'You have Initiative':'Opponent has Initiative'))+'<h2>'+S[mode][0]+'</h2><p>'+esc(objective)+'</p></div>'+'<section class="loadout">'+btn('objective',icon('flag')+' Briefing','outline')+btn('shards',icon('crystal')+esc(shards[equipped]?.name||'Shards'),'outline slot-shard'+(equipped?' filled':''))+'</section></div>'+
 
  '<div class="bench"><section class="captain">'+(mode==='b'?blackCaptain(taken):
  '<div class="sectionhead"><h3>Commander</h3></div><div class="biography">'+captain()+'</div><div class="chiefs">'+chiefs.map(k=>btn('chief:'+k,pic(k)+'<span>'+C[k].n.split(' ')[0]+'</span>','chief '+(k===chief?'picked':''),tip(C[k].n+(k===taken?' · Opponent’s Commander':''))+' aria-pressed="'+(k===chief)+'" '+disabled(mine||k===taken))).join('')+'</div>')+'</section>'+
@@ -299,7 +303,7 @@ function pickRewind(n){
  updateReady()
 }
 function ready(){
- const set={name:names[me],chief,picks:[...picks],rewind:mode==='s'?null:rewindPick}
+ const set={name:names[me],chief,picks:[...picks],shard:earned.owns(equipped)?equipped:null,rewind:mode==='s'?null:rewindPick}
  if(!canPrepare()||!validSet(set,mode))return
  mine=true;dlg.close()
  if(me){
@@ -508,6 +512,7 @@ function refresh(v){
  suspendDrag(false)
  const previousPower=view?.E.map(b=>b.power)
  const old=view,changed=!old||v.serial!==old.serial||v.win!==old.win
+ if(changed&&v.win!==null)newReward=earned.award(v,me)
  // A draw offer can arrive on the same serial. Keep the live media node
  // mounted, including the remaining exchanges of a Battlefield.
  if(!changed&&cinema.inline){
@@ -643,6 +648,7 @@ const blackRule='The Nihilist may purge a Historical unit in the same Era once p
 function guide(){
  dialog(title('How to play','Field manual')+'<div class="how">'+[
  ['Choose your side','Pick a scenario, a Commander and ten cards. In The Black Death, the host chooses sides. Each side comes with a Commander and five cards. Choose five more. The Reformation adds your Objective’s figure. Each player draws five. Tap the opposing hand or its counts to see which backs are Historical.'],
+ ['Collect Shards','Win a game against the AI or a friend to keep that scenario’s Shard in this browser. Choose one earned Shard during setup for any scenario. It stays outside your deck. Use it once on your turn before you spend a card. Your normal play is still available.'],
  ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. You can also tap a card, then a highlighted target. Tap the card again to cancel. Hold or right-click a card, or focus it and press I, for details and other moves. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. Skip empty Queues when advancing, except in The Black Death.'],
@@ -652,6 +658,73 @@ function guide(){
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']
  ].map(([n,t],i)=>'<div><b>0'+(i+1)+'</b><section><h3>'+n+'</h3><p>'+t+'</p></section></div>').join('')+'</div><p>The tabletop PDF predates the latest card changes. For current abilities, use the Card archive.</p><a class="outline wide" href="rules.pdf" target="_blank" rel="noopener">Earlier tabletop rulebook ↗</a>','large')
 }
+// The collection is outside the deck. A Shard is a public, once-per-game
+// choice. Only the local seat can confirm its use on that seat's turn.
+const shardFace=(key,back=false)=>'<img class="face" draggable="false" src="faces/'+(back?'back-shard':'shard-'+key)+'.webp" alt="'+(back?'Glass Shard back':esc(shards[key].name))+'">'
+function showShards(){
+ const total=Object.keys(shards).length
+ const cards=Object.keys(shards).map(key=>{
+   const have=earned.owns(key),chosen=equipped===key&&screen==='setup'
+   const status=chosen?'Equipped':have?'Collected':'Win to unlock'
+   return btn('shard-view:'+key,'<span class="shard-fan">'+(have?'':shardFace(key,true))+shardFace(key)+'</span>'+
+     '<span class="shard-name">'+esc(shards[key].name)+'</span><small>'+esc(S[key][0])+'</small><em>'+status+'</em>',
+     'vault-card '+(chosen?'equipped':have?'owned':'unearned'),tip(shards[key].name+' · '+S[key][0]+' · '+status))
+ }).join('')
+ dialog(tag('Collection · '+earned.count()+' / '+total)+'<h2>Shards</h2><p>Win a scenario to keep its Shard in this browser. Bring one into any duel and use it once before spending a card.</p>'+
+   '<div class="shard-grid">'+cards+'</div>','large shard-vault')
+}
+function shardMove(){
+ return legalMoves().findIndex(o=>o.op==='shard')
+}
+function equippedCard(){
+ const p=view.P[me],key=p.shard
+ if(!key||!Object.hasOwn(shards,key))return ''
+ const active=shardMove()>=0
+ return btn('shard-play:'+me,shardFace(key)+'<small>'+(p.shardUsed?'Used':'Shard')+'</small>',
+   'stock equipped-shard'+(active?' available':p.shardUsed?' spent':''),tip(shards[key].name+(active?' · Ready':p.shardUsed?' · Used':'')))
+}
+function shardInPile(i){
+ const {shard,shardUsed}=view.P[i]
+ return shard&&Object.hasOwn(shards,shard)?'<h4>Shard · '+(shardUsed?'Used':'Equipped')+'</h4>'+
+   btn('shard-play:'+i,icon('crystal')+esc(shards[shard].name),'outline wide'):''
+}
+function rewardBanner(){
+ if(view.win!==me||!earned.owns(mode))return ''
+ return btn('shard-view:'+mode,shardFace(mode)+'<span>'+tag(newReward?'Shard earned':'Shard collected')+
+   '<strong>'+esc(shards[mode].name)+'</strong><small>Available in every scenario</small></span>'+icon('arrow'),'won-shard')
+}
+function shardDetails(key,seat=null){
+ if(!Object.hasOwn(shards,key))return
+ const shard=shards[key],own=earned.owns(key)
+ const inBattle=seat!=null,victory=!inBattle&&screen==='battle'
+ const canUse=inBattle&&seat===me&&shardMove()>=0
+ const spent=inBattle&&view.P[seat].shardUsed
+ let note,action=''
+ if(inBattle){
+   note=spent?'Already used this game.':seat!==me?'Equipped by your opponent.':
+     canUse?'You can still play or discard a card afterward.':
+     view.prompt?.i!==me||view.prompt.kind!=='turn'?'Available on your turn.':
+     ({f:'You need a non-Historical unit in hand and a card in your deck.',p:'You need a non-Historical Event in hand and a card in your deck.',b:'You need one of your own non-Historical cards in your discard.',r:'You need two cards in your deck.'})[key]||'You need a card in your deck.'
+   if(canUse)action=btn('use-shard','Use Shard '+icon('crystal'),'gold')
+ }else{
+   note=!own?'Win '+S[key][0]+' to unlock this Shard.':equipped===key&&screen==='setup'?'Equipped for this duel.':'Collected · Available in every scenario.'
+   if(screen==='setup'&&own&&!mine)action=btn('equip:'+key,equipped===key?'Unequip':'Equip Shard '+icon('check'),'gold')
+   action+=btn(victory?'result':'shards',icon('back')+(victory?'Duel result':'Collection'),'bare')
+ }
+ dialog('<div class="shard-read">'+btn('shard-flip',shardFace(key), 'flip-card',tip('Show glass back')+' data-key="'+key+'" aria-pressed="false"')+
+   '<section>'+title(esc(shard.name),esc(S[key][0]))+'<h4>Once per game</h4><p>Before spending a card on your turn, use this Shard for free.</p>'+
+   '<p class="shard-effect">'+esc(shard.text)+'</p><p class="shard-note">'+esc(note)+'</p>'+
+   '<div class="shard-actions">'+action+'</div></section></div>','shard-detail')
+}
+function flipShard(b){
+ const back=b.getAttribute('aria-pressed')!=='true'
+ b.innerHTML=shardFace(b.dataset.key,back)
+ b.setAttribute('aria-pressed',String(back))
+ b.title=back?'Show Shard face':'Show glass back'
+ b.setAttribute('aria-label',b.title)
+ if(motion())b.animate([{transform:'perspective(900px) rotateY(78deg)'},{transform:'none'}],{duration:230,easing:'ease-out'})
+}
+
 function archive(){
  let groups={Deck:pool,Commanders:chiefs,Rewinds:['x1','x2','x3','x4'],France:['f','revolutionary'],Rome:['r'],WWII:['w','infantry','armor','engineer','artillery','paratrooper','fighter'],Reformation:['p','luther','pope','pam','bull'],Shard:['s','funding'],'Black Death':['b',...blackChiefs,...blackChiefs.flatMap(blackDeck)]},ids=groups[filter];
  if(ids[0].length===1)ids=[...Array.from({length:10},(_,i)=>ids[0]+(i+1)),...ids[0]==='f'?[]:ids[0]==='s'?['sA']:[ids[0]+'A',ids[0]+'B'],...ids.slice(1)];
@@ -756,7 +829,7 @@ function showOptions(){
  }
  const picking=passageChoice(p)
  const heading=picking?'Choose a unit to erase':p.title
- const caption=picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):
+ const caption=p.shard?'Shard · '+S[p.shard][0]:picking?C[p.source].n+' · '+(p.source==='c2'?'Safe Passage':'Last Train'):
    p.source&&C[p.source].n!==heading?C[p.source].n:era(view.cur)+' · '+view.phase
  // Only real card targets need a picture. A yes/no prompt can also carry
  // the source key, but neither button should look like a card to select.
@@ -784,7 +857,7 @@ function player(i){
 function pile(i){
  const p=view.P[i]
  const backs=i!==me&&p.hand?'<h4>Hand · '+p.hand+(p.historicalInHand==null?'':' · '+p.historicalInHand+' Historical')+'</h4><div class="hand-backs">'+opposingBacks()+'</div>':''
- dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+(mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join('')+purgeLink())
+ dialog(title(label(i),'Card piles')+tag(p.deck+' in deck · '+(i===me?p.hand.length:p.hand)+' in hand')+backs+shardInPile(i)+(mode==='s'?'<h4>'+purged(i)+' purged Revisionists</h4>':'<h4>Rewind'+(p.rew.length?'':' · Used')+'</h4>'+p.rew.map(n=>listCard({k:'x'+n,o:i},'From '+era(n))).join(''))+'<h4>Discard · '+p.discard.length+'</h4>'+p.discard.map(x=>listCard(x)).join('')+purgeLink())
 }
 const freeCard=o=>o.free&&['d6','r2','s7'].includes(o.k)
 const canActivate=(moves,id)=>moves.some(o=>o.op==='action'&&o.actionId===id)
@@ -878,7 +951,7 @@ function dropShelf(){
  const rewind=mode==='s'?btn('objective',face('funding')+'<small>Funding · '+view.reserve.funding+'/15</small>','stock supply',tip('Shared supply · '+view.reserve.funding+' of 15 Funding remaining')):!held?'':held===r
    ?btn('pay:rewind:x'+r,face('x'+r,me)+'<small>Rewind</small>','stock','data-special="rewind"')
    :btn('detail:x'+held,face('x'+held,me)+'<small>From '+eras[held]+'</small>','stock held-rewind',tip(C['x'+held].n+' · Use from '+era(held)))
- return '<div class="stocks">'+cmd+rewind+cardStacks(me)+'</div>'
+ return '<div class="stocks">'+cmd+rewind+equippedCard()+cardStacks(me)+'</div>'
 }
 
 function choice(o,index,withFace=true,extra=''){
@@ -913,7 +986,7 @@ function board(focusEra=false){
  const eames=watch&&p.opts.some(o=>o.free&&o.k==='s7')
  const recall=watch&&p.opts.some(o=>o.free&&o.k==='r2')
  const spent=watch&&p.opts.some(o=>o.op==='end')
- const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&!freeCard(o)?choice(o,i,false):'').join(''):''
+ const opts=pick?btn('options',icon('cards')+' Choices','bare reopen'):active?p.opts.map((o,i)=>!o.hand&&o.op!=='shard'&&!freeCard(o)?choice(o,i,false):'').join(''):''
  const r=v.resolution,stepping=atStep()
  const info=over?'Duel ended':stepping?era(r.e)+' Queue':active?(pick||spent?esc(p.title):'Your turn'):label(p.i)+' is deciding…'
  const remote=legalMoves().find(o=>o.op==='action'&&o.e!==current&&o.e!==v.P[me].deployed)
@@ -1081,7 +1154,7 @@ function result(){
  const stats=v.stats?'<table><thead><tr><th>'+label(0)+'</th><th>Round '+v.round+'</th><th>'+label(1)+'</th></tr></thead><tbody>'+
    rows.map(([k,t])=>'<tr><td>'+stat(0,k)+'</td><th>'+t+'</th><td>'+stat(1,k)+'</td></tr>').join('')+'</tbody></table>':''
  const heading=v.win===2?'Stalemate':label(v.win)+'<small>Has Rewritten History</small>'
- dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+blackScore()+stats+(v.ban.length?purgeLink():'')+
+ dialog('<img class="crest" src="mark.svg" alt="">'+tag(S[mode][0])+'<h2>'+heading+'</h2><p>'+esc(v.reason)+'</p>'+rewardBanner()+blackScore()+stats+(v.ban.length?purgeLink():'')+
    (me?'<p>The host can start a rematch.</p>':'')+'<div class="commands">'+
    (me?'':btn('again','Play again','gold'))+(clip?btn('replay','Replay ending','outline'):'')+btn('leave','Main menu','outline')+'</div>','epilogue')
 }
@@ -1170,6 +1243,13 @@ installControls(root,dlg,b=>{
  case 'home':if(screen==='battle')menu();else if(['setup','connecting'].includes(screen))dialog(title('Leave this room?','Return to menu')+btn('leave','Leave room','gold wide'));else leave();break;
  case 'leave':leave();break;
  case 'settings':settingsMenu();break;
+ case 'shards':showShards();break;
+ case 'shard-view':shardDetails(k);break;
+ case 'shard-play':shardDetails(view.P[+k].shard,+k);break;
+ case 'shard-flip':flipShard(b);break;
+ case 'equip':if(screen==='setup'&&!mine&&earned.owns(k)){equipped=equipped===k?null:k;dlg.close();setup()}break;
+ case 'use-shard':{const n=shardMove();if(n>=0)choose(n);break}
+ case 'result':result();break;
  case 'films':case 'speed':{
    if(a==='films'){films=k;prefs.set('rwFilms',k);if(k!=='all'&&cinema.inline)cinema.stop(true)}
    else {quick=k==='fast';prefs.set('rwQuick',quick?'1':'0');if(atStep()){const el=$('.queue-time');el.style.animationDuration=delayFor(view.resolution)+'ms';scheduleQueue();sync()}}
@@ -1248,7 +1328,7 @@ installControls(root,dlg,b=>{
  }
 });
 window.addEventListener('beforeunload',e=>{if(!practice&&view&&view.win===null&&!me){e.preventDefault();e.returnValue=''}});
-window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,rewindPick,view});
+window.render_game_to_text=()=>JSON.stringify({screen,code,status,mode,me,chief,picks,rewindPick,equipped,view});
 const canvas=$('#dust'),ctx=canvas.getContext('2d')
 function particles(){
  if(screen!=='home')return

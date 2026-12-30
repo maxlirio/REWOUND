@@ -1,5 +1,5 @@
 import {fieldScenes} from './battle.js?v=9'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=23'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=24'
 import {exposureAt,fps} from './cels.js?v=1'
 import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=24'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])
@@ -11,14 +11,14 @@ function loadPainting(path){
    img.onerror=reject
    if(/\/(run|act|glass)-s5\.webp$/.test(path))img.src=path+'?v=3'
    else if(/\/run-s(1|3|6|9|10)\.webp$/.test(path))img.src=path+'?v=2'
-   else if(path==='assets/s9.webp'||/\/run-d(1|20)\.webp$/.test(path))img.src=path+'?v=2'
+   else if(path==='assets/s9.webp'||path==='assets/bn3.webp'||/\/run-d(1|20)\.webp$/.test(path))img.src=path+'?v=2'
    else if(path.endsWith('/glass-d2.webp')||path.endsWith('/run-d6.webp'))img.src=path+'?v=2'
    else if(path.endsWith('/run-d2.webp'))img.src=path+'?v=5'
    else img.src=/run-(d14|f7|p10|pope)\.webp$/.test(path)?path+'?v=3':path
  })
 }
 import {cards as C} from './cards.js?v=6'
-import {eras} from './engine.js?v=30'
+import {eras} from './engine.js?v=31'
 const clips=new Set(['c1','c2','c3','c4','c5','c6','terror','pA','pB','wA','wB','rA','rB','sA','bA','bB'])
 export function finale(v){
  if(![0,1].includes(v.win)||v.conceded)return null
@@ -60,7 +60,7 @@ function warrants(layer,cast){
    if(!Object.hasOwn(C,k))continue
    const sheet=document.createElement('div'),art=new Image(),caption=document.createElement('span')
    sheet.className='warrant'
-   art.src='assets/'+k+'.webp'
+   art.src='assets/'+k+'.webp'+(k==='bn3'?'?v=2':'')
    art.alt=''
    caption.textContent=(Number.isInteger(e)?['I','II','III','IV','V'][e]+' · ':'')+C[k].n
    if(i===0||i===1)sheet.dataset.seat=i
@@ -361,7 +361,7 @@ export function theater({muted,toggle,failed,icon,frameQueue}){
        start()
      }).catch(fail)
    }else{
-     film.src='films/'+key+'.mp4?v='+(key==='sA'?9:8)
+     film.src='films/'+key+'.mp4?v='+(key==='sA'||key==='bA'?9:8)
      start()
    }
  }

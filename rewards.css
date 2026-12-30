@@ -1,0 +1,85 @@
+/* Earned Shards use the same turquoise glass as the physical cards. */
+.home .topbar .shard-link{gap:.48rem;color:#f3e4c9;padding:.52rem .85rem;border:1px solid #c6e4dc44;background:#091a21c7;border-radius:4px}
+.shard-link svg,.slot-shard svg,.won-shard svg{color:var(--aqua)}
+.shard-link span{font:.82rem Mono;color:#b8e8df}
+.build .loadout{display:flex;flex-direction:column;gap:.38rem;align-items:stretch;padding:.52rem 0}
+.build .loadout button{min-height:2.6rem;padding:.5rem .9rem;font-size:.93rem}
+.build .slot-shard.filled{border-color:#85e5d2aa;background:#0f4345ad;color:#c0fff3}
+dialog.shard-vault,dialog.shard-detail{background:radial-gradient(ellipse at 13% 0,#163d40,transparent 64%),#07161f;border-color:#9fd7c68c}
+dialog.shard-vault{width:min(96vw,75rem);padding:clamp(1rem,3vw,2.4rem)}
+.shard-vault h2,.shard-read h2{margin:.15em 0;font:clamp(2.1rem,4.5vw,3.3rem)/1.08 SerifTitle;color:var(--paper)}
+.shard-vault>p{max-width:53rem;margin:.3rem 0 1.6rem;color:#d2dfde;line-height:1.45}
+.shard-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(.65rem,1.25vw,1.38rem)}
+.shard-grid .vault-card{display:flex;flex-direction:column;justify-content:start;align-items:center;gap:.44rem;padding:0;min-width:0;border:none;background:none;white-space:normal;text-align:center}
+.shard-fan{position:relative;display:block;width:100%;aspect-ratio:5/7;margin-bottom:.45rem}
+.shard-fan .face{width:100%;height:auto;position:absolute;inset:0;border-radius:4%;box-shadow:0 7px 16px #0008}
+.unearned .shard-fan img:first-child{z-index:1;filter:brightness(.76) saturate(.76)}
+.unearned .shard-fan img+img{visibility:hidden}
+.vault-card:is(:hover,:focus-visible) .shard-fan img+img{visibility:visible;z-index:2}
+.vault-card:is(:hover,:focus-visible) .shard-fan,.vault-card.equipped .shard-fan{outline:1px solid var(--aqua);outline-offset:3px;border-radius:4%}
+.vault-card .shard-name{font:clamp(1.05rem,1.55vw,1.35rem)/1.09 SerifTitle;color:var(--paper);text-wrap:balance}
+.vault-card small{font:.86rem/1.22 Sans;color:#bfced0;text-wrap:balance}
+.vault-card em{font:normal .73rem Mono;letter-spacing:.04em;text-transform:uppercase;color:#9ef4de;margin-top:auto;padding:.48rem 0 .32rem}
+.vault-card.unearned em{color:#d7bd8e}
+dialog.shard-detail{width:min(96vw,57rem)}
+.shard-read{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(1.4rem,3vw,3rem);align-items:center}
+.shard-read .flip-card{position:relative;display:block;width:100%;max-width:49svh;margin:auto;border:0;background:none;padding:0;cursor:pointer}
+.shard-read .flip-card img{display:block;width:100%;height:auto;aspect-ratio:5/7;border-radius:4%;box-shadow:0 .7rem 2rem #0008}
+.shard-read .flip-card:after{content:'View back';display:block;color:var(--aqua);margin-top:.77rem;font:.9rem Sans}
+.shard-read .flip-card[aria-pressed=true]:after{content:'View face'}
+.shard-read h4{margin:1.4rem 0 .4rem;color:#aaf4e8;font-size:.98rem;text-transform:uppercase;letter-spacing:.06em}
+.shard-read p{margin:.5rem 0;line-height:1.45}
+.shard-read .shard-effect{padding:1rem 0;margin:1rem 0;border-block:1px solid var(--faint);font-size:1.16rem;color:#fff3d5}
+.shard-read .shard-note{color:#c4d4d6;font-size:.94rem}
+.shard-actions{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;margin-top:1rem}
+.shard-actions .bare{color:#c0efea;font-size:.95rem}
+.epilogue .won-shard{margin:1.1rem auto;display:flex;align-items:center;justify-content:center;width:min(100%,28rem);gap:1.1rem;background:linear-gradient(104deg,#143c41,#0a1b21);padding:.7rem .9rem;border:1px solid #75d9cd66;text-align:left}
+.won-shard img{width:4rem;height:auto}
+.won-shard strong,.won-shard small{display:block}
+.won-shard strong{margin:.25rem 0;font:1.5rem/1.15 SerifTitle;color:#fff1cc}
+.won-shard small{font:.88rem Sans;color:#d4e7e8}
+.won-shard svg{flex:none}
+.battle .lower:has(.equipped-shard){grid-template-columns:auto auto auto minmax(0,1fr) auto auto auto}
+.battle .stocks .equipped-shard{grid-column:3}
+.battle .stocks .equipped-shard small{color:#abede2}
+.battle .stocks .equipped-shard.available img{outline:1.5px solid #9af2dd;box-shadow:0 0 12px #79f3d552}
+.battle .equipped-shard.spent img{filter:grayscale(.8) brightness(.6)}
+.battle .lower:has(.equipped-shard) :is(.hand,.queue-step){grid-column:4}
+.battle .lower:has(.equipped-shard) .deck{grid-column:5}
+.battle .lower:has(.equipped-shard) .discard{grid-column:6}
+.battle .lower:has(.equipped-shard) .purged{grid-column:7}
+@media(max-width:940px){
+ .shard-grid{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:1.55rem}
+ .shard-fan{max-width:10.5rem}
+ .build .loadout{flex-direction:row;flex-wrap:wrap;justify-content:center}
+}
+@media(max-width:750px){
+ .home .topbar{gap:.6rem}
+ .home .topbar .shard-link{padding:.55rem .65rem;font-size:.92rem}
+ .home .topbar .shard-link span{font-size:.74rem}
+ .battle .lower:has(.equipped-shard){grid-template-columns:repeat(6,minmax(0,1fr))}
+ .battle .lower:has(.equipped-shard) :is(.hand,.queue-step){grid-column:1/-1}
+ .battle .lower:has(.equipped-shard) .stock{grid-row:1}
+ .battle .lower:has(.equipped-shard) .deck{grid-column:4}
+ .battle .lower:has(.equipped-shard) .discard{grid-column:5}
+ .battle .lower:has(.equipped-shard) .purged{grid-column:6}
+ .battle .lower:has(.equipped-shard) small{font-size:clamp(.51rem,1.95vw,.7rem)}
+ .shard-read{grid-template-columns:minmax(0,1fr);gap:1.2rem}
+ .shard-read .flip-card{max-width:min(69vw,31svh)}
+ .shard-read h2{font-size:2rem}
+ .shard-read h4{margin-top:1rem;font-size:.9rem}
+ .shard-read .shard-effect{margin:.7rem 0;padding:.7rem 0}
+}
+@media(max-width:510px){
+ .shard-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.1rem}
+ .shard-vault>p{font-size:.96rem}
+ .shard-grid .vault-card{gap:.32rem}
+ .vault-card .shard-name{font-size:1.2rem}
+ .vault-card small{font-size:.83rem}
+ .vault-card em{font-size:.7rem}
+ .build .loadout button{padding:.45rem .68rem;font-size:.89rem}
+}
+@media(max-width:360px){
+ .home .topbar .shard-link span{display:none}
+ .home .tools{gap:.2rem}
+}

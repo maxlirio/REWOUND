@@ -247,12 +247,16 @@ try{
  await host.waitForTimeout(1350);await shot(host,'round2');console.log('Remote room advanced to round two')
  await click(guest,'menu');await click(guest,'confirm');await click(guest,'end:resign')
  await host.waitForSelector('dialog[open]');assert.equal((await state(host)).view.win,0)
+ assert.equal(await host.locator('.won-shard').count(),1)
+ assert.equal(await host.evaluate(()=>localStorage.getItem('rwShard.f')),'1')
+ assert.equal(await guest.evaluate(()=>localStorage.getItem('rwShard.f')),null)
  // Rematch with Idris as the remote, phone-sized player. Both seats must
  // observe the same payment, erased Commander and optional movement.
  await host.waitForTimeout(1250);await shot(host,"epilogue");assert.match(await host.locator("dialog.epilogue").innerText(),/Has Rewritten History/i)
  await click(host,'again')
  await guest.waitForSelector('.chiefs')
  await click(guest,'chief:c2')
+ for(const key of ['shards','shard-view:f','equip:f'])await click(host,key)
  await prepare(guest,3);await prepare(host,2)
  const peers=[host,guest]
  await Promise.all(peers.map(p=>p.waitForSelector('.timeline',{timeout:13000})))
@@ -260,6 +264,8 @@ try{
  const advanceBoth=async serial=>Promise.all(peers.map(p=>p.waitForFunction(
    n=>JSON.parse(window.render_game_to_text()).view.serial===n+1,serial,{timeout:6000})))
  const start=(await state(guest)).view
+ assert.equal(start.P[0].shard,'f')
+ assert.ok(!start.P[1].shard)
  const idris=start.P[1].chief.id,enemy=start.P[0].chief.id
  for(let step=0;step<4+Number(start.init===0);step++){
    const {serial,prompt}= (await state(host)).view

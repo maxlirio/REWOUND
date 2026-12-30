@@ -1,7 +1,7 @@
 // The Black Death. The same resolved, public participants drive both
 // clients and the gallery. Private draws are always shown face down.
 import {cards} from './cards.js?v=6'
-import {isCitizen,unit,rev,pool} from './engine.js?v=30'
+import {isCitizen,unit,rev,pool} from './engine.js?v=31'
 import {actionPlan,cover} from './action.js?v=24'
 import {player,landscape,loadActors,loadSet,shadow} from './cast.js?v=4'
 import {phaseAway,eraseLegacy} from './rupture.js?v=12'
@@ -77,8 +77,8 @@ export function blackPlan(scene){
 }
 const clamp=x=>Math.min(1,Math.max(0,x))
 function ease(x){x=clamp(x);return x*x*(3-2*x)}
-function opening(c,img,t){
- cover(c,img,-1,1,.5,.39)
+function opening(c,img,t,y){
+ cover(c,img,-1,1,.5,y)
  // A narrow shaft of light through the moving shutters.
  c.save()
  c.globalCompositeOperation='screen'
@@ -104,7 +104,7 @@ export function paintBlack(c,p,m,t){
  const {scene:s,cuts,chief,draws}=p
  const {moves=[],arrivals=[],protected:saved,mark}=s
  const u=ease((t-.8)/2.12)
- if(t<.8||!m.stage)opening(c,m.main,t)
+ if(t<.8||!m.stage)opening(c,m.main,t,(s.copied?.k||s.source)==='bn3'?.57:.39)
  else{
    landscape(c,m,-1)
    const pose=(a,x,h=622,flip=false,step=7)=>{

@@ -11,6 +11,23 @@ A two-player card game across five Eras. Choose a Commander, build a ten-card de
 3. Choose different Commanders. Keep the starter deck or swap cards. Select **Choose Rewind** and pick one card unless you’re playing The Shard of Time Travel. Then select **Ready up**.
 4. Drag a hand card onto a lit Era, or tap the card and then a highlighted target. Tap the selected card again or press Escape to cancel. For details and the full list of moves, hold or right-click the card, or focus it and press **I**.
 
+## Shards
+
+Win a game in practice or online to collect that scenario’s Shard. Each one stays in **Shards** on the home screen. The collection belongs to this browser profile. Clearing site data removes it. Browsers that block storage keep it only while the page stays open.
+
+Open **Shards** beside **Briefing** during setup. Pick one collected Shard and choose **Equip Shard** to bring it to any scenario. It sits beside your deck and leaves your deck size, Rewind and starting hand unchanged. You can also play without one.
+
+Once per game, before spending a card on your turn, select the Shard and confirm **Use Shard**. Looking at hidden cards spends it even if you leave them in order. Your regular play is still available. Tap a player’s card piles to see their equipped Shard. You keep the card after use, and duplicate wins never stack.
+
+| Win this scenario | Shard | Effect |
+| --- | --- | --- |
+| The French Revolution | The Oath | Return a non-Historical unit from hand to the bottom of your deck and draw one. |
+| The Ides of March | The Soothsayer | Look at your top two cards and optionally swap them. |
+| World War II | Operation Fortitude | Look at your bottom card and optionally move it to the top. |
+| The Protestant Reformation | The Printed Word | Return a non-Historical Event from hand to the bottom of your deck and draw one. |
+| The Shard of Time Travel | First Light | Look at your top card and optionally move it to the bottom. |
+| The Black Death | The Last Entry | Put a non-Historical card from your discard on the bottom of your deck. |
+
 ## The Black Death
 
 Choose **Practice against AI** or **Create room**, then select **VI · The Black Death**. The host chooses a side before either player locks in. Each player gets their Commander, five fixed cards, five picks from the regular deck and one separate Rewind.

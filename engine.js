@@ -1,4 +1,5 @@
 import {cards as C} from './cards.js?v=6';
+import {shards} from './shards.js?v=1';
 export const eras=['I','II','III','IV','V'], nums=[0,1,2,3,4], sides=[0,1];
 export const scenarios={
  f:['The French Revolution','1789 – 1794','Control Robespierre and erase him with Fall of Robespierre in the same Era.','f2'],
@@ -18,6 +19,7 @@ const name=x=>C[x.k].n, adj=e=>nums.filter(i=>Math.abs(e-i)===1), rm=(a,x)=>{let
 export function validSet(c,mode){
  const count=mode==='b'?5:10
  return !!c&&typeof c==='object'&&!Array.isArray(c)&&(mode==='b'?blackChiefs:chiefs).includes(c.chief)&&
+   (c.shard==null||typeof c.shard==='string'&&Object.hasOwn(shards,c.shard))&&
    (mode==='s'&&c.rewind==null||Number.isInteger(c.rewind)&&c.rewind>=1&&c.rewind<=4)&&
    Array.isArray(c.picks)&&c.picks.length===count&&new Set(c.picks).size===count&&c.picks.every(k=>pool.includes(k))
 }
@@ -29,6 +31,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  let uid=0,make=(k,o=null)=>({k,o,id:++uid}),rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const P=players.map(({name,chief,picks,rewind},i)=>({name,chief:make(chief,i),hand:[],deck:shuffle([...picks.map(k=>make(k,i)),...blackDeck(chief).map(k=>make(k,i)),...mode==='p'?[make(i===side?'luther':'pope')]:[]]),discard:[],rew:mode==='s'?[]:[rewind]}));
+ for(const i of sides)if(players[i].shard)Object.assign(P[i],{shard:players[i].shard,shardUsed:false})
  const E=nums.map(i=>({q:[make(mode+(i*2+1)),make(mode+(i*2+2))],rows:[],flags:[0,0],hold:null}));
 
  const g={mode,side,P,E,stats:sides.map(()=>({play:0,secure:0,rewind:0,action:0})),init,cur:0,round:1,phase:'Play',log:[],win:null,reason:'',ban:[],effects:[],reserve:mode==='w'?{infantry:8,armor:2,fighter:2,artillery:2,engineer:2,paratrooper:2}:mode==='f'?{revolutionary:4}:mode==='s'?{funding:15}:{},serial:0};
@@ -845,6 +848,53 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    }
    return e===g.cur?6:Math.abs(g.cur-e)<Math.abs(g.cur-from)?5:-1
  }
+ // A Shard is equipped outside the deck. Only its owner receives private
+ // prompts, and changing the draw order never fires play or discard effects.
+ function shardTargets(i){
+   const {shard,shardUsed,hand,deck,discard}=P[i]
+   if(!shard||shardUsed)return []
+   const own=x=>x.o===i&&deckCard(x)
+   switch(shard){
+     case 'b':return discard.filter(own)
+     case 'f':case 'p':return deck.length?hand.filter(x=>own(x)&&(shard==='f'?unit(x):C[x.k].t==='Event')):[]
+     case 'r':return deck.length>=2?deck.slice(0,2):[]
+     case 'w':return deck.slice(-1)
+     case 's':return deck.slice(0,1)
+   }
+ }
+ function* useShard(i,targets){
+   const p=P[i],{shard,deck}=p,title=shards[shard].name
+   const spend=()=>{
+     p.shardUsed=true
+     log(who(i)+' uses '+title+'.')
+   }
+   if(shard==='f'||shard==='p'||shard==='b'){
+     const card=yield* pick(i,title+' · Put a card on the bottom of your deck',targets,null,true,()=>2,{shard,drop:{zone:'deck',i}})
+     if(!card)return
+     spend()
+     rm(shard==='b'?p.discard:p.hand,card)
+     deck.push(card)
+     if(shard!=='b')draw(i,1)
+     return
+   }
+   // Looking is itself the benefit. Keeping the order still spends the Shard.
+   spend()
+   const [first,second]=targets
+   const option=(x,label)=>opt(label,x,x.k,name(x))
+   if(shard==='r'){
+     const top=yield* ask(i,title+' · Choose the top card',[option(first,'Keep on top'),option(second,'Move second card to top')],null,{shard})
+     if(top===second)[deck[0],deck[1]]=[second,first]
+   }else{
+     const bottom=shard==='w'
+     const options=[option(first,bottom?'Keep on bottom':'Keep on top')]
+     if(deck.length>1)options.push(opt(bottom?'Move to top':'Move to bottom',null))
+     const keep=yield* ask(i,title+' · '+(bottom?'Bottom':'Top')+' card',options,null,{shard})
+     if(!keep){
+       if(bottom)deck.unshift(deck.pop())
+       else deck.push(deck.shift())
+     }
+   }
+ }
  function* turn(i){
    const p=P[i],cc=p.chief,cur=g.cur;
    let used=new Set(),spent=false;
@@ -904,8 +954,14 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
        push('Discard only','discard',0)
      }
      if(!options.some(o=>o.hand)&&!spent)options.push(opt('Pass · no legal play',{op:'end'}));
+     const targets=spent?[]:shardTargets(i)
+     if(targets.length){
+       const {name,text}=shards[p.shard]
+       options.push({...opt(name,{op:'shard'},null,text),op:'shard',free:true,shard:p.shard})
+     }
      let {h,op,e,a,to,eraseId}=yield* ask(i,spent?'Free abilities':'Choose a card to play or discard',options,null,{kind:'turn'});
      if(op==='end')break;
+     if(op==='shard'){yield* useShard(i,targets);continue}
      if(op==='free'){
        used.add(a)
        if(a.k==='fighter'){

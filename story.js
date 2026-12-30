@@ -9,8 +9,8 @@ import {landscape,tile,player,lead,shadow,loadSet,loadActors,article,step,file} 
 import {paintStasis} from './stasis.js?v=5'
 import {reactionCells} from './action.js?v=24'
 import {cards} from './cards.js?v=6'
-import {unit,historic,assassin,cmd,pool,blackChiefs} from './engine.js?v=30'
-import {blackKeys,blackPreview,blackTarget,blackPlan,paintBlack} from './black.js?v=2'
+import {unit,historic,assassin,cmd,pool,blackChiefs} from './engine.js?v=31'
+import {blackKeys,blackPreview,blackTarget,blackPlan,paintBlack} from './black.js?v=3'
 const root='films/story/'
 const vehicle=k=>k==='armor'||k==='artillery'
 const score={
