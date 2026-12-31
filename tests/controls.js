@@ -52,7 +52,14 @@ try{
  await p.waitForTimeout(200)
  assert.equal(await control('sound').getAttribute('title'),'Mute sounds')
  for(const key of ['guide','archive','join']){
-   await tap(key);await p.waitForSelector('dialog[open]');await drop('close')
+   await tap(key);await p.waitForSelector('dialog[open]')
+   if(key==='guide'){
+     const rule=p.locator('.how section').filter({hasText:'Change the past'})
+     assert.match(await rule.textContent(),/Legacies .* stay in their Eras/)
+     await rule.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+     await shot('legacy-rule')
+   }
+   await drop('close')
    assert.equal(await p.locator('dialog[open]').count(),0)
  }
  await control('create').press('Enter')

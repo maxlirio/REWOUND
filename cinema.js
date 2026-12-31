@@ -1,5 +1,5 @@
 import {fieldScenes} from './battle.js?v=9'
-import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=24'
+import {chapterKeys,storyPlan,paintStory,preview,escortPlan,paintEscort,courierEvent} from './story.js?v=25'
 import {exposureAt,fps} from './cels.js?v=1'
 import {actionPlan,prepareArt,paintAction,syncCast} from './action.js?v=24'
 const actions=new Set(['assassin','bomb','lance','verdict','command','release','aftermath'])

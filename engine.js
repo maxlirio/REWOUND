@@ -50,7 +50,9 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
  const fits=(x,e,i=x.i)=>!!E[e]&&(!rev(x)||here(e,i).filter(a=>rev(a)&&a!==x).length<3);
  const discardable=x=>x.k!=='f7'&&(mode!=='s'||!unit(x))
  const legacy=x=>C[x.k].t==='Legacy'
- const canQueue=x=>mode!=='s'||!legacy(x)
+ // A card already in a starting Queue can be moved by a Queue effect.
+ // The Shard objective also prevents Legacies from changing Queues.
+ const canChangeQueues=x=>mode!=='s'||!legacy(x)
  const funding=(i,e)=>(e==null?all():row(e)).filter(x=>x.k==='funding'&&x.i===i)
  const purgedBy=i=>g.ban.filter(x=>x.o===i&&rev(x))
  const delayed=new Set()
@@ -189,9 +191,18 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(mode==='r'&&g.ban.filter(assassin).length>=3)win(side,'Three Historical Assassins purged.')
    if(mode==='b'&&isCitizen(x)&&g.ban.filter(isCitizen).length>=6)win(side,'The Nihilist purged six Historical units.')
  }
- function put(x,e,top=false){remove(x);let q=E[e].q;if(top)q.unshift(x);else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)}
+ function put(x,e,top=false){
+   // Scenario setup can start a Legacy in a Queue. Reordering one already
+   // there is different from sending a played Legacy back during a Rewind.
+   if(legacy(x)&&!E.some(b=>b.q.includes(x)))return
+   remove(x)
+   const q=E[e].q
+   if(top)q.unshift(x)
+   else q.splice(q.length-Number(!!q.length&&fixed(q.at(-1))),0,x)
+ }
  function* dest(x,i,to='discard',e){
    if(x.temporary)return dismiss(x)
+   if(to==='Queue'&&!cmd(x))return put(x,e,true)
    if(to!=='Queue'&&token(x)){
      const back={...opt('Purge token',true,x.k,'',2),drop:{zone:'reserve',i}}
      const keep={...opt('Keep in '+to,false),drop:{zone:to,i}}
@@ -203,7 +214,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
      if(to==='Queue'&&(yield* yes(x.o,'Rewind '+name(x)+' into '+era(e)+'?','Join Queue','Command Zone',x.k,2,{id:x.id,drop:{zone:'queue',e}})))put(x,e,true)
      return
    }
-   if(to==='Queue')put(x,e,true);else if(to==='hand')P[i].hand.push(x);else if(to==='deck')P[i].deck.unshift(x);else P[x.o??i].discard.push(x)
+   if(to==='hand')P[i].hand.push(x);else if(to==='deck')P[i].deck.unshift(x);else P[x.o??i].discard.push(x)
  }
  // A token may change hands or be returned to the supply without
  // refreshing either player's once-per-Era Objective. Rewinds preserve both.
@@ -372,15 +383,15 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    if(!top)return {blocked:'The '+era(e)+' Queue is empty.'}
    if(fixed(top))return {blocked:name(top)+' is protected.'}
    if(k==='d6'){
-     if(!canQueue(top))return {blocked:name(top)+' cannot change Queues.'}
+     if(!canChangeQueues(top))return {blocked:name(top)+' cannot change Queues.'}
      const sub='Send '+name(top)+' to '+era(e-1)
      return {sub,title:sub+'?',opts:[opt('Move card',top,top.k,'Top of '+era(e-1),2),opt('Keep here',null,null,'Leave in '+era(e))]}
    }
    const opts=[]
    const add=(n,card,label)=>opts.push({...opt(label,n,card.k,name(card)),cardId:card.id,owner:card.o})
-   if(canQueue(top))for(const n of adj(e)){
+   if(canChangeQueues(top))for(const n of adj(e)){
      const other=E[n].q[0]
-     if(other&&!fixed(other)&&canQueue(other))add(n,other,'Swap with '+era(n))
+     if(other&&!fixed(other)&&canChangeQueues(other))add(n,other,'Swap with '+era(n))
    }
    if(q.length>1&&!fixed(q.at(-1)))add(e,q.at(-1),'Swap top and bottom')
    if(!opts.length)return {blocked:'No eligible card to swap with '+name(top)+'.'}
@@ -433,7 +444,7 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    return changed
  }
  function* fracture(i,e,k){
-   const es=[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])&&canQueue(E[a].q[0]))
+   const es=[e,...adj(e)].sort().filter(a=>E[a].q.length&&!fixed(E[a].q[0])&&canChangeQueues(E[a].q[0]))
    const list=es.map(a=>E[a].q[0]),ordered=[]
    while(list.length){
      const to=es[ordered.length]
@@ -816,7 +827,6 @@ export function game(mode,players,side,init,seed,{paced=false}={}){
    for(let e=g.cur+1;e<5;e++){
      E[e].hold=null;
      for(let x of [...row(e)].reverse().sort((a,b)=>b.row-a.row)){
-       if(!canQueue(x))continue
        yield* dest(x,x.i,'Queue',e)
      }
    }

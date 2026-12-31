@@ -368,13 +368,18 @@ test('Each side claims a Historical bonus only once per Era, even after a Rewind
  assert.deepEqual(prior.E[0].flags,[1,0])
  assert.deepEqual(prior.E[1].flags,[0,2])
  assert.deepEqual(prior.E[2].flags,[1,0])
- // Era III has not resolved yet. Advance to IV, rewind to III, then
- // place both III cards back in the Queue by rewinding again.
+ // Rewind twice across Era III. Only Frederick returns to the Queue.
  rounds()
  assert.deepEqual(g.view(0).E[2].flags,[2,0])
+ const testament=g.view(0).E[2].rows.find(x=>x.k==='p6')
+ assert.ok(testament)
  step('rewind');step('rewind')
  assert.equal(g.view(0).cur,1)
- assert.ok(g.view(0).E[2].q.some(x=>x.k==='p5'))
+ for(const seat of [0,1]){
+   const {q,rows}=g.view(seat).E[2]
+   assert.deepEqual(q.map(x=>x.k),['p5'])
+   assert.deepEqual(rows.map(x=>[x.id,x.i]),[[testament.id,testament.i]])
+ }
  rounds(2)
  assert.deepEqual(g.view(0).E[2].flags,[2,0])
 })

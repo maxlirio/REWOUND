@@ -112,7 +112,7 @@ export function inScenario(mode,k){
 }
 export function canTarget(source,k,chief){
  if(blackKeys.includes(source))return blackTarget(source,k)
- if(source==='d11'&&cards[k]&&!unit({k}))return pool.includes(k)||blackKeys.includes(k)&&['Legacy','Event'].includes(cards[k].t)
+ if(source==='d11'&&cards[k]&&!unit({k}))return cards[k].t==='Event'&&!historic({k})
  if(source==='d1')return cards[k]?.t==='Event'
  if(source==='d20')return cards[k]?.t==='Legacy'
  if(!Object.hasOwn(reactionCells,k))return false

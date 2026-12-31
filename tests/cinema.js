@@ -92,7 +92,7 @@ try{
  }
  for(const legacy of ['f1','r2','p2','p6','p8','p10','pam','bull','s2','s3','s6','s9','funding','bn1','bp1']){
    await p.selectOption('#preview-unit',legacy)
-   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['bn1','bp1'].includes(legacy)?['film:d11','film:d20']:['film:d20'],legacy)
+   assert.deepEqual(await p.locator('.gallery .reels button:visible').evaluateAll(list=>list.map(b=>b.dataset.a)),['film:d20'],legacy)
  }
  await p.selectOption('#preview-unit','s9')
  await click('film:d20')

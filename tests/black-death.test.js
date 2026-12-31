@@ -69,6 +69,19 @@ test('The two sides have fixed Commanders and decks, five distinct picks and one
   }
 })
 
+test('Rewind keeps both players’ Legacies in play and out of the Historical Queue',()=>{
+  const {states}=match((v,p,find)=>{
+    if(v.round===4&&p.kind==='turn')return find(play('bn1'))||find(play('bp1'))||find(o=>o.op==='rewind')
+  },{seed:7})
+  const n=states.findIndex(v=>v.effects.some(f=>f.kind==='rewind'))
+  assert.ok(n>0)
+  const before=states[n-1].E[3],after=states[n].E[3]
+  assert.equal(states[n].cur,2)
+  assert.deepEqual(keys(before.rows).sort(),['bn1','bp1'])
+  assert.deepEqual(after.rows,before.rows)
+  assert.deepEqual(after.q,before.q)
+})
+
 test('A Clean Slate can wait for a later Secure, while a prevented attempt spends the round',()=>{
   const {prompts,result,last}=match((v,p,find)=>{
     if(v.round===1&&p.i===1&&p.kind==='turn')return find(play('bp1'))

@@ -1,12 +1,12 @@
-import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=24'
+import {chapterKeys,preview as previewScene,battlefields,canTarget,inScenario} from './story.js?v=25'
 import {matchups,encounter} from './battle.js?v=9'
-import {theater,finale} from './cinema.js?v=32'
+import {theater,finale} from './cinema.js?v=33'
 import {shards} from './shards.js?v=3'
 import {collection} from './rewards.js?v=3'
 import {mixer} from './sound.js?v=7'
 
 import {cards as C} from './cards.js?v=6';
-import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=33';
+import {scenarios as S,pool,chiefs,starter,game,validSet,nums,eras,era,unit,fixed,field,cmd,rev,assassin,blackDeck,blackChiefs,isCitizen} from './engine.js?v=34';
 import {roomCode,connect} from './room.js?v=3';
 import {storage} from './storage.js'
 import {installControls} from './controls.js?v=3'
@@ -674,7 +674,7 @@ function guide(){
  ['Spend one card per turn','Drag a hand card to a highlighted Era to play it, or onto a ✦ card to pay for its Action. Drag your Commander to deploy or move, then discard a highlighted hand card to pay. You can also discard to erase a friendly unit or Rewind. You can also tap a card, then a highlighted target. Tap the card again to cancel. Hold or right-click a card, or focus it and press I, for details and other moves. Each side can have up to three Revisionists per Era. Tap Purged beside Discard to inspect both players’ purged cards. Tokens return to the shared reserve and Commanders return to the Command Zone when purged.'],
  ['Activate Actions in any Era','Tap a friendly card marked ✦ in any Era and choose a card to discard. Your Commander can be elsewhere or still in the Command Zone. “This Era” means the Era of the card using the Action. Follow its costs and targeting rules. Pruner and Manipulator can act again on later turns in the same round. Tap the glowing Informant or Dictator for Life for a free ability before or after your play.'],
  ['Secure the Queue','Once both hands are empty, resolve the Current Era, then one top card in each other Commander Era. Higher Power Secures a shared card. Initiative breaks ties. Player cards always go to their owner. Each card can be Secured only once per round. Skip empty Queues when advancing, except in The Black Death.'],
- ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep outside your deck. Discard one card in its starting Era to go back one Era. Purge your Rewind after use. You get no replacement. Later rows return to their Queues in play order. Funding stays on the board. Other tokens sent to a Queue always enter it. Inspect an Era anytime to view its Queue and both sides.'],
+ ['Change the past','Outside The Shard of Time Travel, choose one Rewind to keep beside your deck. Discard a card in its starting Era to go back one Era, then purge the Rewind. Legacies only enter a Queue when a card or scenario explicitly says so. During a Rewind, Legacies (including Funding) stay in their Eras. Other cards in later Eras return to their Queues in play order. Commanders may return to their Command Zones instead.'],
  ['The Shard of Time Travel','Both players share 15 Funding. Secure a Historical card to gain one Funding in that Era. Each player may carry Funding forward at the end of an Era. You cannot discard units, play Rewind cards or put Legacies into Queues. Kairos 3.0 can still return the game to Era III. Tap the glowing Dr. Eames to spend one Funding to move a unit to an earlier Era.'],
  ['The Black Death',S.b[2]+' '+blackRule],
  ['Win your scenario','Use the flag to check your Objective. Resolve choices as they appear. During cleanup you can erase friendly units with your Commander. Initiative passes and each side draws five more.']

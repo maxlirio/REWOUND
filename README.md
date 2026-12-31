@@ -61,7 +61,9 @@ Once someone Secures **Going Public** while Era V is current, the player with fe
 
 The host sets Queue speed in Settings or the Duel menu. Standard gives each card 1.45 seconds to reveal and 2.5 seconds to show the result. Quick uses 0.76 and 1.2 seconds. When a film plays, the host’s countdown waits for it to finish or be skipped. Required choices wait for the player. Either player can **Pause** the Queue, use **Secure**, **Resolve** or **Continue** to advance a step, or **Resume** automatic play. Tap the featured card to pause and read it.
 
-Tokens other than Funding sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
+Legacies enter a Queue only when a card or scenario explicitly says so. Follow each scenario’s starting Queues. A Rewind leaves all Legacies, including Funding, in their Eras. Cards already in a Queue can still be rearranged as their scenario allows.
+
+Unit tokens sent to a Queue by Rewind or a card effect always enter that Queue. Erased tokens immediately return to the available reserve.
 
 Outside The Black Death, skip Eras with empty Queues when advancing after cleanup. If Era II is empty, the game can go directly from Era I to Era III without an extra round or draw. Rewind still goes to the Era named on its card.
 
